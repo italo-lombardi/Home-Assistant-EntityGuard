@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Atzīmējiet, lai pieprasītu papildu nosacījumus (piem., piemērot tikai tad, kad neviena nav mājās, tikai pēc saulrieta). Atstājiet neatzīmētu, lai piemērotu katru reizi, kad aktivizētājs nostrādā.",
           "custom_rate_limit": "Cilpu aizsardzība automātiski aptur noteikumu, ja tas nostrādā vairāk nekā 10 reizes minūtē (noklusējums). Atstājiet neatzīmētu, lai izmantotu noklusējumu. Atzīmējiet, lai iestatītu savu skaitli vai pilnībā izslēgtu cilpu aizsardzību nākamajā ekrānā.",
-          "add_debounce": "Atzīmējiet, lai ignorētu ātras uz priekšu un atpakaļ izmaiņas. Noteikums darbojas tikai tad, ja aktivizētājs paliek nemainīgs jūsu nākamajā ekrānā iestatīto laiku. Atstājiet neatzīmētu, lai darbotos pie katras izmaiņas.",
+          "add_debounce": "Atzīmējiet, lai pēc katras piemērošanas pievienotu atdzišanas laiku: kad noteikums ir piemērojis mērķi, tas aiztur turpmākās piemērošanas šim mērķim jūsu nākamajā ekrānā iestatīto laiku un, logam beidzoties, vēlreiz pārbauda mērķi. Tas neaizkavē pirmo piemērošanu — tam izmantojiet aizkavi. Atstājiet neatzīmētu, lai darbotos pie katras izmaiņas.",
           "verify_enabled": "Atzīmējiet, lai apstiprinātu, ka mērķis pēc piemērošanas patiešām sasniedza vēlamo stāvokli. Noteikums seko līdzi pašas ierīces stāvokļa maiņai (parasti sekundes laikā) un, ja komanda tika pieņemta, bet nekas nemainījās, turpina piemērot atkārtoti, līdz stāvoklis ir sasniegts; dažu sekunžu termiņš ir tikai rezerves risinājums klusai ierīcei, nevis obligāts gaidīšanas laiks. Mērķi, kas tā arī neatgūstas, cilpu aizsardzība automātiski aptur un pēc tam mēģina vēlreiz. Rādīts tikai stāvokļa režīma noteikumiem."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Aizkavei jābūt veselam skaitlim no 0 līdz 86400 sekundēm (24 h).",
       "invalid_rate": "Maks. piemērošanām minūtē jābūt veselam skaitlim no 1 līdz 600.",
       "target_in_triggers": "Mērķa stāvoklis nevar būt arī aktivizējošais stāvoklis — tas radītu piemērošanas cilpu.",
-      "forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus vai mērķus.",
+      "forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus, mērķus vai nosacījumu stāvokļus.",
       "incomplete_flag": "Jāiestata gan nosacījuma entītija, gan nepieciešamais stāvoklis.",
       "safety_not_acknowledged": "Lai turpinātu, jums jāapstiprina drošības risks.",
       "name_already_exists": "Noteikums ar šādu nosaukumu jau pastāv.",
       "invalid_rgb_color": "RGB krāsai jābūt sarakstam ar trim vērtībām no 0 līdz 255.",
       "invalid_color_temp_kelvin": "Krāsas temperatūrai jābūt no 2000 K līdz 6500 K.",
       "empty_source_entity": "Izvēlieties avota entītiju, kurai mērķis sekos.",
-      "source_in_targets": "Avota entītija nevar būt arī mērķis. Izvēlieties citu avotu.",
-      "attribute_invalid_for_target": "Šo atribūtu neatbalsta neviens no mērķa entītiju domēniem.",
+      "source_in_targets": "Avota entītija nevar būt arī mērķis.",
+      "attribute_invalid_for_target": "Neviena no atlasītajām mērķa entītijām neatbalsta atribūtu, ko Entity Guard varētu iestatīt. Tā vietā izmantojiet stāvokļa režīma noteikumu.",
+      "stored_attribute_unsupported": "Izvēlētās mērķa entītijas neatbalsta noteikuma atribūtu ({attribute}). Izvēlieties vienu no to atbalstītajiem atribūtiem.",
       "source_attribute_required": "Izvēlieties nolasāmo avota atribūtu vai iestatiet “Nolasīt vērtību no” uz Stāvoklis.",
-      "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Ievadiet atribūta nosaukumu vai dodieties atpakaļ un nolasiet stāvokli."
+      "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Tā vietā izvēlieties “Stāvoklis”."
     },
     "abort": {
       "single_instance_allowed": "Var konfigurēt tikai vienu Entity Guard centrmezglu.",
-      "name_already_exists": "Noteikums ar šādu nosaukumu jau pastāv.",
       "already_configured": "Šis noteikums jau ir konfigurēts."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Pārbaudīt, vai piemērošana nostrādāja"
         },
         "data_description": {
-          "debounce_enabled": "Atzīmējiet, lai ignorētu ātras uz priekšu un atpakaļ izmaiņas. Noteikums darbojas tikai tad, ja aktivizētājs paliek nemainīgs zemāk iestatīto atsitiena novēršanas logu. Atstājiet neatzīmētu, lai darbotos pie katras izmaiņas.",
+          "debounce_enabled": "Atzīmējiet, lai pēc katras piemērošanas pievienotu atdzišanas laiku: kad noteikums ir piemērojis mērķi, tas aiztur turpmākās piemērošanas šim mērķim zemāk iestatīto atsitiena novēršanas logu un, logam beidzoties, vēlreiz pārbauda mērķi. Tas neaizkavē pirmo piemērošanu — tam izmantojiet aizkavi. Atstājiet neatzīmētu, lai darbotos pie katras izmaiņas.",
           "debounce_seconds": "Logs sekundēs. Min. 0, maks. 86400 (24 h).",
           "rate_limit_enabled": "Atzīmējiet, lai saglabātu cilpu aizsardzību ieslēgtu (ieteicams). Noņemiet atzīmi, lai to atspējotu šim noteikumam — nekontrolētas cilpas netiks automātiski apturētas.",
           "max_enforcements_per_minute": "Cik piemērošanu minūtē ir atļautas, pirms noteikums automātiski tiek apturēts uz 15 minūtēm. Min. 1, maks. 600. Ignorēts, kad cilpu aizsardzība iepriekš nav atzīmēta.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Mērķa stāvoklis nevar būt tukšs.",
       "invalid_threshold": "Slieksnim un mērķa vērtībai jābūt skaitliskiem.",
       "invalid_delay": "Aizkavei jābūt veselam skaitlim no 0 līdz 86400 sekundēm (24 h).",
-      "invalid_rate": "Maks. piemērošanām minūtē jābūt veselam skaitlim no 1 līdz 600.",
       "target_in_triggers": "Mērķa stāvoklis nevar būt arī aktivizējošais stāvoklis — tas radītu piemērošanas cilpu.",
-      "forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus vai mērķus.",
+      "forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus, mērķus vai nosacījumu stāvokļus.",
       "incomplete_flag": "Jāiestata gan nosacījuma entītija, gan nepieciešamais stāvoklis.",
       "safety_not_acknowledged": "Lai turpinātu, jums jāapstiprina drošības risks.",
       "name_already_exists": "Noteikums ar šādu nosaukumu jau pastāv.",
       "invalid_rgb_color": "RGB krāsai jābūt sarakstam ar trim vērtībām no 0 līdz 255.",
       "invalid_color_temp_kelvin": "Krāsas temperatūrai jābūt no 2000 K līdz 6500 K.",
       "empty_source_entity": "Izvēlieties avota entītiju, kurai mērķis sekos.",
-      "source_in_targets": "Avota entītija nevar būt arī mērķis. Izvēlieties citu avotu.",
-      "attribute_invalid_for_target": "Šo atribūtu neatbalsta neviens no mērķa entītiju domēniem.",
+      "source_in_targets": "Avota entītija nevar būt arī mērķis.",
+      "attribute_invalid_for_target": "Neviena no atlasītajām mērķa entītijām neatbalsta atribūtu, ko Entity Guard varētu iestatīt. Tā vietā izmantojiet stāvokļa režīma noteikumu.",
+      "stored_attribute_unsupported": "Izvēlētās mērķa entītijas neatbalsta noteikuma atribūtu ({attribute}). Izvēlieties vienu no to atbalstītajiem atribūtiem.",
       "source_attribute_required": "Izvēlieties nolasāmo avota atribūtu vai iestatiet “Nolasīt vērtību no” uz Stāvoklis.",
-      "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Ievadiet atribūta nosaukumu vai dodieties atpakaļ un nolasiet stāvokli."
+      "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Tā vietā izvēlieties “Stāvoklis”."
     },
     "abort": {
-      "name_already_exists": "Noteikums ar šādu nosaukumu jau pastāv.",
       "hub_no_options": "Entity Guard centrmezglam nav rediģējamu opciju."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Kļūda",
-        "disabled": "Atspējots",
-        "master_disabled": "Galvenais atspējots",
-        "suppressed": "Apturēts",
-        "enforcing": "Piemēro",
-        "cooldown": "Atdzišana",
-        "armed": "Aktivizēts",
-        "conditional": "Gaida nosacījumus",
-        "starting": "Sākas",
-        "pending": "Gatavojas piemērot",
-        "verifying": "Pārbauda"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fiksēts stāvoklis",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Statuss"
+        "name": "Statuss",
+        "state": {
+          "error": "Kļūda",
+          "disabled": "Atspējots",
+          "master_disabled": "Galvenais atspējots",
+          "suppressed": "Apturēts",
+          "enforcing": "Piemēro",
+          "cooldown": "Atdzišana",
+          "armed": "Aktivizēts",
+          "conditional": "Gaida nosacījumus",
+          "starting": "Sākas",
+          "pending": "Gatavojas piemērot",
+          "verifying": "Pārbauda"
+        }
       },
       "last_enforced": {
         "name": "Pēdējo reizi piemērots"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Atlikusī atdzišana"
       },
+      "cooldown_ends": {
+        "name": "Atdzišanas beigas"
+      },
       "safety_status": {
-        "name": "Drošības statuss"
+        "name": "Drošības statuss",
+        "state": {
+          "acknowledged": "Apstiprināts",
+          "not_acknowledged": "Nav apstiprināts"
+        }
       },
       "suppressed_until": {
         "name": "Apturēts līdz"
@@ -569,8 +573,8 @@
       "description": "Noteikums „{rule}\" tika migrēts no pirmslaidiena sekošanas režīma uz dinamisko stāvokli, taču tam nav avota entītijas un tas netiks piemērots. Dzēsiet to un izveidojiet to no jauna, izvēloties avota entītiju."
     },
     "target_entity_missing": {
-      "title": "Trūkst mērķa entītijas kārtulā \"{rule_name}\"",
-      "description": "Šādas mērķa entītijas vairs neeksistē, bet uz tām ir atsauce kārtulā: {missing_entities}. Kārtula vairs nevar tām uzturēt stāvokli (pārdēvēts vai noņemts mērķis liek kārtulai novērot neesošu entītiju). Atjauniniet vai noņemiet kārtulu, lai atrisinātu šo problēmu."
+      "title": "Trūkst entītijas kārtulā \"{rule_name}\"",
+      "description": "Šīs kārtulā izmantotās entītijas vairs neeksistē: {missing_entities}. Ja mērķis vai avots tiek pārdēvēts vai noņemts, kārtula turpina novērot neesošu entītiju un vairs nevar uzturēt stāvokli. Atjauniniet vai noņemiet kārtulu, lai atrisinātu šo problēmu."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Noteikums pārbaudīja, ka mērķis sasniedza vēlamo stāvokli",
       "unreachable": "Noteikums piemēroja, bet mērķis nesasniedza vēlamo stāvokli",
       "cancelled": "Noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās)",
-      "suppressed": "Noteikums apturēja piemērošanu (cilpu aizsardzība)"
+      "suppressed": "Noteikums tika apturēts manuāli (pakalpojums, kartīte vai panikas apturēšana)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: noteikums apturēja piemērošanu (cilpu aizsardzība)",
-      "description": "Nostrādā, kad noteikums aptur piemērošanu, lai aizsargātu pret cilpu.",
+      "name": "Entity Guard: noteikums tika apturēts manuāli (pakalpojums, kartīte vai panikas apturēšana)",
+      "description": "Nostrādā, kad noteikums tiek apturēts manuāli: ar pakalpojumu entity_guard.suppress, kartītes apturēšanas pogu vai panikas apturēšanu. Automātiska apturēšana pēc piemērošanas cilpas tā vietā aktivizē trigeri loop_detected (“noteikums konstatēja piemērošanas cilpu”).",
       "fields": {
         "config_entry_id": {
           "name": "Noteikums (atstājiet tukšu jebkuram noteikumam)",

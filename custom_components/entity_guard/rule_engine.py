@@ -38,6 +38,7 @@ from .const import (
     DEFAULT_LOOP_SUPPRESS_MINUTES,
     DOMAIN,
     DOMAIN_MODE_SERVICE_MAP,
+    DOMAIN_ON_STATES,
     DOMAIN_SERVICE_MAP,
     ENFORCE_TIMEOUT_SECONDS,
     ERROR_RECOVERY_SUCCESS_THRESHOLD,
@@ -50,10 +51,13 @@ from .const import (
     EVENT_UNREACHABLE,
     EVENT_VERIFIED,
     FOLLOW_ON_STATES,
+    FOLLOW_STATE_ALIASES,
+    INT_ATTRIBUTES,
     MODE_DYNAMIC_ATTRIBUTE,
     MODE_DYNAMIC_STATE,
     MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
+    NEVER_REACHED_STATES,
     OPERATOR_GE,
     OPERATOR_GT,
     OPERATOR_LE,
@@ -74,6 +78,7 @@ from .const import (
     STATUS_STARTING,
     STATUS_SUPPRESSED,
     STATUS_VERIFYING,
+    TRANSIT_STATES,
     VERIFY_DELAY_SECONDS,
     VERIFY_MAX_ATTEMPTS,
     signal_master,
@@ -123,23 +128,30 @@ class RuleEngine:
         self._pending_enforcement_due: dict[str, datetime] = {}
         self._pending_eval_tasks: dict[str, asyncio.Task] = {}
         # Verify-after-enforce (opt-in, state modes). Per-target one-shot verify
-        # timers armed on a successful enforce; _verify_attempts counts corrective
-        # re-enforces per target. On exhaustion the target re-enters the counted
+        # timers armed on a successful enforce; _verify_attempts is the GIVE-UP
+        # counter (correctives toward VERIFY_MAX_ATTEMPTS; a keep-alive event
+        # resets it — F-008 keep-trying, by design). _verify_sent is the REPORTED
+        # count (every command the cycle sent: initial + correctives), never reset
+        # mid-cycle, popped wherever the cycle ends; it feeds the verdict
+        # `attempts`. On exhaustion the target re-enters the counted
         # enforcing cycle (self-heal) rather than dead-ending; _consecutive_exhaustions
         # counts full exhaustions per target and trips loop protection at
-        # CONSECUTIVE_EXHAUSTION_LIMIT. _unreachable is now only a brief double-arm
-        # guard across the corrective window (no longer a permanent latch).
+        # CONSECUTIVE_EXHAUSTION_LIMIT.
         self._pending_verifications: dict[str, Callable[[], None]] = {}
         self._verify_attempts: dict[str, int] = {}
+        self._verify_sent: dict[str, int] = {}
         # Entities whose in-flight verify was armed by a MANUAL force (test_enforce).
         # A forced cycle bypasses the suppressed/flags_unmet drops (see the
         # VERIFY-OUTCOME CONTRACT above _arm_verify). Mirrors _verify_attempts'
         # lifecycle: populated at arm, cleared wherever a cycle resolves/drops.
         self._forced_verifications: set[str] = set()
-        self._unreachable: set[str] = set()
         self._consecutive_exhaustions: dict[str, int] = {}
         self._startup_complete = False
         self._is_unloaded: bool = False
+        # unsupported_domain / unsupported_state repair ids this rule raised; the
+        # entry unload (options reload / removal) clears the ones no other rule
+        # still holds, so a fixed typo's card does not outlive the rule config.
+        self.raised_issue_ids: set[str] = set()
         self._current_status: str = STATUS_STARTING
         self._flag_entity_ids: frozenset[str] = frozenset(
             f.entity for f in config.flags
@@ -168,6 +180,9 @@ class RuleEngine:
         # One-shot suppression-expiry timer (EG-4). Cancelled and replaced when
         # suppression is set, cleared, or the rule's lifecycle changes.
         self._suppression_timer_unsub: Callable[[], None] | None = None
+        # Last target_compliance map pushed to the status sensor; a watched-entity
+        # event re-broadcasts only when the freshly computed map differs (no churn).
+        self._published_compliance: dict[str, bool | None] = {}
         # Cached entity_id of this rule's status sensor — used in EVENT_ENFORCED so
         # the logbook "filter by integration" query finds the event via event_data match.
         self._rule_entity_id: str | None = None
@@ -259,6 +274,10 @@ class RuleEngine:
             )
         )
 
+        # Seed with what the status sensor publishes when it is added, so the
+        # first unrelated event doesn't re-broadcast an unchanged map.
+        self._published_compliance = self.target_compliance()
+
         # Immediately reflect disabled/master-disabled state so the UI never
         # shows STATUS_STARTING when the rule is off. For enabled rules we
         # still broadcast STARTING (startup grace not yet complete).
@@ -295,8 +314,8 @@ class RuleEngine:
                 _LOGGER.debug("Pending verify cancel failed", exc_info=True)
         self._pending_verifications.clear()
         self._verify_attempts.clear()
+        self._verify_sent.clear()
         self._forced_verifications.clear()
-        self._unreachable.clear()
         self._consecutive_exhaustions.clear()
 
         for task in list(self._pending_eval_tasks.values()):
@@ -326,9 +345,8 @@ class RuleEngine:
         new_state = event.data.get("new_state")
         if entity_id is None:
             return
-        # A REAL state_changed for a target clears the unreachable latch (the target
-        # moved, so it is reachable again and may be re-verified) and resets the
-        # self-heal counters. What it does to an in-flight verify depends on WHERE it
+        # A REAL state_changed for a target resets the self-heal streak (the target
+        # moved, so it is reachable again). What it does to an in-flight verify depends on WHERE it
         # moved: a move that reached desired IS the success the verify was armed to
         # confirm — so when a verify is pending and the target reached desired we
         # CONFIRM NOW. This is the confirm route for a target whose ACK lands just
@@ -337,14 +355,19 @@ class RuleEngine:
         # before the 5 s deadline, collapsing the old blind dwell to device latency.
         # A responsive blocking=True target instead commits its state DURING the
         # call and is confirmed in-tick by the enforce tail — never reaching here.
-        # A move still OFF desired (or offline/unknown) is a genuine
-        # away-move that makes the in-flight cycle stale: cancel it, the reactive path
-        # re-evaluates. (Offline/unknown counts as not-reached so we never confirm on
-        # a vanished target — the timer's _verify_reached must not be the only guard.)
+        # A move to offline/unknown ends the in-flight cycle with a visible
+        # cancelled(target_offline) (via _drop_verify) — never a confirm on a
+        # vanished target, never a corrective on it. A move still OFF desired with
+        # no verify pending is a plain away-move: cancel the stale timer, the
+        # reactive path re-evaluates. (Still-online-not-reached WITH a verify
+        # pending is kept alive — see the group note below.)
         if entity_id in self._config.target_entities:
+            # A target still moving (TRANSIT_STATES) is never reached here; with
+            # a verify pending it is kept alive below and the deadline waits.
             reached_desired = (
                 new_state is not None
                 and new_state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+                and self._target_transit_cap(entity_id, new_state) is None
                 and not self._trigger_decision(entity_id, new_state)[0]
             )
             pending = entity_id in self._pending_verifications
@@ -368,13 +391,26 @@ class RuleEngine:
                 # final reached event. Cancelling here popped pending, so the confirm
                 # survived only by racing a re-enforce — flaky; prod lost the race
                 # and recently_enforced_verified never pulsed.
-                self._cancel_verify(entity_id)
+                if offline:
+                    # Offline ends the in-flight cycle with a visible verdict
+                    # (cancelled target_offline, or an outranking drop reason),
+                    # never silently. No-op fire when nothing was pending. In real
+                    # HA this @callback runs inside async_set, so the live state IS
+                    # this offline new_state and the reason is never None; the
+                    # fallback is defensive (an event whose new_state disagrees with
+                    # the state machine must still cancel with a real reason).
+                    self._drop_verify(
+                        entity_id,
+                        self._verify_drop_reason(entity_id) or "target_offline",
+                    )
+                else:
+                    self._cancel_verify(entity_id)
             # Clear the self-heal markers BEFORE a possible confirm: the target moved,
             # so the superseded cycle is abandoned. Reset here — the genuine-event
             # site — NOT inside _cancel_verify, which the escalation path calls
             # mid-cycle right after incrementing. Without this the next enforce's
-            # fresh verify cycle would inherit a stale count and latch early.
-            self._unreachable.discard(entity_id)
+            # fresh verify cycle would inherit a stale count and trip
+            # unreachable_loop early.
             self._consecutive_exhaustions.pop(entity_id, None)
             if (
                 reached_desired
@@ -419,9 +455,19 @@ class RuleEngine:
                         # deadline _fire can't also fire cancelled for this cycle.
                         reason = self._verify_drop_reason(entity_id)
                         self._cancel_verify(entity_id)
+                        # Cycle ended (dropped): its reported count goes too. NOT
+                        # popped on keep-alive (pending, online, not reached):
+                        # that cycle is still open (option b).
+                        self._verify_sent.pop(entity_id, None)
                         if reason is not None and reason != "unloaded":
                             self._fire_cancelled(entity_id, reason, forced)
                     self._apply_idle_status()
+        # Any watched entity (target, source, flag) can move the per-target
+        # compliance map; push a sensor refresh only when the map really changed.
+        compliance = self.target_compliance()
+        if compliance != self._published_compliance:
+            self._published_compliance = compliance
+            self._broadcast_status()
         trigger_context_id: str | None = getattr(event.context, "id", None)
         self._schedule_eval_task(entity_id, new_state, trigger_context_id)
 
@@ -440,8 +486,15 @@ class RuleEngine:
         )
         if task is not None:
             self._pending_eval_tasks[entity_id] = task
+            # Identity-safe: a cancelled task parked in the shielded service await
+            # finishes AFTER its replacement was stored — pop only our own entry,
+            # else the replacement escapes cancel-and-replace and async_unload.
             task.add_done_callback(
-                lambda t, eid=entity_id: self._pending_eval_tasks.pop(eid, None)
+                lambda t, eid=entity_id: (
+                    self._pending_eval_tasks.pop(eid, None)
+                    if self._pending_eval_tasks.get(eid) is t
+                    else None
+                )
             )
 
     def _sweep_targets(self) -> None:
@@ -484,6 +537,11 @@ class RuleEngine:
 
         if not self._state.enabled or not self._master_enabled_getter():
             return
+        # G-201: cooldown ends restored from the store (restart / entry reload)
+        # have no in-memory expiry timer yet — arm them so COOLDOWN ends on time
+        # (and the F-010 expiry re-check runs). Before the sweep, which may
+        # enforce and arm its own (idempotent: the arm replaces any old handle).
+        self._rearm_cooldown_broadcasts(dt_util.now())
         self._sweep_targets()
 
     def _maybe_reset_today_counter(self) -> None:
@@ -535,24 +593,22 @@ class RuleEngine:
             self._apply_idle_status(broadcast_on_dedupe=True)
             return
 
-        if not self._startup_complete and entity_id in self._config.target_entities:
-            # During grace, ignore target state events; flag changes still re-evaluate.
-            if entity_id not in self._flag_entity_ids:
-                return
-        if (
-            not self._startup_complete
-            and self._is_dynamic
-            and entity_id == self._config.source_entity
-        ):
-            # During grace, ignore source changes too (sweep happens post-grace).
-            # ponytail: the card's follow_desired_on can read stale here, but it
-            # self-heals at the grace-end sweep (a brief startup-only window), so
-            # no forced broadcast — not worth a signal per source tick during grace.
+        if not self._startup_complete:
+            # F-034: grace is dormant — no status change, no enforce, for target,
+            # flag (incl. flag∩target) and source events alike; the grace-end
+            # sweep checks everything once. A flag change still broadcasts so the
+            # card's flag rows (live values on the status sensor) stay current.
+            # ponytail: the card's follow_desired_on can read stale on a source
+            # tick, but it self-heals at the grace-end sweep (startup-only window).
+            if entity_id in self._flag_entity_ids:
+                self._broadcast_status()
             return
 
         if self._state.suppressed_until and self._state.suppressed_until > now:
             prev_status = self._current_status
-            self._set_status(STATUS_SUPPRESSED)
+            # _derive_idle_status, not a literal SUPPRESSED: a sticky ERROR
+            # outranks SUPPRESSED (same as async_suppress) — F-011 / P-009.
+            self._set_status(self._derive_idle_status(now))
             # Same stale-attr guard as the CONDITIONAL and ARMED paths: a watched
             # flag entity — OR a dynamic-mode source — can change while the rule
             # stays SUPPRESSED, leaving the card's flags[].current or
@@ -611,7 +667,10 @@ class RuleEngine:
 
         if not self._flags_match():
             prev_status = self._current_status
-            self._set_status(STATUS_CONDITIONAL)
+            # Literal CONDITIONAL kept (unmet conditions cancel the pending below,
+            # so a derive would read the about-to-be-cancelled PENDING); only a
+            # sticky ERROR outranks it (F-011 / P-009).
+            self._set_status(STATUS_ERROR if self._in_error() else STATUS_CONDITIONAL)
             # A flag entity OR a dynamic-mode source changed but overall status
             # stayed CONDITIONAL: _set_status dedupes the broadcast, so the status
             # sensor's extra_state_attributes (flags[].current, follow_desired_on,
@@ -629,7 +688,7 @@ class RuleEngine:
         # Flag entity change: flags just became satisfied — sweep all targets.
         if entity_id in flag_entity_ids:
             prev_status = self._current_status
-            self._set_status(self._derive_armed_or_cooldown(now))
+            self._set_status(self._derive_idle_status(now))
             # Same stale-attr guard as the CONDITIONAL path above: if the overall
             # status didn't move (e.g. already ARMED, non-critical flag flipped),
             # the flag row on the card would otherwise show stale values.
@@ -650,7 +709,7 @@ class RuleEngine:
         # dynamic trigger decision guards defensively). Mirrors the flag-change sweep.
         if self._is_dynamic and entity_id == self._config.source_entity:
             prev_status = self._current_status
-            self._set_status(self._derive_armed_or_cooldown(now))
+            self._set_status(self._derive_idle_status(now))
             # A source change moves follow_desired_on (exposed on the status sensor
             # for the card). If the overall status didn't move, _set_status dedupes
             # the broadcast and the stale desired value would stick — force a refresh,
@@ -667,7 +726,7 @@ class RuleEngine:
         if skip_reason is not None:
             self._cancel_pending(entity_id)
             self._fire_skipped(entity_id, skip_reason)
-            self._set_or_force_broadcast(self._derive_armed_or_cooldown(now))
+            self._set_or_force_broadcast(self._derive_idle_status(now))
             return
 
         if not triggered:
@@ -690,11 +749,16 @@ class RuleEngine:
             # (~:553-559): snapshot before, force one broadcast when it changed.
             if self._state.target_outcomes.get(entity_id) is not before:
                 self._broadcast_status()
-            self._set_or_force_broadcast(self._derive_armed_or_cooldown(now))
+            # _derive_idle_status keeps a sticky ERROR: a target fixed by hand is
+            # not an EG success and must not clear it (F-011 / P-009).
+            self._set_or_force_broadcast(self._derive_idle_status(now))
             return
 
         if self._config.debounce_enabled and self._in_cooldown(entity_id, now):
-            self._set_status(STATUS_COOLDOWN)
+            # Derive, not a literal COOLDOWN (F-033): keeps a sticky ERROR and an
+            # outstanding PENDING / VERIFYING visible. The drift is dropped here;
+            # the cooldown-expiry timer re-checks the target (F-010).
+            self._set_status(self._derive_idle_status(now))
             return
 
         # Per-direction delay (dynamic_state): the wait before enforcing may differ
@@ -715,7 +779,9 @@ class RuleEngine:
             # Order is load-bearing: schedule first (adds to _pending_enforcement_due),
             # then broadcast so the sensor receives the updated dict.
             self._schedule_delayed_enforcement(entity_id, delay, trigger_context_id)
-            self._set_or_force_broadcast(STATUS_PENDING)
+            # Derive (PENDING, or a sticky ERROR that outranks it — F-011).
+            # broadcast_on_dedupe: the due dict just changed.
+            self._apply_idle_status(now, broadcast_on_dedupe=True)
             return
 
         await self._enforce(entity_id, trigger_context_id=trigger_context_id)
@@ -786,6 +852,10 @@ class RuleEngine:
         if self._config.mode == MODE_FIXED_STATE:
             if new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 return False, None
+            # jammed lock / errored robot: a violation even though it is not a
+            # trigger state — enforced, and never 'reached' (no false VERIFIED).
+            if _never_reached(entity_id.split(".", 1)[0], new_state.state):
+                return True, None
             return new_state.state in self._config.trigger_states, None
 
         if self._config.mode == MODE_FIXED_ATTRIBUTE:
@@ -814,11 +884,13 @@ class RuleEngine:
 
         Reads the source's STATE by default, or a named source ATTRIBUTE when
         source_value_from == attribute (the common source picker shared with
-        dynamic_attribute). The read value is reduced to on/off via the on-ish
-        rule (_value_is_on): a state string in FOLLOW_ON_STATES, or a truthy
-        attribute value (non-zero number, on-ish string, non-empty), is ON.
-        follow_invert flips it. Returns None when the source is absent/offline or
-        the chosen attribute is missing — caller treats None as not-triggered.
+        dynamic_attribute). A source STATE of a multi-state domain (DOMAIN_ON_STATES:
+        climate heat/cool/…, water_heater eco/gas/…) is judged by the same per-domain
+        rule as the target (target_state_is_on); any other state or an attribute
+        value is reduced via _value_is_on (numeric strings parse as numbers —
+        '1.0' on, '0' off — else FOLLOW_ON_STATES). follow_invert flips it.
+        Returns None when the source is absent/offline or the chosen attribute is
+        missing — caller treats None as not-triggered.
         """
         source_id = self._config.source_entity
         if not source_id:
@@ -837,7 +909,12 @@ class RuleEngine:
                 return None
             on = _value_is_on(value)
         else:
-            on = src.state in FOLLOW_ON_STATES
+            domain = source_id.split(".", 1)[0]
+            on = (
+                target_state_is_on(domain, src.state)
+                if domain in DOMAIN_ON_STATES
+                else _value_is_on(src.state)
+            )
         return (not on) if self._config.follow_invert else on
 
     def _dynamic_state_trigger_decision(
@@ -869,7 +946,13 @@ class RuleEngine:
         # not-reached forever and loop the self-heal into a spurious suppression.
         # target_state_is_on judges such domains against DOMAIN_ON_STATES and every
         # binary/pinned domain (incl. lock) against FOLLOW_ON_STATES, unchanged.
+        # A jammed lock / errored robot is at desired in NO direction. Triggered →
+        # it is enforced, and the shared reached-check (_verify_reached / event
+        # confirm, both route here) never confirms a false VERIFIED. The card reads
+        # compliance from the engine, so it inherits this (no JS twin).
         domain = entity_id.split(".", 1)[0]
+        if _never_reached(domain, new_state.state):
+            return True, None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None
 
@@ -879,8 +962,15 @@ class RuleEngine:
         Read from the source entity's STATE or a named ATTRIBUTE per config. None
         when the source is absent/offline or the named attribute is missing — the
         caller treats None as not-triggered (never writes None to the target),
-        reusing the fixed_attribute missing-value behavior. No type coercion (v1
-        raw copy); a type-mismatched value degrades at the guarded service call.
+        reusing the fixed_attribute missing-value behavior.
+
+        Int-only service kwargs (INT_ATTRIBUTES: brightness, percentage,
+        color_temp_kelvin — vol.Coerce(int) rejects '128.0') are coerced HERE, once,
+        to round(float(v)) (an int), so the comparator, the payload and follow_value
+        all see the same number (a '127.6' source sends 128 and the device's 128 reads
+        compliant — no retrigger loop). Unusable (nan/inf/non-numeric) → None →
+        not-triggered / source_value_unavailable skip, never a raise out of _enforce.
+        Float kwargs (volume_level, temperature) are left raw: HA coerces them.
         """
         source_id = self._config.source_entity
         if not source_id:
@@ -894,9 +984,15 @@ class RuleEngine:
             name = self._config.source_attribute
             if not name or not hasattr(src, "attributes"):
                 return None
-            return src.attributes.get(name)
-        # Default: source state.
-        return src.state
+            value = src.attributes.get(name)
+        else:
+            value = src.state
+        if value is None or self._config.attribute not in INT_ATTRIBUTES:
+            return value
+        try:
+            return round(float(value))
+        except (TypeError, ValueError, OverflowError):
+            return None
 
     def _dynamic_attribute_trigger_decision(
         self, entity_id: str, new_state: Any
@@ -991,15 +1087,8 @@ class RuleEngine:
         return end is not None and end > now
 
     def _derive_armed_or_cooldown(self, now: datetime) -> str:
-        """Pick between PENDING, VERIFYING, COOLDOWN, and ARMED based on state."""
-        if self._pending_enforcements:
-            return STATUS_PENDING
-        # A verify re-read is armed (post-successful-enforce, within its window):
-        # the enforce call returned OK but we have not yet confirmed the target
-        # actually moved. Surface VERIFYING so the card does not flip to ARMED
-        # (falsely "all good") while the re-check is still outstanding.
-        if self._pending_verifications:
-            return STATUS_VERIFYING
+        """Pick between COOLDOWN and ARMED. Only _derive_idle_status calls this,
+        after its own gates (incl. PENDING / VERIFYING) — repaint via that."""
         if any(end > now for end in self._state.cooldowns.values()):
             return STATUS_COOLDOWN
         return STATUS_ARMED
@@ -1031,10 +1120,11 @@ class RuleEngine:
         unless an async_evaluate happens to run, so without this timer the card
         stays stuck on COOLDOWN (and cooldown_remaining counts to 0) until an
         unrelated event prunes + re-derives. Fire one broadcast at expiry so
-        COOLDOWN flips to ARMED on its own. Called from the enforce tail and
-        re-armed on re-enable (set_enabled / master toggle) — a disable cancels
-        this timer but keeps _state.cooldowns, and re-enable does not enforce,
-        so the timer must be re-armed there or the flip never happens.
+        COOLDOWN flips to ARMED on its own, then re-check the target once
+        (F-010: a drift inside the lockout was dropped). Called from the enforce
+        tail and re-armed on every arming edge (startup-grace done, set_enabled,
+        master ON) — a disable / restart / reload loses this timer but keeps
+        _state.cooldowns, so it must be re-armed there or the flip never happens.
         """
         cooldown_end = self._state.cooldowns.get(entity_id)
         if cooldown_end is None:
@@ -1059,6 +1149,13 @@ class RuleEngine:
             if self._is_unloaded or self._hass.is_stopping:
                 return
             self._apply_idle_status()
+            # F-010: the cooldown lockout dropped any drift that happened inside
+            # it, so re-check the target once now that it has ended. async_evaluate
+            # owns the enabled / master / startup-grace / suppression / conditions
+            # gates. Only for a current target: a cooldown restored for an entity
+            # an options edit removed from the rule must never be commanded.
+            if _eid in self._config.target_entities:
+                self._schedule_eval_task(_eid, self._hass.states.get(_eid))
 
         # HassJob(cancel_on_shutdown): test-harness lingering-timer tolerance; the
         # prod core-shutdown guard is the is_stopping check above. See async_setup.
@@ -1076,8 +1173,9 @@ class RuleEngine:
     def _rearm_cooldown_broadcasts(self, now: datetime) -> None:
         """Re-arm expiry timers for every still-live cooldown.
 
-        Used on re-enable: a disable cancelled the timers but left the cooldown
-        ends in place, so each future cooldown needs its repaint re-scheduled.
+        Used on every arming edge (grace done, re-enable, master ON): a disable,
+        restart or reload left the cooldown ends in place without their timers,
+        so each future cooldown needs its repaint re-scheduled.
         Idempotent — _arm_cooldown_broadcast cancels any existing timer first.
         """
         for entity_id, end in list(self._state.cooldowns.items()):
@@ -1132,7 +1230,7 @@ class RuleEngine:
                 # them stale indefinitely). Matches the direct async_evaluate path.
                 self._fire_skipped(entity_id, skip_reason)
                 if owned:
-                    self._set_or_force_broadcast(self._derive_armed_or_cooldown(_now))
+                    self._set_or_force_broadcast(self._derive_idle_status(_now))
                 return
             if not triggered:
                 # _trigger_decision returns (False, None) when current is None, so
@@ -1140,13 +1238,13 @@ class RuleEngine:
                 if self._pending_enforcements.get(entity_id) is my_cancel:
                     self._pending_enforcements.pop(entity_id, None)
                     self._pending_enforcement_due.pop(entity_id, None)
-                    self._set_or_force_broadcast(self._derive_armed_or_cooldown(_now))
+                    self._set_or_force_broadcast(self._derive_idle_status(_now))
                 return
             if not self._flags_match():
                 if self._pending_enforcements.get(entity_id) is my_cancel:
                     self._pending_enforcements.pop(entity_id, None)
                     self._pending_enforcement_due.pop(entity_id, None)
-                    self._set_or_force_broadcast(self._derive_armed_or_cooldown(_now))
+                    self._set_or_force_broadcast(self._derive_idle_status(_now))
                 return
             try:
                 await self._enforce(entity_id, trigger_context_id=trigger_context_id)
@@ -1219,18 +1317,56 @@ class RuleEngine:
             except Exception:
                 _LOGGER.debug("Verify cancel failed for %s", entity_id, exc_info=True)
 
+    def _drop_verify(self, entity_id: str, reason: str) -> None:
+        """Abandon entity_id's verify cycle (if one is pending) with cancelled(reason).
+
+        Shared drop for the sites that end a cycle from OUTSIDE the judgement
+        paths (set_enabled, _handle_master_changed, the event-path offline
+        cancel). Captures pending + forced BEFORE _cancel_verify (which discards
+        _forced_verifications), cancels, pops both attempt counters
+        (_verify_attempts, _verify_sent), and fires cancelled only when a cycle
+        was pending and the entry is not unloaded. Deliberately does NOT touch the
+        §9 self-heal streak (_consecutive_exhaustions): each call site owns that
+        decision.
+        """
+        had_pending = entity_id in self._pending_verifications
+        was_forced = entity_id in self._forced_verifications
+        self._cancel_verify(entity_id)
+        self._verify_attempts.pop(entity_id, None)
+        self._verify_sent.pop(entity_id, None)
+        if had_pending and not self._is_unloaded:
+            self._fire_cancelled(entity_id, reason, was_forced)
+
     def _verify_reached(self, entity_id: str) -> bool:
         """True when entity_id's live state now matches the rule's desired state.
 
         Reuses the trigger decision: a state rule is 'triggered' only while the
         target still violates desired, so reached == not triggered. A missing/
-        offline target (trigger_decision returns False) reads as 'reached' here —
-        we can't correct an offline target and must not loop on it; the reactive
-        listener handles it when it comes back.
+        offline target (trigger_decision returns False) — or a follow rule whose
+        source is offline — reads as 'reached' here, so we never correct it. Every
+        confirm site consults _verify_drop_reason FIRST (or right after, in the
+        fast-confirm), which drops such a cycle as target_offline/source_offline,
+        so this 'reached' never becomes a VERIFIED. A target still moving
+        (_target_transit_cap) is NOT reached: the cycle waits for its end state.
         """
         current = self._hass.states.get(entity_id)
+        if self._target_transit_cap(entity_id, current) is not None:
+            return False
         triggered, _skip = self._trigger_decision(entity_id, current)
         return not triggered
+
+    def _target_transit_cap(self, entity_id: str, state: Any) -> int | None:
+        """Transit cap (s) when `state` is a mid-move TRANSIT state, else None.
+
+        A fixed rule whose target_state IS that state (vacuum `returning`) has
+        reached its end state there, so it is not in transit for this rule.
+        """
+        if state is None or (
+            self._config.mode == MODE_FIXED_STATE
+            and state.state == self._config.target_state
+        ):
+            return None
+        return _transit_cap(entity_id.split(".", 1)[0], state.state)
 
     def _dead_group_members(self, entity_id: str) -> list[str]:
         """Friendly-names of a light group's unavailable/unknown members.
@@ -1276,10 +1412,11 @@ class RuleEngine:
         the pending handle also discards _forced_verifications, so membership is
         already gone by the time we fire — the caller captures it first.
 
-        attempts = corrective re-enforces done + 1 (the original enforce). First
-        clean read (no corrective) -> 1; after N correctives -> N+1.
+        attempts = commands this cycle sent (_verify_sent: the original enforce +
+        N correctives) -> N+1. Read from the reported counter, NOT the give-up
+        counter, which a keep-alive event resets mid-cycle (F-008).
         """
-        attempts = self._verify_attempts.get(entity_id, 0) + 1
+        attempts = self._verify_sent.pop(entity_id, 1)
         self._verify_attempts.pop(entity_id, None)
         # Confirmed success — the one clean signal automations gate on. verify-on
         # by construction, success-only (reached desired), one pulse per cycle.
@@ -1292,9 +1429,9 @@ class RuleEngine:
     def _verify_drop_reason(self, entity_id: str) -> str | None:
         """Return WHY a pending verify must be DROPPED mid-window, else None.
 
-        Single source of truth for the event-confirm drop decision. Mirrors
-        _fire's disabled/master-off, suppressed, AND flags-unmet early-returns so
-        the event path and the deadline timer stay in lockstep. Flags are read
+        Single source of truth for the drop decision of ALL THREE judgement
+        paths: the event path, the enforce-tail fast-confirm, and the deadline
+        _fire (which routes its drop through here). Flags are read
         HERE (event time, when the ACK lands), matching _fire's read at deadline
         time: both paths decide on the flag state at the instant they resolve,
         not at arm time, so a flag that flips mid-window drops the cycle
@@ -1324,6 +1461,22 @@ class RuleEngine:
         # signal that flickers on device-ACK timing alone.
         if not forced and not self._flags_match():
             return "flags_unmet"
+        # Offline → the cycle cannot be judged: DROP it, never read it as reached
+        # (false VERIFIED) nor as not-reached (a corrective loop on a dead device
+        # / an undeterminable desired, which would climb to a false UNREACHABLE).
+        # NOT bypassed by force: a forced cycle judges the device, and an offline
+        # device cannot be judged. Checked LAST so the pre-existing reasons keep
+        # their precedence (an offline target on a suppressed rule still reports
+        # suppressed). A group target is judged on the GROUP's own state, so one
+        # dead member does not make it offline.
+        current = self._hass.states.get(entity_id)
+        if current is None or current.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return "target_offline"
+        if (
+            self._config.mode == MODE_DYNAMIC_STATE
+            and self._follow_desired_on() is None
+        ):
+            return "source_offline"
         return None
 
     def _verify_event_dropped(self, entity_id: str) -> bool:
@@ -1338,18 +1491,26 @@ class RuleEngine:
     #   VERIFIED    device reached desired (state-based; don't care who moved it — Ex4a)
     #   UNREACHABLE device silent through VERIFY_MAX_ATTEMPTS correctives (attempt-based)
     #   CANCELLED   cycle abandoned mid-window, no verdict, reason ∈
-    #               {disabled, master_off, suppressed, flags_unmet} (unloaded drops silently)
+    #               {disabled, master_off, suppressed, flags_unmet, target_offline,
+    #               source_offline} (unloaded drops silently)
     #
     # MANUAL force (async_test_enforce) → FULL verify ALWAYS (Ex1-3). The user overrode
     #   conditions on purpose, so a forced cycle judges the DEVICE only: it BYPASSES the
-    #   suppressed and flags_unmet drops. It still honors unloaded (teardown) and
-    #   disabled/master_off (the rule/hub is genuinely off — "forced" can't re-enable it).
+    #   suppressed and flags_unmet drops. It still honors unloaded (teardown),
+    #   disabled/master_off (the rule/hub is genuinely off — "forced" can't re-enable it)
+    #   and target_offline/source_offline (an offline device can't be judged).
     #
-    # AUTOMATIC cycle (flags met → enforce) keeps all four drops. flags/suppression
+    # AUTOMATIC cycle (flags met → enforce) keeps every drop. flags/suppression
     # are read at RESOLVE time (whichever path confirms first), not at arm time:
     #   auto + flags lapse mid-window (REACHED or not)  → CANCELLED(flags_unmet)
     #   auto + suppressed mid-window                    → CANCELLED(suppressed)
     #   auto + disabled/master_off mid-window           → CANCELLED(reason)
+    #   auto/forced + target offline (unavailable/unknown/missing)
+    #                                                   → CANCELLED(target_offline)
+    #   auto/forced + follow source offline (desired undeterminable)
+    #                                                   → CANCELLED(source_offline)
+    # disabled/master_off/offline also drop a cycle whose CORRECTIVE is mid-await:
+    # the deadline keeps its handle in _pending_verifications for the whole await.
     # The rule is no longer allowed to act the instant its flags/suppression lapse, so
     # a target that reached desired is NOT confirmed VERIFIED — "only when flags match"
     # outranks "device happens to be right". (Ex4a: VERIFIED requires who-cares-who-
@@ -1369,12 +1530,19 @@ class RuleEngine:
         entity_id: str,
         trigger_context_id: str | None = None,
         forced: bool = False,
+        user_id: str | None = None,
+        started: datetime | None = None,
     ) -> None:
         """Arm a one-shot verify re-read VERIFY_DELAY_SECONDS after a success.
 
         forced=True (manual test_enforce) makes this cycle bypass the suppressed
         and flags_unmet drops — see the VERIFY-OUTCOME CONTRACT above.
+        user_id (the presser of a forced cycle; None when EG acted) is carried to
+        the cycle's correctives; started (the cycle's command time, default now) is carried
+        through every re-arm and bounds the transit wait.
         """
+        if started is None:
+            started = dt_util.now()
         self._cancel_verify(entity_id)
         if forced:
             self._forced_verifications.add(entity_id)
@@ -1401,46 +1569,21 @@ class RuleEngine:
             # re-arm preserving membership — keep bypassing the suppressed/flags_unmet
             # drops until the cycle resolves VERIFIED or UNREACHABLE.
             is_forced = entity_id in self._forced_verifications
-            if not self._state.enabled or not self._master_enabled_getter():
-                # Rule went inactive during the verify window; our handle was
-                # cleared by the identity-guarded pop above. Re-derive so VERIFYING
-                # resolves to the real idle status (DISABLED / MASTER_DISABLED)
-                # instead of staying stuck on the card, mirroring the suppressed
-                # drop below. Fire the abandoned-cycle signal (no verdict reached).
-                # NB: disabled/master_off drop even when forced — a forced cycle
-                # judges the DEVICE but cannot re-enable a rule the user switched off.
-                reason = "disabled" if not self._state.enabled else "master_off"
+            # Drop the cycle (no verdict, no corrective) when the rule may no longer
+            # act or the target/source cannot be judged. Same single source of truth
+            # as the event path and fast-confirm. disabled/master_off/target_offline/
+            # source_offline drop even when forced (a forced cycle judges the DEVICE
+            # but cannot re-enable a rule the user switched off, nor judge an offline
+            # one); suppressed/flags_unmet are bypassed when forced. "unloaded" is
+            # unreachable here (the guard at the top returned). Our handle was
+            # popped by the identity guard above, so the re-derive resolves
+            # VERIFYING to the real idle status (DISABLED / SUPPRESSED / ARMED ...).
+            reason = self._verify_drop_reason(entity_id)
+            if reason is not None:
                 self._verify_attempts.pop(entity_id, None)
+                self._verify_sent.pop(entity_id, None)
                 self._forced_verifications.discard(entity_id)
                 self._fire_cancelled(entity_id, reason, is_forced)
-                self._apply_idle_status()
-                return
-            # Suppressed → do not correct; drop the cycle (a real event re-arms it).
-            # Bypassed when forced (manual force judges the device — see CONTRACT).
-            # ponytail: no _forced_verifications.discard here — the `not is_forced`
-            # guard means a forced entry can never reach this branch (nothing to
-            # discard). If the bypass is ever narrowed, add the discard then.
-            if (
-                not is_forced
-                and self._state.suppressed_until
-                and self._state.suppressed_until > dt_util.now()
-            ):
-                self._verify_attempts.pop(entity_id, None)
-                # Our handle was cleared by the identity-guarded pop above; re-derive
-                # so VERIFYING resolves to the real idle status (SUPPRESSED here).
-                self._fire_cancelled(entity_id, "suppressed", is_forced)
-                self._apply_idle_status()
-                return
-            # Conditional flags went unmet during the verify window → the rule is no
-            # longer allowed to act. Drop the cycle without correcting; a later
-            # flag-met state event re-enters via the normal enforce path and re-arms
-            # verify. Without this, a corrective re-enforce would fire while the rule
-            # shows CONDITIONAL (flags unmet) — acting when the user said "only when
-            # flags match". Mirrors the suppressed-drop above.
-            # Bypassed when forced (manual force judges the device — see CONTRACT).
-            if not is_forced and not self._flags_match():
-                self._verify_attempts.pop(entity_id, None)
-                self._fire_cancelled(entity_id, "flags_unmet", is_forced)
                 self._apply_idle_status()
                 return
             if self._verify_reached(entity_id):
@@ -1454,6 +1597,20 @@ class RuleEngine:
                 self._forced_verifications.discard(entity_id)
                 self._confirm_verified(entity_id, is_forced)
                 return
+            cap = self._target_transit_cap(entity_id, self._hass.states.get(entity_id))
+            if cap is not None and dt_util.now() < started + timedelta(seconds=cap):
+                # Still moving inside its cap: not a retry trigger — wait for the
+                # end state (event-path confirm or a later deadline). No corrective,
+                # no attempt counted. Past the cap it is stuck → falls through.
+                self._arm_verify(
+                    entity_id,
+                    trigger_context_id,
+                    forced=is_forced,
+                    user_id=user_id,
+                    started=started,
+                )
+                self._apply_idle_status()
+                return
             attempts = self._verify_attempts.get(entity_id, 0)
             if attempts >= VERIFY_MAX_ATTEMPTS:
                 # Exhausted this verify cycle. OVERWRITE the provisional "ok" the
@@ -1463,6 +1620,7 @@ class RuleEngine:
                 # target EG is supposed to own is driven to desired without human
                 # action. The only terminators are the existing guards.
                 self._verify_attempts.pop(entity_id, None)
+                sent = self._verify_sent.pop(entity_id, 1)
                 # Forced cycle ends here: the self-heal re-enter below is a fresh
                 # ENGINE-driven enforce (not the user's manual force), so it must
                 # NOT inherit the bypass. Drop membership before re-entering.
@@ -1497,7 +1655,7 @@ class RuleEngine:
                     # Dedicated failure signal (EVENT_UNREACHABLE + its 30s pulse
                     # sensor) — the verify-only twin of _fire_verified. Same count==1
                     # gate so it fires once per streak alongside the skipped event.
-                    self._fire_unreachable(entity_id, is_forced)
+                    self._fire_unreachable(entity_id, is_forced, sent)
                 if count >= CONSECUTIVE_EXHAUSTION_LIMIT:
                     # Dead-device kill-switch floor: trip loop protection directly.
                     # The direct call bypasses the rate-limit gate (only its caller
@@ -1508,14 +1666,16 @@ class RuleEngine:
                     )
                     self._apply_idle_status()
                     return
-                # Re-enter the enforcing cycle: drop the transient double-arm marker
-                # (so the re-entering enforce can re-arm verify) and schedule a COUNTED
-                # non-corrective enforce after the rule delay. Counted + non-corrective
-                # is load-bearing: it feeds the rate_limit_window so loop protection can
-                # trip — the corrective bypass path would be invisible to the guards.
-                self._unreachable.discard(entity_id)
+                # Re-enter the enforcing cycle: schedule a COUNTED non-corrective
+                # enforce after the rule's delay for the CURRENT desired direction
+                # (per-direction delay on follow rules, like every other enforce).
+                # Counted + non-corrective is load-bearing: it feeds the
+                # rate_limit_window so loop protection can trip — the corrective
+                # bypass path would be invisible to the guards.
                 self._schedule_delayed_enforcement(
-                    entity_id, trigger_context_id=trigger_context_id
+                    entity_id,
+                    self._config.effective_delay(self._follow_desired_on()),
+                    trigger_context_id=trigger_context_id,
                 )
                 # Re-derive off VERIFYING; _schedule_delayed_enforcement sets PENDING
                 # when it arms, which _apply_idle_status reflects.
@@ -1523,28 +1683,73 @@ class RuleEngine:
                 return
             # Not reached, attempts remain: corrective re-enforce (bypass rate limit
             # + debounce/cooldown — it is corrective, not a new trigger), count it,
-            # and re-arm one more verify.
+            # and re-arm one more verify. forced=is_forced is a payload LABEL only:
+            # inside _enforce every gate keys on is_corrective, and forced reaches
+            # nothing but the enforced/skipped event payloads (the verify-arm that
+            # reads it is behind `not is_corrective`). user_id is the cycle's: the
+            # presser's for a forced cycle (attribution + last_triggered_by stay
+            # theirs), None for an automatic one (EG acted).
             self._verify_attempts[entity_id] = attempts + 1
-            await self._enforce(
-                entity_id,
-                bypass_rate_limit=True,
-                trigger_context_id=trigger_context_id,
-                is_corrective=True,
-            )
-            # Re-arm only if still enabled/loaded and not newly latched.
-            if (
-                not self._is_unloaded
-                and self._state.enabled
-                and self._master_enabled_getter()
-                and entity_id not in self._unreachable
-            ):
-                self._arm_verify(entity_id, trigger_context_id, forced=is_forced)
-                # The corrective _enforce above derived its post-status with no
-                # verify pending (our handle was popped at fire time), so it
-                # broadcast ARMED. Re-arming repopulated _pending_verifications;
-                # re-derive now (same tick, no paint between) so the card shows
-                # VERIFYING for the remainder of the retry window, not ARMED.
+            self._verify_sent[entity_id] = self._verify_sent.get(entity_id, 1) + 1
+            # Keep OUR (already-fired, so cancel is a no-op) handle in the map for
+            # the whole corrective await: set_enabled(False) / master-off then see
+            # the cycle and drop it with cancelled(disabled|master_off), an offline
+            # event drops it with cancelled(target_offline), and the corrective's
+            # own ACK confirms through the event path (attempts already counted).
+            self._pending_verifications[entity_id] = my_cancel
+            try:
+                await self._enforce(
+                    entity_id,
+                    user_id=user_id,
+                    bypass_rate_limit=True,
+                    trigger_context_id=trigger_context_id,
+                    is_corrective=True,
+                    forced=is_forced,
+                )
+            except BaseException:
+                # Never leave the marker behind (a stuck VERIFYING) nor the
+                # ENFORCING paint of the aborted corrective. No verdict: the
+                # cycle was aborted, not judged.
+                if self._pending_verifications.get(entity_id) is my_cancel:
+                    self._pending_verifications.pop(entity_id, None)
+                    self._verify_attempts.pop(entity_id, None)
+                    self._verify_sent.pop(entity_id, None)
+                    self._forced_verifications.discard(entity_id)
+                    self._apply_idle_status()
+                raise
+            # Not ours any more → something resolved the cycle during the await
+            # (event-path VERIFIED, a cancelled drop, unload): no re-arm, no
+            # second verdict.
+            if self._pending_verifications.get(entity_id) is not my_cancel:
+                return
+            self._pending_verifications.pop(entity_id, None)
+            # In-tick re-read, same order as the top of this deadline: drop
+            # first, then a reached target confirms now instead of after another
+            # blind VERIFY_DELAY_SECONDS. "unloaded" cannot occur here (unload
+            # clears the map, so the identity check above returned).
+            reason = self._verify_drop_reason(entity_id)
+            if reason is not None:
+                self._verify_attempts.pop(entity_id, None)
+                self._verify_sent.pop(entity_id, None)
+                self._forced_verifications.discard(entity_id)
+                self._fire_cancelled(entity_id, reason, is_forced)
                 self._apply_idle_status()
+                return
+            if self._verify_reached(entity_id):
+                self._forced_verifications.discard(entity_id)
+                self._confirm_verified(entity_id, is_forced)
+                return
+            self._arm_verify(
+                entity_id,
+                trigger_context_id,
+                forced=is_forced,
+                user_id=user_id,
+                started=started,
+            )
+            # Re-arming repopulated _pending_verifications; re-derive now
+            # (same tick, no paint between) so the card shows VERIFYING for
+            # the remainder of the retry window.
+            self._apply_idle_status()
 
         @callback
         def _fire_cb(now: datetime) -> None:
@@ -1576,12 +1781,41 @@ class RuleEngine:
 
         forced=True marks a MANUAL force (test_enforce): the verify cycle it arms
         bypasses the suppressed/flags_unmet drops — see the VERIFY-OUTCOME CONTRACT
-        above _arm_verify. Only the user's first manual enforce is forced; the
-        engine's correctives are not.
+        above _arm_verify. The correctives of a forced cycle carry the cycle's
+        forced LABEL (event payloads only) but none of its bypasses: they never
+        arm a verify (is_corrective gate), so forced changes nothing else for
+        them. The self-heal re-entry after exhaustion is an engine enforce and is
+        NOT forced.
         """
         now = dt_util.now()
 
         async with self._state.reentrance_lock:
+            # Re-check the gates now that we hold the lock: callers checked them
+            # BEFORE queueing here, and the lock can be held up to
+            # ENFORCE_TIMEOUT_SECONDS by a sibling target's call, during which a
+            # disable / master off / panic_stop / suppress / flag lapse may land.
+            # First statement in the lock, so a gated return mutates nothing.
+            # A manual force bypasses every gate; a forced cycle's corrective
+            # bypasses suppressed/flags only (BEHAVIOR §4/§5), like verify _fire.
+            if self._is_unloaded or self._hass.is_stopping:
+                return
+            manual_force = forced and not is_corrective
+            if not manual_force and (
+                not self._state.enabled
+                or not self._master_enabled_getter()
+                or (
+                    not (is_corrective and entity_id in self._forced_verifications)
+                    and (
+                        (
+                            self._state.suppressed_until is not None
+                            and self._state.suppressed_until > dt_util.now()
+                        )
+                        or not self._flags_match()
+                    )
+                )
+            ):
+                self._apply_idle_status()
+                return
             cutoff = now - timedelta(seconds=60)
             idx = bisect.bisect_left(self._state.rate_limit_window, cutoff)
             if idx:
@@ -1597,9 +1831,15 @@ class RuleEngine:
                 return
 
             # Capture before _set_status(STATUS_ENFORCING) so the success path can
-            # detect ERROR→OK recovery (EG-6).
-            was_in_error = self._current_status == STATUS_ERROR
-            self._set_status(STATUS_ENFORCING)
+            # detect ERROR→OK recovery (EG-6). The early-return skips below repaint
+            # via _derive_idle_status, which keeps ERROR from the persisted streak
+            # (_in_error) even though ENFORCING overwrote the painted one (F-011).
+            was_in_error = self._in_error()
+            # A force on a disabled / master-off rule still commands the target
+            # (B-5 option a) but must not paint ENFORCING: the status stays
+            # DISABLED / MASTER_DISABLED for the whole run.
+            if self._state.enabled and self._master_enabled_getter():
+                self._set_status(STATUS_ENFORCING)
 
             current_state = self._hass.states.get(entity_id)
             if (
@@ -1610,7 +1850,7 @@ class RuleEngine:
                 _triggered, skip_reason = self._color_trigger_decision(current_state)
                 if skip_reason is not None:
                     self._fire_skipped(entity_id, skip_reason, forced=forced)
-                    self._set_status(self._derive_armed_or_cooldown(now))
+                    self._set_status(self._derive_idle_status(now))
                     return
 
             # Dynamic modes compute the live target value at enforce time (source
@@ -1622,7 +1862,7 @@ class RuleEngine:
                 desired_on = self._follow_desired_on()
                 if desired_on is None:
                     self._fire_skipped(entity_id, "source_offline", forced=forced)
-                    self._set_status(self._derive_armed_or_cooldown(now))
+                    self._set_status(self._derive_idle_status(now))
                     return
                 state_override = "on" if desired_on else "off"
             elif self._config.mode == MODE_DYNAMIC_ATTRIBUTE:
@@ -1631,7 +1871,7 @@ class RuleEngine:
                     self._fire_skipped(
                         entity_id, "source_value_unavailable", forced=forced
                     )
-                    self._set_status(self._derive_armed_or_cooldown(now))
+                    self._set_status(self._derive_idle_status(now))
                     return
 
             service_call = self._resolve_service(
@@ -1660,13 +1900,32 @@ class RuleEngine:
                 if bad_state is not None and (
                     domain in DOMAIN_SERVICE_MAP or domain in DOMAIN_MODE_SERVICE_MAP
                 ):
-                    async_raise_unsupported_state(self._hass, domain, bad_state)
+                    self.raised_issue_ids.add(
+                        async_raise_unsupported_state(self._hass, domain, bad_state)
+                    )
                 else:
-                    async_raise_unsupported_domain(self._hass, domain)
-                self._set_status(self._derive_armed_or_cooldown(now))
+                    self.raised_issue_ids.add(
+                        async_raise_unsupported_domain(self._hass, domain)
+                    )
+                self._set_status(self._derive_idle_status(now))
                 return
 
             domain, service, data = service_call
+            if (
+                forced
+                and not is_corrective
+                and entity_id in self._pending_verifications
+            ):
+                # F-040 SUPERSEDE: a manual force while a verify cycle is pending
+                # ends that cycle SILENTLY (no verdict, no cancelled — it is
+                # replaced, not abandoned) and resets BOTH attempt counters, so
+                # the arm below starts a fresh forced cycle with a full corrective
+                # budget. Done BEFORE the command, so the press's own ACK can
+                # never be judged by the superseded cycle. Never "upgrade" the
+                # old cycle: it could already be out of correctives.
+                self._cancel_verify(entity_id)
+                self._verify_attempts.pop(entity_id, None)
+                self._verify_sent.pop(entity_id, None)
             _LOGGER.info(
                 "Enforcing rule '%s' on %s via %s.%s",
                 self._config.name,
@@ -1705,7 +1964,7 @@ class RuleEngine:
                         members=dead,
                         forced=forced,
                     )
-                    self._set_status(self._derive_armed_or_cooldown(now))
+                    self._set_status(self._derive_idle_status(now))
                     return
                 self._fire_skipped(
                     entity_id,
@@ -1717,11 +1976,11 @@ class RuleEngine:
                 self._state.last_error = err_str
                 # Reset recovery counter on any failure (EG-6).
                 self._state.consecutive_success_count = 0
-                self._persist()
-                if self._state.consecutive_errors >= ERROR_THRESHOLD:
-                    self._set_status(STATUS_ERROR)
-                else:
-                    self._set_status(self._derive_armed_or_cooldown(now))
+                if not self._is_unloaded:
+                    self._persist()
+                # Derive, like the success tail: a disable / master off that landed
+                # during the await must win; _in_error covers the >= threshold case.
+                self._set_status(self._derive_idle_status(now))
 
             # pending_cancel: the flag-sweep schedules one eval task per target
             # (_schedule_eval_task, cancel-and-replace). A target's OWN post-enforce
@@ -1797,11 +2056,12 @@ class RuleEngine:
             # rule's loop-protection budget via the rate_limit_window (tripping
             # suppression sooner than the real trigger rate warrants), and (c)
             # falsely clear STATUS_ERROR on a success verify might reject. The
-            # verify cycle is bounded by _verify_attempts + the unreachable
-            # latch, so skipping this costs no safety. Still UNgated below:
+            # verify cycle is bounded by _verify_attempts (VERIFY_MAX_ATTEMPTS,
+            # though a keep-alive event resets it — F-008) and the self-heal
+            # re-entry IS counted, so skipping this costs no safety. Still
+            # UNgated below:
             # EVENT_ENFORCED, _arm_recently_enforced, _persist, and the
             # provisional target_outcomes "ok" (which verify overwrites).
-            recovered_from_error = False
             if not is_corrective:
                 self._state.enforcement_count_today += 1
                 self._state.enforcement_count_total += 1
@@ -1809,7 +2069,11 @@ class RuleEngine:
                 # insort (not append): `now` was captured before the reentrance lock,
                 # so two enforces can reach here with out-of-order timestamps. The
                 # bisect prune above assumes an ascending window — keep it sorted.
-                bisect.insort(self._state.rate_limit_window, now)
+                # A manual force bypasses the rate limit, so it must not consume
+                # the budget either (BEHAVIOR §2: counted = real triggers +
+                # self-heal re-enters); counters above still record it.
+                if not forced:
+                    bisect.insort(self._state.rate_limit_window, now)
                 # Track consecutive successes for STATUS_ERROR auto-recovery (EG-6).
                 # While still in ERROR, do NOT zero consecutive_errors / last_error — they
                 # remain visible on the status sensor until the recovery threshold is met.
@@ -1827,7 +2091,6 @@ class RuleEngine:
                         self._state.consecutive_success_count = 0
                         self._state.consecutive_errors = 0
                         self._state.last_error = None
-                        recovered_from_error = True
                 else:
                     self._state.consecutive_success_count = 0
                     self._state.consecutive_errors = 0
@@ -1857,8 +2120,13 @@ class RuleEngine:
                 context=ctx,
             )
 
-            self._arm_recently_enforced()
-            self._persist()
+            # Unloaded mid-call (the shield swallows async_unload's cancel): the
+            # final flush already ran — do not re-arm timers or re-persist (that
+            # would resurrect a removed rule's blob). _persist itself stays
+            # unguarded because async_unload's own flush calls it.
+            if not self._is_unloaded:
+                self._arm_recently_enforced()
+                self._persist()
             # Per-target success — overwrites any prior skipped/failed entry so the
             # card row for this target clears once it enforces cleanly again. BUT do
             # not clobber a live "failed/unreachable" outcome mid-self-heal: this
@@ -1882,16 +2150,16 @@ class RuleEngine:
                 }
             # Verify-after-enforce: on a NORMAL successful enforce of a verify-enabled
             # state rule, arm a one-shot re-read. Not for corrective enforces (the
-            # verify cycle owns the retry), not for a latched-unreachable target. The
+            # verify cycle owns the retry). The
             # "ok" write above is provisional — the verify re-read may overturn it to
             # failed (the silent-ignore case: service returned OK, device never moved).
             if (
                 not is_corrective
+                and not self._is_unloaded
                 and self._config.verify_enabled
                 and self._config.mode in (MODE_FIXED_STATE, MODE_DYNAMIC_STATE)
                 and self._state.enabled
                 and self._master_enabled_getter()
-                and entity_id not in self._unreachable
                 and entity_id not in self._pending_verifications
             ):
                 # Already-pending guard: a verify in flight owns its deadline timer
@@ -1907,7 +2175,11 @@ class RuleEngine:
                 # its attribution is the prior cycle's. Edge-only (single-entity
                 # reached event confirms+pops in ~100ms); carry a cycle-id on the
                 # pending entry if that attribution ever needs to be exact.
-                self._arm_verify(entity_id, trigger_context_id, forced=forced)
+                self._verify_attempts.pop(entity_id, None)
+                self._verify_sent[entity_id] = 1  # this enforce's command
+                self._arm_verify(
+                    entity_id, trigger_context_id, forced=forced, user_id=user_id
+                )
                 # Fast-confirm: a responsive target with blocking=True commits its
                 # post-enforce state to hass DURING the shielded await above, so
                 # the ACK state_changed already fired while _pending_verifications
@@ -1934,49 +2206,47 @@ class RuleEngine:
                     # dropped is the twin of the event path's reached-but-dropped block
                     # (_handle_state_event): same reason, same unloaded-stays-silent.
                     reason = self._verify_drop_reason(entity_id)
-                    # Lockstep with the 5 sibling drop sites (event path + deadline
-                    # _fire branches) which all pop _verify_attempts alongside the
-                    # pending handle. Unreachable here (fast-confirm runs only on a
-                    # fresh non-corrective enforce, gated on pending ABSENT, so attempts
-                    # is always 0), but keep the sibling-drop set uniform so a future
-                    # reorder can't leak a stale count. _cancel_verify intentionally
-                    # does NOT pop attempts (the escalation path calls it mid-cycle).
-                    self._verify_attempts.pop(entity_id, None)
                     if reason is None:
                         self._cancel_verify(entity_id)
                         self._confirm_verified(entity_id, forced)
                     else:
+                        # Cycle dropped: pop its reported count (the confirm
+                        # branch pops it in _confirm_verified). The give-up
+                        # counter was popped at the fresh arm above.
+                        # _cancel_verify intentionally pops neither (the corrective
+                        # re-arm calls it mid-cycle).
                         self._cancel_verify(entity_id)
+                        self._verify_sent.pop(entity_id, None)
                         if reason != "unloaded":
                             self._fire_cancelled(entity_id, reason, forced)
 
         # Pick the post-enforce status once and emit a single _set_status so the
-        # dispatcher fires exactly one update — avoids ENFORCING→ARMED→ERROR
-        # flicker on each non-final recovery success (EG-6).
-        if was_in_error and not recovered_from_error:
-            post_status = STATUS_ERROR
-        else:
-            # Derive the real post-enforce status. For a normal debounced enforce a
-            # cooldown was set, so this is COOLDOWN — unless a verify re-read was just
-            # armed (verify outranks COOLDOWN → VERIFYING for the re-check window). A
-            # corrective sets no cooldown and must not claim STATUS_COOLDOWN (a
-            # cooldown with no expiry), which deriving also gets right.
-            #
-            # Route through _derive_idle_status, NOT _derive_armed_or_cooldown
-            # directly: set_enabled()/master toggle are SYNCHRONOUS and take no
-            # reentrance_lock, so a disable can interleave while this enforce is
-            # parked in the shielded service-call await above. On resume the tail
-            # must honour the now-off enabled/master flag and paint DISABLED/
-            # MASTER_DISABLED — the raw armed/cooldown deriver has no such gate and
-            # would overwrite the correct DISABLED paint with a stuck ARMED.
-            post_status = self._derive_idle_status(dt_util.now())
-        self._set_status(post_status)
+        # dispatcher fires exactly one update (EG-6). A non-recovering enforce
+        # (corrective, or a failure) keeps ERROR via _in_error in the derive.
+        # Derive the real post-enforce status. For a normal debounced enforce a
+        # cooldown was set, so this is COOLDOWN — unless a verify re-read was just
+        # armed (verify outranks COOLDOWN → VERIFYING for the re-check window). A
+        # corrective sets no cooldown and must not claim STATUS_COOLDOWN (a
+        # cooldown with no expiry), which deriving also gets right.
+        #
+        # Route through _derive_idle_status, NOT _derive_armed_or_cooldown
+        # directly: set_enabled()/master toggle are SYNCHRONOUS and take no
+        # reentrance_lock, so a disable can interleave while this enforce is
+        # parked in the shielded service-call await above. On resume the tail
+        # must honour the now-off enabled/master flag and paint DISABLED/
+        # MASTER_DISABLED — the raw armed/cooldown deriver has no such gate and
+        # would overwrite the correct DISABLED paint with a stuck ARMED.
+        self._set_status(self._derive_idle_status(dt_util.now()))
 
         # Arm the cooldown-expiry broadcast (independent of status flicker).
         # Done BEFORE honouring a deferred cancel so the card still gets its
         # scheduled cooldown repaint on the cancel path (a debounced enforce
         # cancelled mid-ACK still set a cooldown above).
-        if self._config.debounce_enabled and self._config.debounce_seconds > 0:
+        if (
+            self._config.debounce_enabled
+            and self._config.debounce_seconds > 0
+            and not self._is_unloaded
+        ):
             self._arm_cooldown_broadcast(entity_id, now)
 
         # Bookkeeping committed, status painted, cooldown broadcast armed — now
@@ -2060,7 +2330,11 @@ class RuleEngine:
             title="Entity Guard loop detected",
             notification_id=f"{DOMAIN}_loop_{self._config.unique_id}",
         )
-        self._set_status(STATUS_SUPPRESSED)
+        # Derive (SUPPRESSED, or a sticky ERROR that outranks it — same as a
+        # manual async_suppress) instead of a literal SUPPRESSED (F-011 / P-009).
+        # broadcast_on_dedupe: a rule staying ERROR still needs the new
+        # suppressed_until / reason pushed to its sensors.
+        self._apply_idle_status(broadcast_on_dedupe=True)
 
     def _resolve_service(
         self,
@@ -2088,6 +2362,13 @@ class RuleEngine:
             assert state_override is not None, (
                 "dynamic_state enforce without state_override"
             )
+            # Native-state domains (lock/cover/valve/vacuum/lawn_mower) have no
+            # turn_on/off: map on/off to their DOMAIN_SERVICE_MAP state here, NOT
+            # at state_override (that string is the documented follow:<src>:on|off
+            # event target and the repair bad_state).
+            alias = FOLLOW_STATE_ALIASES.get(domain)
+            if alias is not None:
+                state_override = alias[0] if state_override == "on" else alias[1]
             return self._resolve_state_service(entity_id, domain, state_override)
 
         if self._config.mode == MODE_FIXED_ATTRIBUTE:
@@ -2136,7 +2417,9 @@ class RuleEngine:
             return svc_domain, svc_name, {"entity_id": entity_id}
 
         # Bare on/off → homeassistant.turn_on/off, BEFORE the mode map. Follow mode
-        # (dynamic_state) always feeds exactly "on"/"off" here, and a generic on/off
+        # (dynamic_state) feeds "on"/"off" here (FOLLOW_STATE_ALIASES domains —
+        # lock/cover/valve/vacuum/lawn_mower — arrive already translated to their
+        # native state and match DOMAIN_SERVICE_MAP above), and a generic on/off
         # must never become an invalid mode payload (e.g. climate.set_hvac_mode
         # hvac_mode="on" — "on" is not a valid HVAC mode and the call fails). Only a
         # NON-on/off state (heat, eco, an input_select option…) should reach the mode
@@ -2299,7 +2582,10 @@ class RuleEngine:
         # A skip-only rule never hits the enforce-success persist, so without this
         # its skip_count_total would reset to 0 on every restart. _persist ->
         # set_rule_state is debounced internally, so a per-skip call is cheap.
-        self._persist()
+        # Not after unload: a shielded enforce failing past async_unload's final
+        # flush would resurrect a removed rule's blob (F-032 sibling).
+        if not self._is_unloaded:
+            self._persist()
         # Own the repaint at the mutation source. This bumps skip_count_today/total
         # and writes target_outcomes above, but the reactive caller (async_evaluate
         # skip branch) only follows with _set_or_force_broadcast(ARMED), which
@@ -2317,9 +2603,10 @@ class RuleEngine:
         callback queued before manual enforcement is replaced (EG-4).
 
         When the rule or master switch is disabled the service call still fires
-        (so the user can validate the rule is correct) but status is restored to
-        DISABLED/MASTER_DISABLED after each enforce so the UI never leaves the
-        disabled state between entities.
+        (so the user can validate the rule before enabling it) and the status
+        stays DISABLED/MASTER_DISABLED throughout (no ENFORCING paint, no verify
+        arms). Turning the hub master off — including via panic_stop — mid-pass
+        bumps force_generation, so the remaining targets are not commanded.
         """
         disabled = not self._state.enabled or not self._master_enabled_getter()
         _LOGGER.info(
@@ -2332,8 +2619,9 @@ class RuleEngine:
         # second press over a multi-target rule would otherwise interleave with this
         # pass at the per-rule reentrance_lock (two loop coroutines, double commands,
         # status flicker). The loop-top check below bails this pass as soon as a newer
-        # press supersedes it. Cooperative, NOT Task.cancel — avoids the enforce
-        # cancel-race (PR #70).
+        # press — or a master-off / panic_stop (_handle_master_changed) — bumps it.
+        # Cooperative, NOT Task.cancel — avoids the enforce cancel-race (PR #70): the
+        # target already being commanded finishes; only the rest are skipped.
         self._state.force_generation += 1
         my_gen = self._state.force_generation
         for entity_id in self._config.target_entities:
@@ -2441,7 +2729,7 @@ class RuleEngine:
                 "forced": False,
             },
         )
-        if self._current_status != STATUS_ERROR:
+        if not self._in_error():
             self._apply_idle_status()
         else:
             # Sticky-ERROR rule: _apply_idle_status is gated off above (status
@@ -2483,22 +2771,12 @@ class RuleEngine:
                 pass
         self._cooldown_broadcast_unsubs.clear()
         self._cancel_recently_enforced_timer()
-        had_recently_enforced = self._recently_enforced
         self._recently_enforced = False
         self._cancel_recently_enforced_verified_timer()
-        had_recently_enforced = (
-            had_recently_enforced or self._recently_enforced_verified
-        )
         self._recently_enforced_verified = False
         self._cancel_recently_enforced_unreachable_timer()
-        had_recently_enforced = (
-            had_recently_enforced or self._recently_enforced_unreachable
-        )
         self._recently_enforced_unreachable = False
         self._cancel_recently_enforced_cancelled_timer()
-        had_recently_enforced = (
-            had_recently_enforced or self._recently_enforced_cancelled
-        )
         self._recently_enforced_cancelled = False
         # Re-arm suppression timer so EG-4 expiry callback survives this clear.
         self._schedule_suppression_timer()
@@ -2517,25 +2795,10 @@ class RuleEngine:
         # including counter_total_since — survives an immediate HA crash.
         self._persist()
         await self._store.async_save_now()
-        if self._current_status == STATUS_ERROR:
-            self._current_status = STATUS_STARTING  # break sticky before re-derive
-        try:
-            # Unconditional broadcast so counter sensors (today/total/last_enforced)
-            # always reflect cleared values regardless of status or recently_enforced.
-            self._broadcast_status()
-            prev_status = self._current_status
-            self._apply_idle_status()
-            # Status didn't change → _set_status skip-if-same guard suppressed the
-            # broadcast → fire explicitly so recently_enforced binary sensor refreshes.
-            if had_recently_enforced and self._current_status == prev_status:
-                self._broadcast_status()
-        except Exception:  # pragma: no cover
-            # Ensure sentinel STATUS_STARTING is never left stranded if derivation fails.
-            if self._current_status == STATUS_STARTING:
-                self._current_status = (
-                    STATUS_DISABLED if not self._state.enabled else STATUS_ARMED
-                )
-            raise
+        # Exactly one broadcast: the status change, or (status unchanged) the
+        # dedupe broadcast, so counter + recently_enforced sensors refresh.
+        # The streak reset above already breaks a sticky ERROR (_in_error).
+        self._apply_idle_status(broadcast_on_dedupe=True)
 
     def set_enabled(self, enabled: bool) -> None:
         """Toggle the rule's enabled flag (driven by per-rule switch entity)."""
@@ -2562,33 +2825,25 @@ class RuleEngine:
             # the deadline/event paths can fire — fire the cancelled signal and
             # clear the attempt counter here, or neither ever happens on disable.
             for eid in self._config.target_entities:
-                had_pending = eid in self._pending_verifications
-                # Capture forced-origin before _cancel_verify discards it (same
-                # reason as the event path): a manual force cycle disabled
-                # mid-verify still reports forced=true on its cancelled signal.
-                was_forced = eid in self._forced_verifications
-                self._cancel_verify(eid)
-                # Drop ALL self-heal markers so a quick re-enable + re-enforce starts
-                # a fresh dead-device budget instead of reading a stale high count and
-                # latching exhaustion early (false EVENT_UNREACHABLE + a premature
-                # unreachable_loop trip). True twin of the :377 event-drop, which
-                # clears all three — a re-enable earns the same fresh budget a real
-                # device recovery would (BEHAVIOR_REFERENCE.md §9).
-                self._verify_attempts.pop(eid, None)
-                self._unreachable.discard(eid)
+                # Abandoned mid-window → the "disabled" cancelled signal (helper
+                # captures pending/forced first, skips on unload).
+                self._drop_verify(eid, "disabled")
+                # Drop the self-heal streak too so a quick re-enable + re-enforce
+                # starts a fresh dead-device budget instead of reading a stale high
+                # count and latching exhaustion early (false EVENT_UNREACHABLE + a
+                # premature unreachable_loop trip). Twin of the event-path reset —
+                # a re-enable earns the same fresh budget a real device recovery
+                # would (BEHAVIOR_REFERENCE.md §9).
                 self._consecutive_exhaustions.pop(eid, None)
-                # Abandoned mid-window → the "disabled" cancelled signal. Skip on
-                # unload (entry tearing down, matching the no-fire-on-unload rule).
-                if had_pending and not self._is_unloaded:
-                    self._fire_cancelled(eid, "disabled", was_forced)
         else:
             self._schedule_suppression_timer()
         self._persist()
         self._apply_idle_status()
-        if enabled and self._current_status == STATUS_COOLDOWN:
-            # Disable cancelled the expiry timers but kept _state.cooldowns; the
-            # re-derive above repainted COOLDOWN but armed no timer, so re-arm
-            # here or the rule stays stuck COOLDOWN past the real end.
+        if enabled and self._master_enabled_getter():
+            # Disable cancelled the expiry timers but kept _state.cooldowns, so
+            # re-arm them here or the rule stays stuck COOLDOWN past the real end.
+            # Not gated on status == COOLDOWN (F-035): SUPPRESSED / CONDITIONAL can
+            # mask a live cooldown now and expose it later with no timer.
             self._rearm_cooldown_broadcasts(dt_util.now())
         if enabled and self._startup_complete and self._master_enabled_getter():
             self._sweep_targets()
@@ -2597,23 +2852,28 @@ class RuleEngine:
     def _handle_master_changed(self) -> None:
         """Re-derive status when the master switch toggles."""
         if not self._master_enabled_getter():
+            # Abort an in-flight Test enforce pass: the loop-top generation check
+            # in async_test_enforce bails before commanding the next target.
+            # panic_stop reaches here too (it dispatches master-off).
+            self._state.force_generation += 1
             # Master just went OFF — an inactive transition, the master-path twin of
             # the set_enabled disable drop (BEHAVIOR_REFERENCE.md §9). Clear the
             # self-heal markers so a later master ON→sweep starts a fresh dead-device
             # budget rather than inheriting a stale streak and tripping the
             # unreachable_loop kill-switch early on the first post-master-on cycle.
             for eid in self._config.target_entities:
-                # Cancel an armed verify timer too, mirroring the set_enabled disable
-                # path — otherwise an orphaned deadline could fire after master-ON and
-                # emit a spurious CANCELLED / run to a no-op. Idempotent when none armed.
-                self._cancel_verify(eid)
-                self._verify_attempts.pop(eid, None)
-                self._unreachable.discard(eid)
+                # Drop an armed verify with cancelled(master_off), mirroring the
+                # set_enabled disable path. This handler is the ONLY master-off drop
+                # site in practice: the switch / panic_stop set the master flag and
+                # dispatch in the same tick, so the deadline _fire never sees
+                # master-off before this pops pending. Idempotent when none armed.
+                self._drop_verify(eid, "master_off")
                 self._consecutive_exhaustions.pop(eid, None)
         self._apply_idle_status()
-        if self._master_enabled_getter() and self._current_status == STATUS_COOLDOWN:
+        if self._master_enabled_getter() and self._state.enabled:
             # Master off cancelled the expiry timers but kept _state.cooldowns;
-            # same stuck-COOLDOWN gap as per-rule re-enable (set_enabled). Re-arm.
+            # same stuck-COOLDOWN gap as per-rule re-enable (set_enabled). Re-arm,
+            # not gated on the current status (F-035).
             self._rearm_cooldown_broadcasts(dt_util.now())
         if (
             self._master_enabled_getter()
@@ -2629,8 +2889,8 @@ class RuleEngine:
     def follow_desired_on(self) -> bool | None:
         """Public view of the follow desired on/off (None if N/A or source offline).
 
-        Used by the status sensor so the frontend card can show per-target
-        compliance without re-implementing the FOLLOW_ON_STATES normalizer in JS.
+        Published on the status sensor; the card labels a ⚠ row from
+        follow_desired_state (the ✓/⚠ verdict itself comes from target_compliance).
         """
         if self._config.mode != MODE_DYNAMIC_STATE:
             return None
@@ -2650,6 +2910,64 @@ class RuleEngine:
         if self._config.mode == MODE_DYNAMIC_ATTRIBUTE:
             return self._dynamic_source_value()
         return None
+
+    def follow_desired_state(self) -> dict[str, str] | None:
+        """dynamic_state: per-target desired STATE word, domain-native.
+
+        FOLLOW_STATE_ALIASES domains get their native state (lock unlocked/locked,
+        cover open/closed, vacuum cleaning/docked…), others "on"/"off" — the same
+        state the resolver commands. None if not dynamic_state or source offline.
+        """
+        on = self.follow_desired_on()
+        if on is None:
+            return None
+        return {
+            eid: FOLLOW_STATE_ALIASES.get(eid.split(".", 1)[0], ("on", "off"))[
+                0 if on else 1
+            ]
+            for eid in self._config.target_entities
+        }
+
+    def target_compliance(self) -> dict[str, bool | None]:
+        """Per-target compliance from the engine's own trigger decision.
+
+        True = online and not triggered; False = the engine would enforce it
+        (incl. a jammed lock / errored robot, via _never_reached); None = not
+        judged: target offline/absent, dynamic source offline or missing its
+        value, an attribute-mode (fixed or dynamic) target value missing (e.g. an
+        OFF light) or non-numeric for a numeric attribute, or the decision
+        returned a skip reason. Flags/conditions, suppression and enable state do
+        NOT enter: they gate whether the rule acts, not whether the target
+        matches the rule's desired state (status already reports those).
+        """
+        return {
+            eid: self._target_compliant(eid) for eid in self._config.target_entities
+        }
+
+    def _target_compliant(self, entity_id: str) -> bool | None:
+        """One target's compliance verdict (see target_compliance)."""
+        st = self._hass.states.get(entity_id)
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if self._is_dynamic and self._dynamic_source_value() is None:
+            return None
+        attr = self._config.attribute
+        if self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
+            # Q4: an OFF light or a missing value (an OFF light publishes None)
+            # or a non-numeric numeric attr can't be judged → null. Enforcement
+            # is unaffected.
+            value = st.attributes.get(attr)
+            if value is None or (entity_id.startswith("light.") and st.state == "off"):
+                return None
+            if attr not in COLOR_ATTRIBUTES:
+                try:
+                    float(value)
+                except (TypeError, ValueError):
+                    return None
+        triggered, skip_reason = self._trigger_decision(entity_id, st)
+        if skip_reason is not None:
+            return None
+        return not triggered
 
     def pending_enforcement_due(self) -> dict[str, datetime]:
         """Return a snapshot of entity_id → fire time for pending enforcements."""
@@ -2719,6 +3037,11 @@ class RuleEngine:
             return STATUS_MASTER_DISABLED
         return STATUS_DISABLED
 
+    def _in_error(self) -> bool:
+        """Sticky ERROR, read from the persisted failure streak so it survives
+        DISABLED / MASTER_DISABLED / STARTING overwriting the paint (F-011 Q3)."""
+        return self._state.consecutive_errors >= ERROR_THRESHOLD
+
     def _derive_idle_status(self, now: datetime | None = None) -> str:
         """Single source of truth for status when idle.
 
@@ -2735,7 +3058,7 @@ class RuleEngine:
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
-        if self._current_status == STATUS_ERROR:
+        if self._in_error():
             return STATUS_ERROR
         if now is None:
             now = dt_util.now()
@@ -3010,13 +3333,16 @@ class RuleEngine:
             ),
         )
 
-    def _fire_unreachable(self, target_entity_id: str, forced: bool = False) -> None:
+    def _fire_unreachable(
+        self, target_entity_id: str, forced: bool = False, attempts: int = 1
+    ) -> None:
         """Emit the unreachable-failure event + arm the unreachable sensor.
 
         Failure twin of _fire_verified. Called once per fresh exhaustion streak
         (the count==1 boundary in _arm_verify), only under verify-on when the
         target never reached desired after the corrective retries. Payload
-        mirrors EVENT_VERIFIED minus `attempts`, plus the failure `reason`.
+        mirrors EVENT_VERIFIED (incl. `attempts` = commands the cycle sent),
+        plus the failure `reason`.
         `forced` = manual force cycle (see _fire_verified).
         """
         self._hass.bus.async_fire(
@@ -3030,6 +3356,7 @@ class RuleEngine:
                 "trigger": self._config.mode,
                 "target": self._event_target(),
                 "reason": REASON_UNREACHABLE_AFTER_RETRIES,
+                "attempts": attempts,
                 "forced": forced,
             },
         )
@@ -3091,9 +3418,14 @@ class RuleEngine:
         """Emit the abandoned-cycle event + arm the cancelled sensor.
 
         Neutral sibling of _fire_verified / _fire_unreachable. Called at a verify
-        DROP site (deadline _fire or event _verify_event_dropped) when an armed
-        verify cycle is abandoned mid-window because an external condition changed
-        — reason ∈ {disabled, master_off, suppressed, flags_unmet}. NOT fired on
+        DROP site when an armed verify cycle is abandoned mid-window because an
+        external condition changed or the cycle can no longer be judged — reason ∈
+        {disabled, master_off, suppressed, flags_unmet, target_offline,
+        source_offline}. Drop sites: _drop_verify (set_enabled disable,
+        _handle_master_changed master-off, the event-path offline cancel); the
+        event path's reached-but-dropped branch (_verify_drop_reason); the
+        enforce-tail fast-confirm; the deadline _fire drop and its post-corrective
+        in-tick re-read. NOT fired on
         integration unload (the entry is tearing down). Payload mirrors
         EVENT_UNREACHABLE with the abandonment `reason` in place of the failure one.
         `forced` = manual force cycle (see _fire_verified).
@@ -3137,7 +3469,9 @@ class RuleEngine:
     def _handle_suppression_expired(self, _now: datetime) -> None:
         """Suppression window elapsed — refresh status without waiting for an event."""
         self._suppression_timer_unsub = None
-        if self._is_unloaded:
+        # is_stopping: plain async_track_point_in_time, and a core shutdown does
+        # not call async_unload — the sweep below issues real enforcements.
+        if self._is_unloaded or self._hass.is_stopping:
             return
         if (
             self._state.suppressed_until is not None
@@ -3158,11 +3492,21 @@ class RuleEngine:
             self._sweep_targets()
 
 
+def _never_reached(domain: str, state: str) -> bool:
+    """True when `state` is at desired in NO direction (NEVER_REACHED_STATES).
+
+    Shared by the fixed_state and dynamic_state trigger decisions, so every
+    reached-check (event confirm, fast-confirm, deadline) agrees.
+    """
+    return state in NEVER_REACHED_STATES.get(domain, ())
+
+
 def _value_is_on(value: Any) -> bool:
     """Reduce an arbitrary LIVE source value to on/off for dynamic_state.
 
-    Called only when dynamic_state reads a source ATTRIBUTE (never for None — the
-    caller returns not-triggered for a missing attribute before calling here).
+    Called when dynamic_state reads a source ATTRIBUTE, or a source STATE whose
+    domain has no DOMAIN_ON_STATES entry (never for None — the caller returns
+    not-triggered for a missing attribute / offline source before calling here).
     Precedence is load-bearing:
       1. bool            → itself.
       2. number          → non-zero is on (0 / 0.0 off; any non-zero, incl negative,
@@ -3208,13 +3552,24 @@ def _compare(value: float, op: str, threshold: float) -> bool:
     return False
 
 
+def _transit_cap(domain: str, state: str) -> int | None:
+    """Seconds a verify cycle waits on `state` (mid-move, TRANSIT_STATES), else None.
+
+    Verify-only twin of _never_reached: shared by every verify reached-check
+    (event confirm, fast-confirm, deadline, post-corrective re-read) via
+    RuleEngine._target_transit_cap, so all of them agree on 'still moving'.
+    """
+    states, cap = TRANSIT_STATES.get(domain, (frozenset(), None))
+    return cap if state in states else None
+
+
 def _normalize_rgb_color(value: Any) -> tuple[int, int, int] | None:
     """Normalize an RGB value into a 3-tuple."""
     if not isinstance(value, (list, tuple)) or len(value) != 3:
         return None
     try:
         return tuple(int(channel) for channel in value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -3227,8 +3582,8 @@ def _normalize_kelvin(value: Any) -> int | None:
     out-of-range Kelvin should still be compared, not silently ignored.
     """
     try:
-        return int(value)
-    except (TypeError, ValueError):
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

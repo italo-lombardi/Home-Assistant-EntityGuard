@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Jelölje be, ha további feltételeket szeretne megkövetelni (pl. csak akkor kényszerítsen, ha senki sincs otthon, csak naplemente után). Hagyja bejelöletlenül, hogy minden alkalommal kényszerítsen, amikor a trigger aktiválódik.",
           "custom_rate_limit": "A hurokvédelem automatikusan elnyomja a szabályt, ha percenként több mint 10-szer aktiválódik (alapértelmezett). Hagyja bejelöletlenül az alapértelmezett használatához. Jelölje be, hogy saját számot állítson be, vagy hogy a hurokvédelmet teljesen kikapcsolja egy későbbi képernyőn.",
-          "add_debounce": "Jelölje be, hogy figyelmen kívül hagyja a gyors oda-vissza változásokat. A szabály csak akkor lép fel, ha a trigger a beállított ideig változatlan marad egy későbbi képernyőn. Hagyja bejelöletlenül, hogy minden változásra fellépjen.",
+          "add_debounce": "Jelölje be, hogy minden kényszerítés után várakozási idő következzen: miután a szabály kényszerített egy célt, a későbbi képernyőn beállított ideig visszatartja az adott célra vonatkozó további kényszerítéseket, majd az ablak lejártakor még egyszer ellenőrzi a célt. Az első kényszerítést nem késlelteti – arra a késleltetést használja. Hagyja bejelöletlenül, hogy minden változásra fellépjen.",
           "verify_enabled": "Jelölje be, hogy a kényszerítés után megerősítse, a cél valóban elérte-e a kívánt állapotot. A szabály az eszköz saját állapotváltozását figyeli (általában egy másodpercen belül), és addig ismétli a kényszerítést, amíg a cél be nem áll, ha az eszköz elfogadta a parancsot, de valójában nem változott meg; néhány másodperces határidő csak tartalékként szolgál a néma eszközökhöz. Azt a célt, amely egyáltalán nem áll helyre, a hurokvédelem automatikusan felfüggeszti, majd ismét újrapróbálkozik. Csak állapot módú szabályoknál jelenik meg."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "A késleltetésnek 0 és 86400 másodperc (24 óra) közötti egész számnak kell lennie.",
       "invalid_rate": "A percenkénti maximális kényszerítésnek 1 és 600 közötti egész számnak kell lennie.",
       "target_in_triggers": "A cél állapot nem lehet egyben trigger állapot is — ez kényszerítési hurkot hozna létre.",
-      "forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként vagy célként.",
+      "forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként, célként vagy feltételállapotként.",
       "incomplete_flag": "A feltétel entitást és a szükséges állapotot is be kell állítani.",
       "safety_not_acknowledged": "A folytatáshoz nyugtáznia kell a biztonsági kockázatot.",
       "name_already_exists": "Már létezik ilyen nevű szabály.",
       "invalid_rgb_color": "Az RGB színnek három, 0 és 255 közötti értékből álló listának kell lennie.",
       "invalid_color_temp_kelvin": "A színhőmérsékletnek 2000 K és 6500 K között kell lennie.",
       "empty_source_entity": "Válasszon egy forrás entitást, amelyet a cél követni fog.",
-      "source_in_targets": "A forrás entitás nem lehet egyben cél is. Válasszon másik forrást.",
-      "attribute_invalid_for_target": "Ezt az attribútumot a cél entitások egyik tartománya sem támogatja.",
+      "source_in_targets": "A forrás entitás nem lehet egyben cél is.",
+      "attribute_invalid_for_target": "A kiválasztott cél entitások egyike sem támogat olyan attribútumot, amelyet az Entity Guard be tud állítani. Használjon helyette állapot módú szabályt.",
+      "stored_attribute_unsupported": "A kiválasztott cél entitások nem támogatják a szabály attribútumát ({attribute}). Válasszon egyet az általuk támogatott attribútumok közül.",
       "source_attribute_required": "Válassza ki a beolvasandó forrás attribútumot, vagy állítsa az 'Érték olvasása innen' beállítást Állapotra.",
-      "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Gépeljen be egy attribútumnevet, vagy lépjen vissza és olvassa be inkább az állapotot."
+      "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Válassza inkább az „Állapot” lehetőséget."
     },
     "abort": {
       "single_instance_allowed": "Csak egy Entity Guard hub konfigurálható.",
-      "name_already_exists": "Már létezik ilyen nevű szabály.",
       "already_configured": "Ez a szabály már konfigurálva van."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Kényszerítés sikerének ellenőrzése"
         },
         "data_description": {
-          "debounce_enabled": "Jelölje be, hogy figyelmen kívül hagyja a gyors oda-vissza változásokat. A szabály csak akkor lép fel, ha a trigger változatlan marad az alább beállított debounce ablak idejéig. Hagyja bejelöletlenül, hogy minden változásra fellépjen.",
+          "debounce_enabled": "Jelölje be, hogy minden kényszerítés után várakozási idő következzen: miután a szabály kényszerített egy célt, az alább beállított debounce ablak idejéig visszatartja az adott célra vonatkozó további kényszerítéseket, majd az ablak lejártakor még egyszer ellenőrzi a célt. Az első kényszerítést nem késlelteti – arra a késleltetést használja. Hagyja bejelöletlenül, hogy minden változásra fellépjen.",
           "debounce_seconds": "Ablak másodpercben. Min. 0, max. 86400 (24 óra).",
           "rate_limit_enabled": "Jelölje be a hurokvédelem bekapcsolva tartásához (ajánlott). Vegye ki a jelölést, hogy letiltsa ehhez a szabályhoz — a megszaladt hurkok nem állnak le automatikusan.",
           "max_enforcements_per_minute": "Hány kényszerítés engedélyezett percenként, mielőtt a szabály automatikusan elnyomja magát 15 percre. Min. 1, max. 600. Figyelmen kívül hagyva, ha a hurokvédelem fentebb ki van kapcsolva.",
@@ -318,22 +318,21 @@
       "empty_target_state": "A cél állapot nem lehet üres.",
       "invalid_threshold": "A küszöbértéknek és a célértéknek numerikusnak kell lennie.",
       "invalid_delay": "A késleltetésnek 0 és 86400 másodperc (24 óra) közötti egész számnak kell lennie.",
-      "invalid_rate": "A percenkénti maximális kényszerítésnek 1 és 600 közötti egész számnak kell lennie.",
       "target_in_triggers": "A cél állapot nem lehet egyben trigger állapot is — ez kényszerítési hurkot hozna létre.",
-      "forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként vagy célként.",
+      "forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként, célként vagy feltételállapotként.",
       "incomplete_flag": "A feltétel entitást és a szükséges állapotot is be kell állítani.",
       "safety_not_acknowledged": "A folytatáshoz nyugtáznia kell a biztonsági kockázatot.",
       "name_already_exists": "Már létezik ilyen nevű szabály.",
       "invalid_rgb_color": "Az RGB színnek három, 0 és 255 közötti értékből álló listának kell lennie.",
       "invalid_color_temp_kelvin": "A színhőmérsékletnek 2000 K és 6500 K között kell lennie.",
       "empty_source_entity": "Válasszon egy forrás entitást, amelyet a cél követni fog.",
-      "source_in_targets": "A forrás entitás nem lehet egyben cél is. Válasszon másik forrást.",
-      "attribute_invalid_for_target": "Ezt az attribútumot a cél entitások egyik tartománya sem támogatja.",
+      "source_in_targets": "A forrás entitás nem lehet egyben cél is.",
+      "attribute_invalid_for_target": "A kiválasztott cél entitások egyike sem támogat olyan attribútumot, amelyet az Entity Guard be tud állítani. Használjon helyette állapot módú szabályt.",
+      "stored_attribute_unsupported": "A kiválasztott cél entitások nem támogatják a szabály attribútumát ({attribute}). Válasszon egyet az általuk támogatott attribútumok közül.",
       "source_attribute_required": "Válassza ki a beolvasandó forrás attribútumot, vagy állítsa az 'Érték olvasása innen' beállítást Állapotra.",
-      "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Gépeljen be egy attribútumnevet, vagy lépjen vissza és olvassa be inkább az állapotot."
+      "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Válassza inkább az „Állapot” lehetőséget."
     },
     "abort": {
-      "name_already_exists": "Már létezik ilyen nevű szabály.",
       "hub_no_options": "Az Entity Guard hubnak nincsenek szerkeszthető opciói."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Hiba",
-        "disabled": "Letiltva",
-        "master_disabled": "Fő letiltva",
-        "suppressed": "Elnyomva",
-        "enforcing": "Kényszerítés",
-        "cooldown": "Várakozási idő",
-        "armed": "Élesítve",
-        "conditional": "Feltételekre várva",
-        "starting": "Indítás",
-        "pending": "Kényszerítés előtt",
-        "verifying": "Ellenőrzés alatt"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Rögzített állapot",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Állapot"
+        "name": "Állapot",
+        "state": {
+          "error": "Hiba",
+          "disabled": "Letiltva",
+          "master_disabled": "Fő letiltva",
+          "suppressed": "Elnyomva",
+          "enforcing": "Kényszerítés",
+          "cooldown": "Várakozási idő",
+          "armed": "Élesítve",
+          "conditional": "Feltételekre várva",
+          "starting": "Indítás",
+          "pending": "Kényszerítés előtt",
+          "verifying": "Ellenőrzés alatt"
+        }
       },
       "last_enforced": {
         "name": "Utolsó kényszerítés"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Hátralévő várakozási idő"
       },
+      "cooldown_ends": {
+        "name": "Várakozási idő vége"
+      },
       "safety_status": {
-        "name": "Biztonsági állapot"
+        "name": "Biztonsági állapot",
+        "state": {
+          "acknowledged": "Nyugtázva",
+          "not_acknowledged": "Nincs nyugtázva"
+        }
       },
       "suppressed_until": {
         "name": "Elnyomva eddig"
@@ -569,8 +573,8 @@
       "description": "A(z) „{rule}” szabály egy kiadás előtti Követési módról lett Dinamikus állapotra migrálva, de nincs forrás entitása, ezért nem fog kényszeríteni. Törölje, majd hozza létre újra egy forrás entitás kiválasztásával."
     },
     "target_entity_missing": {
-      "title": "A(z) „{rule_name}” szabály célentitása hiányzik",
-      "description": "A következő célentitás(ok) már nem léteznek, de a szabály még hivatkozik rájuk: {missing_entities}. A szabály többé nem tudja rajtuk érvényesíteni az állapotot (egy átnevezett vagy eltávolított cél miatt a szabály egy nem létező entitást figyel). A probléma megoldásához frissítse vagy törölje a szabályt."
+      "title": "A(z) „{rule_name}” szabály egyik entitása hiányzik",
+      "description": "A szabály által használt következő entitás(ok) már nem léteznek: {missing_entities}. Ha egy célt vagy a forrást átnevezik vagy eltávolítják, a szabály egy nem létező entitást figyel, és többé nem tudja érvényesíteni az állapotot. A probléma megoldásához frissítse vagy törölje a szabályt."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "A szabály ellenőrizte, hogy egy cél elérte a kívánt állapotot",
       "unreachable": "A szabály nem tudta a célt a kívánt állapotba kényszeríteni",
       "cancelled": "A szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel)",
-      "suppressed": "A szabály elnyomta a kényszerítést (hurokvédelem)"
+      "suppressed": "A szabályt kézzel elnyomták (szolgáltatás, kártya vagy vészleállítás)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: egy szabály elnyomta a kényszerítést (hurokvédelem)",
-      "description": "Akkor aktiválódik, amikor egy szabály elnyomja a kényszerítést a hurok elleni védelem érdekében.",
+      "name": "Entity Guard: egy szabályt kézzel elnyomtak (szolgáltatás, kártya vagy vészleállítás)",
+      "description": "Akkor aktiválódik, amikor egy szabályt kézzel elnyomnak: az entity_guard.suppress szolgáltatással, a kártya elnyomás gombjával vagy vészleállítással. A kényszerítési hurok utáni automatikus elnyomás ehelyett a loop_detected triggert aktiválja („egy szabály kényszerítési hurkot észlelt”).",
       "fields": {
         "config_entry_id": {
           "name": "Szabály (hagyja üresen bármely szabályhoz)",

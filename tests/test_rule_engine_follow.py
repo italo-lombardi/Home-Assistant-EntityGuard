@@ -13,14 +13,13 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from custom_components.entity_guard.const import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_RGB_COLOR,
-    CONSECUTIVE_EXHAUSTION_LIMIT,
     EVENT_ENFORCED,
     EVENT_SKIPPED,
     MODE_DYNAMIC_ATTRIBUTE,
@@ -313,7 +312,7 @@ async def test_source_change_broadcasts_when_status_unchanged(hass: HomeAssistan
     unsub = async_dispatcher_connect(
         hass,
         signal_for_rule(engine.config.unique_id),
-        lambda *_a: broadcasts.append(None),
+        callback(lambda *_a: broadcasts.append(None)),
     )
     try:
         hass.states.async_set("binary_sensor.motion", "off")
@@ -347,7 +346,7 @@ async def test_source_change_while_suppressed_broadcasts(hass: HomeAssistant):
     unsub = async_dispatcher_connect(
         hass,
         signal_for_rule(engine.config.unique_id),
-        lambda *_a: broadcasts.append(None),
+        callback(lambda *_a: broadcasts.append(None)),
     )
     try:
         hass.states.async_set("binary_sensor.motion", "off")
@@ -384,7 +383,7 @@ async def test_source_change_while_conditional_broadcasts(hass: HomeAssistant):
     unsub = async_dispatcher_connect(
         hass,
         signal_for_rule(engine.config.unique_id),
-        lambda *_a: broadcasts.append(None),
+        callback(lambda *_a: broadcasts.append(None)),
     )
     try:
         hass.states.async_set("binary_sensor.motion", "off")
@@ -555,7 +554,7 @@ async def test_enforce_source_offline_skips(hass: HomeAssistant):
     engine = _make_engine(hass)
     engine._startup_complete = True
     skipped = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
     hass.states.async_set("binary_sensor.motion", "unavailable")
     hass.states.async_set("light.hallway", "off")
     await engine._enforce("light.hallway")
@@ -586,7 +585,7 @@ async def test_enforced_event_target_matches_driven_direction(hass: HomeAssistan
     engine = _make_engine(hass)
     engine._startup_complete = True
     events = []
-    hass.bus.async_listen(EVENT_ENFORCED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_ENFORCED, callback(lambda e: events.append(e)))
     _collect_turn_on_off(hass)
     hass.states.async_set("binary_sensor.motion", "on")
     hass.states.async_set("light.hallway", "off")
@@ -641,7 +640,8 @@ async def test_dynamic_attr_value_from_state_drives_target(hass: HomeAssistant):
     await hass.async_block_till_done()
     assert calls
     assert calls[0].data["entity_id"] == "light.hallway"
-    assert calls[0].data["brightness"] == "150"
+    # G-202: brightness is an int kwarg → coerced once from the '150' state.
+    assert calls[0].data["brightness"] == 150
 
 
 async def test_dynamic_attr_value_from_attribute_drives_target(hass: HomeAssistant):
@@ -717,7 +717,7 @@ async def test_dynamic_attr_enforce_source_unavailable_skips(hass: HomeAssistant
     engine = _make_engine(hass, _make_attr_config())
     engine._startup_complete = True
     skipped = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
     hass.states.async_set("binary_sensor.motion", "unavailable")
     hass.states.async_set("light.hallway", "on", {"brightness": 10})
     await engine._enforce("light.hallway")
@@ -805,7 +805,7 @@ async def test_attr_values_match_kelvin_tolerance(hass: HomeAssistant):
 async def test_dynamic_source_value_state(hass: HomeAssistant):
     engine = _make_engine(hass, _make_attr_config())
     hass.states.async_set("binary_sensor.motion", "150")
-    assert engine._dynamic_source_value() == "150"
+    assert engine._dynamic_source_value() == 150  # G-202: int kwarg coerced
 
 
 async def test_dynamic_source_value_attribute(hass: HomeAssistant):
@@ -1019,7 +1019,7 @@ async def test_dynamic_attribute_color_skips_when_light_off(hass: HomeAssistant)
     engine._startup_complete = True
     skipped = []
     service = AsyncMock()
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
     hass.services.async_register("light", "turn_on", service)
     # Source supplies the desired color; target light is OFF.
     hass.states.async_set("light.source", "on", {"rgb_color": [255, 0, 0]})
@@ -1163,15 +1163,13 @@ async def test_disable_resets_consecutive_exhaustions(hass: HomeAssistant):
     engine._startup_complete = True
     engine._consecutive_exhaustions["light.hallway"] = 4
     engine._verify_attempts["light.hallway"] = 2
-    engine._unreachable.add("light.hallway")
     engine.set_enabled(False)
     assert "light.hallway" not in engine._consecutive_exhaustions
     assert "light.hallway" not in engine._verify_attempts
-    assert "light.hallway" not in engine._unreachable
 
 
 async def test_master_off_resets_consecutive_exhaustions(hass: HomeAssistant):
-    """Master switch going OFF must clear ALL THREE markers (NEW-1): a master off→on
+    """Master switch going OFF must clear the self-heal markers (NEW-1): a master off→on
     cycle starts a fresh budget, mirroring the per-rule disable path."""
     master = {"on": True}
     config = _make_config()
@@ -1184,14 +1182,12 @@ async def test_master_off_resets_consecutive_exhaustions(hass: HomeAssistant):
     engine._startup_complete = True
     engine._consecutive_exhaustions["light.hallway"] = 4
     engine._verify_attempts["light.hallway"] = 2
-    engine._unreachable.add("light.hallway")
     master["on"] = False
     engine._handle_master_changed()
     assert "light.hallway" not in engine._consecutive_exhaustions
     # _verify_attempts must be cleared too — guards the master-off line that
     # would otherwise be unasserted (coverage-asymmetry gap).
     assert "light.hallway" not in engine._verify_attempts
-    assert "light.hallway" not in engine._unreachable
 
 
 async def test_master_off_cancels_armed_verify(hass: HomeAssistant):
@@ -1230,31 +1226,22 @@ async def test_master_off_cancels_armed_verify(hass: HomeAssistant):
     assert engine._consecutive_exhaustions.get("light.hallway") == 4
 
 
-async def test_reenable_gives_fresh_budget_behavioral(hass: HomeAssistant):
-    """Behavioral consequence of Finding 3 (assert the budget, not just the dict):
-    a rule disabled mid-self-heal at streak 4, then re-enabled, starts a FRESH
-    5-cycle budget — the next single exhaustion counts 1, not 4+1=5 → no early trip."""
-    engine = _make_engine(hass)
-    engine._startup_complete = True
-    engine._consecutive_exhaustions["light.hallway"] = 4
-    engine.set_enabled(False)
-    engine.set_enabled(True)
-    # Simulate one post-re-enable exhaustion the way the engine counts it.
-    count = engine._consecutive_exhaustions.get("light.hallway", 0) + 1
-    assert count == 1, "re-enable must grant a fresh budget (count 1, not 5)"
-    assert count < CONSECUTIVE_EXHAUSTION_LIMIT, "must not trip the kill-switch early"
-
-
-async def test_source_read_unaffected_by_multistate_fix(hass: HomeAssistant):
-    """Regression guard: the Finding-1 fix changes ONLY the target reached-check.
-    The SOURCE read (`_follow_desired_on`) must stay on FOLLOW_ON_STATES — a source
-    reporting a climate mode like 'heat' is NOT a FOLLOW_ON_STATES on-word, so the
-    source is read as OFF, unchanged by DOMAIN_ON_STATES. If a refactor routed the
-    source through target_state_is_on, 'heat' would flip to on and this turns red."""
+async def test_source_read_uses_per_domain_on_states(hass: HomeAssistant):
+    """G-203 (deliberate rewrite of test_source_read_unaffected_by_multistate_fix):
+    the SOURCE read now uses the same per-domain rule as the target. A climate
+    source in 'heat' is ON (DOMAIN_ON_STATES), 'off' is OFF; a numeric-string
+    source parses as a number ('1.0' on, '0' off) via _value_is_on semantics."""
     config = _make_config(source_entity="climate.thermostat")
     engine = _make_engine(hass, config)
     hass.states.async_set("climate.thermostat", "heat")
-    # 'heat' ∉ FOLLOW_ON_STATES → source desired-on is False (unchanged behavior).
+    assert engine._follow_desired_on() is True
+    hass.states.async_set("climate.thermostat", "off")
+    assert engine._follow_desired_on() is False
+
+    engine = _make_engine(hass, _make_config(source_entity="input_number.level"))
+    hass.states.async_set("input_number.level", "1.0")
+    assert engine._follow_desired_on() is True
+    hass.states.async_set("input_number.level", "0")
     assert engine._follow_desired_on() is False
 
 

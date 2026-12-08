@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "추가 조건을 요구하려면 선택하세요 (예: 아무도 집에 없을 때만 적용, 일몰 이후에만 적용). 선택하지 않으면 트리거가 발동할 때마다 적용됩니다.",
           "custom_rate_limit": "루프 보호는 규칙이 분당 10회를 초과해 발동하면 자동으로 억제합니다(기본값). 기본값을 사용하려면 선택하지 마세요. 직접 숫자를 설정하거나 이후 화면에서 루프 보호를 완전히 끄려면 선택하세요.",
-          "add_debounce": "빠른 왕복 변경을 무시하려면 선택하세요. 트리거가 이후 화면에서 설정한 시간 동안 동일하게 유지될 때만 규칙이 작동합니다. 선택하지 않으면 모든 변경에 대해 작동합니다.",
+          "add_debounce": "각 적용 후 쿨다운을 추가하려면 선택하세요. 규칙이 대상을 적용하면 이후 화면에서 설정한 시간 동안 해당 대상에 대한 추가 적용을 보류하고, 시간 창이 끝나면 대상을 한 번 더 확인합니다. 첫 번째 적용을 늦추지는 않으므로, 그런 경우에는 지연을 사용하세요. 선택하지 않으면 모든 변경에 대해 작동합니다.",
           "verify_enabled": "적용 후 대상이 실제로 원하는 상태에 도달했는지 확인하려면 선택하세요. 규칙은 기기 자체의 상태 변경(보통 1초 이내)을 감시하며, 명령은 수락되었지만 아무것도 변경되지 않은 경우 대상이 해당 상태에 도달할 때까지 계속 재적용합니다. 몇 초의 기한은 응답이 없는 기기를 위한 예비 안전장치일 뿐입니다. 끝내 복구되지 않는 대상은 루프 보호에 의해 자동으로 억제된 뒤 다시 재시도됩니다. 상태 모드 규칙에만 표시됩니다."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "지연은 0에서 86400초(24시간) 사이의 정수여야 합니다.",
       "invalid_rate": "분당 최대 적용 횟수는 1에서 600 사이의 정수여야 합니다.",
       "target_in_triggers": "대상 상태는 트리거 상태가 될 수 없습니다 — 적용 루프가 발생합니다.",
-      "forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거나 대상으로 사용할 수 없습니다.",
+      "forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거, 대상 또는 조건 상태로 사용할 수 없습니다.",
       "incomplete_flag": "조건 엔터티와 필요한 상태를 모두 설정해야 합니다.",
       "safety_not_acknowledged": "계속하려면 안전 위험을 확인해야 합니다.",
       "name_already_exists": "이 이름의 규칙이 이미 존재합니다.",
       "invalid_rgb_color": "RGB 색상은 0에서 255 사이의 값 세 개로 구성된 목록이어야 합니다.",
       "invalid_color_temp_kelvin": "색온도는 2000 K에서 6500 K 사이여야 합니다.",
       "empty_source_entity": "대상이 따라갈 소스 엔터티를 선택하세요.",
-      "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다. 다른 소스를 선택하세요.",
-      "attribute_invalid_for_target": "해당 속성은 대상 엔터티의 도메인 중 어느 것도 지원하지 않습니다.",
+      "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다.",
+      "attribute_invalid_for_target": "선택한 대상 엔터티 중 Entity Guard가 설정할 수 있는 속성을 지원하는 엔터티가 없습니다. 대신 상태 모드 규칙을 사용하세요.",
+      "stored_attribute_unsupported": "선택한 대상 엔터티가 규칙의 속성({attribute})을 지원하지 않습니다. 지원되는 속성 중 하나를 선택하세요.",
       "source_attribute_required": "읽을 소스 속성을 선택하거나, '값을 읽을 위치'를 상태로 설정하세요.",
-      "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 속성 이름을 입력하거나, 뒤로 돌아가 상태를 읽으세요."
+      "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 대신 \"상태\"를 선택하세요."
     },
     "abort": {
       "single_instance_allowed": "Entity Guard 허브는 하나만 구성할 수 있습니다.",
-      "name_already_exists": "이 이름의 규칙이 이미 존재합니다.",
       "already_configured": "이 규칙은 이미 구성되어 있습니다."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "적용 성공 확인"
         },
         "data_description": {
-          "debounce_enabled": "빠른 왕복 변경을 무시하려면 선택하세요. 트리거가 아래에서 설정한 디바운스 창 동안 동일하게 유지될 때만 규칙이 작동합니다. 선택하지 않으면 모든 변경에 대해 작동합니다.",
+          "debounce_enabled": "각 적용 후 쿨다운을 추가하려면 선택하세요. 규칙이 대상을 적용하면 아래에서 설정한 디바운스 창 동안 해당 대상에 대한 추가 적용을 보류하고, 시간 창이 끝나면 대상을 한 번 더 확인합니다. 첫 번째 적용을 늦추지는 않으므로, 그런 경우에는 지연을 사용하세요. 선택하지 않으면 모든 변경에 대해 작동합니다.",
           "debounce_seconds": "초 단위 창입니다. 최소 0, 최대 86400 (24시간).",
           "rate_limit_enabled": "루프 보호를 켜 두려면 선택하세요(권장). 이 규칙에 대해 비활성화하려면 선택 해제하세요 — 폭주 루프가 자동으로 중지되지 않습니다.",
           "max_enforcements_per_minute": "규칙이 15분간 자동 억제되기 전에 허용되는 분당 적용 횟수입니다. 최소 1, 최대 600. 위에서 루프 보호가 선택 해제되면 무시됩니다.",
@@ -318,22 +318,21 @@
       "empty_target_state": "대상 상태는 비워 둘 수 없습니다.",
       "invalid_threshold": "임계값과 대상 값은 숫자여야 합니다.",
       "invalid_delay": "지연은 0에서 86400초(24시간) 사이의 정수여야 합니다.",
-      "invalid_rate": "분당 최대 적용 횟수는 1에서 600 사이의 정수여야 합니다.",
       "target_in_triggers": "대상 상태는 트리거 상태가 될 수 없습니다 — 적용 루프가 발생합니다.",
-      "forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거나 대상으로 사용할 수 없습니다.",
+      "forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거, 대상 또는 조건 상태로 사용할 수 없습니다.",
       "incomplete_flag": "조건 엔터티와 필요한 상태를 모두 설정해야 합니다.",
       "safety_not_acknowledged": "계속하려면 안전 위험을 확인해야 합니다.",
       "name_already_exists": "이 이름의 규칙이 이미 존재합니다.",
       "invalid_rgb_color": "RGB 색상은 0에서 255 사이의 값 세 개로 구성된 목록이어야 합니다.",
       "invalid_color_temp_kelvin": "색온도는 2000 K에서 6500 K 사이여야 합니다.",
       "empty_source_entity": "대상이 따라갈 소스 엔터티를 선택하세요.",
-      "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다. 다른 소스를 선택하세요.",
-      "attribute_invalid_for_target": "해당 속성은 대상 엔터티의 도메인 중 어느 것도 지원하지 않습니다.",
+      "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다.",
+      "attribute_invalid_for_target": "선택한 대상 엔터티 중 Entity Guard가 설정할 수 있는 속성을 지원하는 엔터티가 없습니다. 대신 상태 모드 규칙을 사용하세요.",
+      "stored_attribute_unsupported": "선택한 대상 엔터티가 규칙의 속성({attribute})을 지원하지 않습니다. 지원되는 속성 중 하나를 선택하세요.",
       "source_attribute_required": "읽을 소스 속성을 선택하거나, '값을 읽을 위치'를 상태로 설정하세요.",
-      "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 속성 이름을 입력하거나, 뒤로 돌아가 상태를 읽으세요."
+      "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 대신 \"상태\"를 선택하세요."
     },
     "abort": {
-      "name_already_exists": "이 이름의 규칙이 이미 존재합니다.",
       "hub_no_options": "Entity Guard 허브에는 편집 가능한 옵션이 없습니다."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "오류",
-        "disabled": "비활성화됨",
-        "master_disabled": "마스터 비활성화됨",
-        "suppressed": "억제됨",
-        "enforcing": "적용 중",
-        "cooldown": "쿨다운",
-        "armed": "준비됨",
-        "conditional": "조건 대기 중",
-        "starting": "시작 중",
-        "pending": "적용 예정",
-        "verifying": "확인 중"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "고정 상태",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "상태"
+        "name": "상태",
+        "state": {
+          "error": "오류",
+          "disabled": "비활성화됨",
+          "master_disabled": "마스터 비활성화됨",
+          "suppressed": "억제됨",
+          "enforcing": "적용 중",
+          "cooldown": "쿨다운",
+          "armed": "준비됨",
+          "conditional": "조건 대기 중",
+          "starting": "시작 중",
+          "pending": "적용 예정",
+          "verifying": "확인 중"
+        }
       },
       "last_enforced": {
         "name": "마지막 적용"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "남은 쿨다운"
       },
+      "cooldown_ends": {
+        "name": "쿨다운 종료 시각"
+      },
       "safety_status": {
-        "name": "안전 상태"
+        "name": "안전 상태",
+        "state": {
+          "acknowledged": "확인됨",
+          "not_acknowledged": "확인되지 않음"
+        }
       },
       "suppressed_until": {
         "name": "억제 종료 시각"
@@ -569,8 +573,8 @@
       "description": "규칙 \"{rule}\"이(가) 출시 전 팔로우 모드에서 동적 상태로 마이그레이션되었지만, 소스 엔터티가 없어 적용되지 않습니다. 이 규칙을 삭제하고 소스 엔터티를 선택하여 다시 만드세요."
     },
     "target_entity_missing": {
-      "title": "규칙 \"{rule_name}\"에서 대상 엔티티 누락",
-      "description": "다음 대상 엔티티가 더 이상 존재하지 않지만 규칙에서 참조되고 있습니다: {missing_entities}. 규칙이 더 이상 해당 엔티티에 상태를 적용할 수 없습니다(대상의 이름이 변경되거나 대상이 삭제되면 규칙이 존재하지 않는 엔티티를 감시하게 됩니다). 이 문제를 해결하려면 규칙을 업데이트하거나 삭제하세요."
+      "title": "규칙 \"{rule_name}\"에서 엔티티 누락",
+      "description": "규칙에서 사용하는 다음 엔티티가 더 이상 존재하지 않습니다: {missing_entities}. 대상 또는 소스의 이름이 변경되거나 삭제되면 규칙이 존재하지 않는 엔티티를 감시하게 되어 더 이상 상태를 적용할 수 없습니다. 이 문제를 해결하려면 규칙을 업데이트하거나 삭제하세요."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "규칙이 대상이 원하는 상태에 도달했음을 확인함",
       "unreachable": "규칙이 대상을 원하는 상태로 만들지 못함",
       "cancelled": "규칙이 조건 변경으로 검증 주기를 중단함",
-      "suppressed": "규칙이 적용을 억제함(루프 보호)"
+      "suppressed": "규칙이 수동으로 억제됨(서비스, 카드 또는 긴급 정지)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: 규칙이 적용을 억제함(루프 보호)",
-      "description": "규칙이 루프로부터 보호하기 위해 적용을 억제할 때 실행됩니다.",
+      "name": "Entity Guard: 규칙이 수동으로 억제됨(서비스, 카드 또는 긴급 정지)",
+      "description": "규칙이 수동으로 억제될 때 실행됩니다(entity_guard.suppress 서비스, 카드의 억제 버튼 또는 긴급 정지). 적용 루프로 인한 자동 억제 시에는 대신 loop_detected 트리거(\"규칙이 적용 루프를 감지함\")가 실행됩니다.",
       "fields": {
         "config_entry_id": {
           "name": "규칙(모든 규칙에 적용하려면 비워 두기)",

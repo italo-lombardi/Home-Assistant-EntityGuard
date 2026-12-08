@@ -312,11 +312,6 @@ async def test_flags_incomplete_flag_error(hass: HomeAssistant):
     assert res["errors"]["base"] == "incomplete_flag"
 
 
-async def test_advanced_invalid_rate_skipped(hass: HomeAssistant):
-    # Selector schema clamps to MIN/MAX before flow can hit invalid_rate branch.
-    pass
-
-
 async def test_advanced_rate_disabled_sets_zero(hass: HomeAssistant):
     res = await _begin_state_flow(hass, "RateOff")
     res = await hass.config_entries.flow.async_configure(
@@ -484,12 +479,6 @@ async def test_full_attribute_flow_color_temp_kelvin_creates_entry(hass: HomeAss
     assert res["data"][CONF_TARGET_VALUE] == 3000
     assert res["data"][CONF_OPERATOR] is None
     assert res["data"][CONF_THRESHOLD] is None
-
-
-async def test_attribute_invalid_delay_skipped(hass: HomeAssistant):
-    # Schema-validated bounds prevent reaching invalid_delay error branch via flow harness;
-    # _coerce_delay rejection covered in helper unit tests.
-    pass
 
 
 # ---------------------------------------------------------------------------

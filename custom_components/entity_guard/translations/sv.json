@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Bocka i för att kräva extra villkor (t.ex. tillämpa endast när ingen är hemma, endast efter solnedgång). Lämna obockad för att tillämpa varje gång utlösaren aktiveras.",
           "custom_rate_limit": "Loopskydd undertrycker automatiskt regeln om den utlöses mer än 10 gånger per minut (standard). Lämna obockad för att använda standardvärdet. Bocka i för att ange ett eget värde, eller för att stänga av loopskyddet helt på en senare skärm.",
-          "add_debounce": "Bocka i för att ignorera snabba fram-och-tillbaka-ändringar. Regeln agerar endast om utlösaren förblir densamma under den tid du ställer in på en senare skärm. Lämna obockad för att agera på varje ändring.",
+          "add_debounce": "Bocka i för att lägga till en nedkylning efter varje tillämpning: när regeln har tillämpat ett mål håller den tillbaka ytterligare tillämpningar på det målet under den tid du ställer in på en senare skärm och kontrollerar målet en gång till när fönstret löper ut. Den skjuter inte upp den första tillämpningen – använd fördröjningen för det. Lämna obockad för att agera på varje ändring.",
           "verify_enabled": "Bocka i för att bekräfta att målet faktiskt nådde önskat tillstånd efter tillämpning. Regeln bevakar enhetens egen tillståndsändring (oftast inom en sekund) och fortsätter tillämpa på nytt tills det landar om kommandot accepterades men ingenting ändrades; en tidsgräns på några sekunder fungerar som skyddsnät för en tyst enhet. Ett mål som aldrig återhämtar sig undertrycks automatiskt av loopskyddet, och försöks sedan igen. Visas endast för regler i tillståndsläge."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Fördröjning måste vara ett heltal mellan 0 och 86400 sekunder (24h).",
       "invalid_rate": "Max tillämpningar per minut måste vara ett heltal mellan 1 och 600.",
       "target_in_triggers": "Måltillstånd kan inte också vara ett utlösartillstånd — det skulle skapa en tillämpningsloop.",
-      "forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare eller mål.",
+      "forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare, mål eller villkorstillstånd.",
       "incomplete_flag": "Både villkorsentitet och krävt tillstånd måste anges.",
       "safety_not_acknowledged": "Du måste bekräfta säkerhetsrisken för att fortsätta.",
       "name_already_exists": "En regel med detta namn finns redan.",
       "invalid_rgb_color": "RGB-färg måste vara en lista med tre värden mellan 0 och 255.",
       "invalid_color_temp_kelvin": "Färgtemperaturen måste vara mellan 2000 K och 6500 K.",
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
-      "source_in_targets": "Källentiteten kan inte också vara ett mål. Välj en annan källa.",
-      "attribute_invalid_for_target": "Det attributet stöds inte av någon av målentiteternas domäner.",
+      "source_in_targets": "Källentiteten kan inte också vara ett mål.",
+      "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
-      "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Skriv ett attributnamn, eller gå tillbaka och läs tillståndet i stället."
+      "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."
     },
     "abort": {
       "single_instance_allowed": "Endast en Entity Guard-hubb kan konfigureras.",
-      "name_already_exists": "En regel med detta namn finns redan.",
       "already_configured": "Denna regel är redan konfigurerad."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verifiera att tillämpningen fungerade"
         },
         "data_description": {
-          "debounce_enabled": "Bocka i för att ignorera snabba fram-och-tillbaka-ändringar. Regeln agerar endast om utlösaren förblir densamma under avstudsningsfönstret som ställs in nedan. Lämna obockad för att agera på varje ändring.",
+          "debounce_enabled": "Bocka i för att lägga till en nedkylning efter varje tillämpning: när regeln har tillämpat ett mål håller den tillbaka ytterligare tillämpningar på det målet under avstudsningsfönstret som ställs in nedan och kontrollerar målet en gång till när fönstret löper ut. Den skjuter inte upp den första tillämpningen – använd fördröjningen för det. Lämna obockad för att agera på varje ändring.",
           "debounce_seconds": "Fönster i sekunder. Min 0, max 86400 (24h).",
           "rate_limit_enabled": "Bocka i för att behålla loopskyddet aktivt (rekommenderas). Bocka ur för att inaktivera det för denna regel — skenande loopar stoppas inte automatiskt.",
           "max_enforcements_per_minute": "Hur många tillämpningar per minut som tillåts innan regeln undertrycks automatiskt i 15 minuter. Min 1, max 600. Ignoreras när loopskydd är obockat ovan.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Måltillstånd kan inte vara tomt.",
       "invalid_threshold": "Tröskelvärde och målvärde måste vara numeriska.",
       "invalid_delay": "Fördröjning måste vara ett heltal mellan 0 och 86400 sekunder (24h).",
-      "invalid_rate": "Max tillämpningar per minut måste vara ett heltal mellan 1 och 600.",
       "target_in_triggers": "Måltillstånd kan inte också vara ett utlösartillstånd — det skulle skapa en tillämpningsloop.",
-      "forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare eller mål.",
+      "forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare, mål eller villkorstillstånd.",
       "incomplete_flag": "Både villkorsentitet och krävt tillstånd måste anges.",
       "safety_not_acknowledged": "Du måste bekräfta säkerhetsrisken för att fortsätta.",
       "name_already_exists": "En regel med detta namn finns redan.",
       "invalid_rgb_color": "RGB-färg måste vara en lista med tre värden mellan 0 och 255.",
       "invalid_color_temp_kelvin": "Färgtemperaturen måste vara mellan 2000 K och 6500 K.",
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
-      "source_in_targets": "Källentiteten kan inte också vara ett mål. Välj en annan källa.",
-      "attribute_invalid_for_target": "Det attributet stöds inte av någon av målentiteternas domäner.",
+      "source_in_targets": "Källentiteten kan inte också vara ett mål.",
+      "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
-      "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Skriv ett attributnamn, eller gå tillbaka och läs tillståndet i stället."
+      "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."
     },
     "abort": {
-      "name_already_exists": "En regel med detta namn finns redan.",
       "hub_no_options": "Entity Guard-hubben har inga redigerbara alternativ."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Fel",
-        "disabled": "Inaktiverad",
-        "master_disabled": "Master inaktiverad",
-        "suppressed": "Undertryckt",
-        "enforcing": "Tillämpar",
-        "cooldown": "Nedkylning",
-        "armed": "Aktiverad",
-        "conditional": "Väntar på villkor",
-        "starting": "Startar",
-        "pending": "Strax tillämpning",
-        "verifying": "Verifierar"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fast tillstånd",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Fel",
+          "disabled": "Inaktiverad",
+          "master_disabled": "Master inaktiverad",
+          "suppressed": "Undertryckt",
+          "enforcing": "Tillämpar",
+          "cooldown": "Nedkylning",
+          "armed": "Aktiverad",
+          "conditional": "Väntar på villkor",
+          "starting": "Startar",
+          "pending": "Strax tillämpning",
+          "verifying": "Verifierar"
+        }
       },
       "last_enforced": {
         "name": "Senast tillämpad"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Återstående nedkylning"
       },
+      "cooldown_ends": {
+        "name": "Nedkylning slutar"
+      },
       "safety_status": {
-        "name": "Säkerhetsstatus"
+        "name": "Säkerhetsstatus",
+        "state": {
+          "acknowledged": "Bekräftad",
+          "not_acknowledged": "Inte bekräftad"
+        }
       },
       "suppressed_until": {
         "name": "Undertryckt till"
@@ -569,8 +573,8 @@
       "description": "Regeln \"{rule}\" migrerades från ett Följ-läge i förhandsutgåva till Dynamiskt tillstånd, men den saknar källentitet och kommer inte att tillämpas. Ta bort den och skapa den igen och välj en källentitet."
     },
     "target_entity_missing": {
-      "title": "Målentitet saknas i regeln \"{rule_name}\"",
-      "description": "Följande målentitet(er) finns inte längre men refereras i regeln: {missing_entities}. Regeln kan inte längre upprätthålla tillståndet på dem (en omdöpt eller borttagen målentitet gör att regeln övervakar en entitet som inte längre finns). Uppdatera eller ta bort regeln för att åtgärda problemet."
+      "title": "Entitet saknas i regeln \"{rule_name}\"",
+      "description": "Följande entitet(er) som regeln använder finns inte längre: {missing_entities}. Om ett mål eller källan döps om eller tas bort övervakar regeln en entitet som inte längre finns och kan inte längre upprätthålla tillståndet. Uppdatera eller ta bort regeln för att åtgärda problemet."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regel verifierade att ett mål nådde önskat läge",
       "unreachable": "Regel kunde inte få ett mål att nå önskat läge",
       "cancelled": "Regel övergav en verifieringscykel (villkor ändrades)",
-      "suppressed": "Regel stoppade tillämpningen (loopskydd)"
+      "suppressed": "Regel undertrycktes manuellt (tjänst, kort eller nödstopp)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: en regel stoppade tillämpningen (loopskydd)",
-      "description": "Utlöses när en regel stoppar tillämpningen för att skydda mot en loop.",
+      "name": "Entity Guard: en regel undertrycktes manuellt (tjänst, kort eller nödstopp)",
+      "description": "Utlöses när en regel undertrycks manuellt: via tjänsten entity_guard.suppress, kortets undertryck-knapp eller nödstopp. Automatisk undertryckning efter en tillämpningsloop utlöser i stället utlösaren loop_detected (”en regel upptäckte en tillämpningsloop”).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (lämna tomt för valfri regel)",

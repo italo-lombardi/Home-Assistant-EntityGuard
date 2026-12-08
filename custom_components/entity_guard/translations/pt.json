@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Selecione para exigir condições extra (ex.: aplicar apenas quando ninguém está em casa, apenas após o pôr-do-sol). Deixe sem selecionar para aplicar sempre que o gatilho disparar.",
           "custom_rate_limit": "A proteção contra ciclos suprime automaticamente a regra se esta disparar mais de 10 vezes por minuto (predefinição). Deixe sem selecionar para usar a predefinição. Selecione para definir o seu próprio número, ou para desligar completamente a proteção contra ciclos num ecrã posterior.",
-          "add_debounce": "Selecione para ignorar mudanças rápidas e repetidas. A regra apenas atua se o gatilho se mantiver igual durante o tempo definido num ecrã posterior. Deixe sem selecionar para atuar a cada mudança.",
+          "add_debounce": "Selecione para adicionar um período de espera após cada aplicação: depois de a regra aplicar um alvo, retém as aplicações seguintes nesse alvo durante o tempo definido num ecrã posterior e, quando a janela termina, volta a verificar o alvo uma vez. Não atrasa a primeira aplicação; para isso, use o atraso. Deixe sem selecionar para atuar a cada mudança.",
           "verify_enabled": "Marque para confirmar que o alvo atingiu mesmo o estado pretendido após a aplicação. A regra fica atenta à própria mudança de estado do dispositivo (normalmente dentro de um segundo) e continua a reaplicar até o alvo lá chegar, caso o comando tenha sido aceite mas nada tenha mudado; um prazo de alguns segundos serve de rede de segurança para um dispositivo silencioso. Um alvo que nunca recupera é suprimido automaticamente pela proteção contra ciclos e depois é tentado novamente. Apresentado apenas para regras no modo de estado."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "O atraso tem de ser um número inteiro entre 0 e 86400 segundos (24h).",
       "invalid_rate": "O máximo de aplicações por minuto tem de ser um número inteiro entre 1 e 600.",
       "target_in_triggers": "O estado alvo não pode também ser um estado de gatilho — isso criaria um ciclo de aplicação.",
-      "forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos ou alvos.",
+      "forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos, alvos ou estados de condição.",
       "incomplete_flag": "Tanto a entidade da condição como o estado requerido têm de estar definidos.",
       "safety_not_acknowledged": "Tem de reconhecer o risco de segurança para continuar.",
       "name_already_exists": "Já existe uma regra com este nome.",
       "invalid_rgb_color": "A cor RGB deve ser uma lista de três valores entre 0 e 255.",
       "invalid_color_temp_kelvin": "A temperatura de cor deve estar entre 2000 K e 6500 K.",
       "empty_source_entity": "Escolha uma entidade de origem para o alvo seguir.",
-      "source_in_targets": "A entidade de origem não pode também ser um alvo. Escolha uma origem diferente.",
-      "attribute_invalid_for_target": "Esse atributo não é suportado por nenhum dos domínios das entidades alvo.",
+      "source_in_targets": "A entidade de origem não pode também ser um alvo.",
+      "attribute_invalid_for_target": "Nenhuma das entidades alvo selecionadas suporta um atributo que o Entity Guard possa definir. Em vez disso, use uma regra no modo de estado.",
+      "stored_attribute_unsupported": "As entidades alvo selecionadas não suportam o atributo da regra ({attribute}). Escolha um dos atributos que elas suportam.",
       "source_attribute_required": "Escolha o atributo de origem a ler, ou defina 'Ler valor de' como Estado.",
-      "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escreva um nome de atributo, ou volte atrás e leia o estado em vez disso."
+      "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escolha \"Estado\" em vez disso."
     },
     "abort": {
       "single_instance_allowed": "Apenas pode ser configurado um hub Entity Guard.",
-      "name_already_exists": "Já existe uma regra com este nome.",
       "already_configured": "Esta regra já está configurada."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verificar se a aplicação funcionou"
         },
         "data_description": {
-          "debounce_enabled": "Selecione para ignorar mudanças rápidas e repetidas. A regra apenas atua se o gatilho se mantiver igual durante a janela de debounce definida abaixo. Deixe sem selecionar para atuar a cada mudança.",
+          "debounce_enabled": "Selecione para adicionar um período de espera após cada aplicação: depois de a regra aplicar um alvo, retém as aplicações seguintes nesse alvo durante a janela de debounce definida abaixo e, quando a janela termina, volta a verificar o alvo uma vez. Não atrasa a primeira aplicação; para isso, use o atraso. Deixe sem selecionar para atuar a cada mudança.",
           "debounce_seconds": "Janela em segundos. Mín. 0, máx. 86400 (24h).",
           "rate_limit_enabled": "Selecione para manter a proteção contra ciclos ativa (recomendado). Desmarque para a desativar nesta regra — ciclos descontrolados não serão parados automaticamente.",
           "max_enforcements_per_minute": "Quantas aplicações por minuto são permitidas antes da regra ser auto-suprimida durante 15 minutos. Mín. 1, máx. 600. Ignorado quando a proteção contra ciclos está desmarcada acima.",
@@ -318,22 +318,21 @@
       "empty_target_state": "O estado alvo não pode estar vazio.",
       "invalid_threshold": "O limiar e o valor alvo têm de ser numéricos.",
       "invalid_delay": "O atraso tem de ser um número inteiro entre 0 e 86400 segundos (24h).",
-      "invalid_rate": "O máximo de aplicações por minuto tem de ser um número inteiro entre 1 e 600.",
       "target_in_triggers": "O estado alvo não pode também ser um estado de gatilho — isso criaria um ciclo de aplicação.",
-      "forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos ou alvos.",
+      "forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos, alvos ou estados de condição.",
       "incomplete_flag": "Tanto a entidade da condição como o estado requerido têm de estar definidos.",
       "safety_not_acknowledged": "Tem de reconhecer o risco de segurança para continuar.",
       "name_already_exists": "Já existe uma regra com este nome.",
       "invalid_rgb_color": "A cor RGB deve ser uma lista de três valores entre 0 e 255.",
       "invalid_color_temp_kelvin": "A temperatura de cor deve estar entre 2000 K e 6500 K.",
       "empty_source_entity": "Escolha uma entidade de origem para o alvo seguir.",
-      "source_in_targets": "A entidade de origem não pode também ser um alvo. Escolha uma origem diferente.",
-      "attribute_invalid_for_target": "Esse atributo não é suportado por nenhum dos domínios das entidades alvo.",
+      "source_in_targets": "A entidade de origem não pode também ser um alvo.",
+      "attribute_invalid_for_target": "Nenhuma das entidades alvo selecionadas suporta um atributo que o Entity Guard possa definir. Em vez disso, use uma regra no modo de estado.",
+      "stored_attribute_unsupported": "As entidades alvo selecionadas não suportam o atributo da regra ({attribute}). Escolha um dos atributos que elas suportam.",
       "source_attribute_required": "Escolha o atributo de origem a ler, ou defina 'Ler valor de' como Estado.",
-      "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escreva um nome de atributo, ou volte atrás e leia o estado em vez disso."
+      "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escolha \"Estado\" em vez disso."
     },
     "abort": {
-      "name_already_exists": "Já existe uma regra com este nome.",
       "hub_no_options": "O hub Entity Guard não tem opções editáveis."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Erro",
-        "disabled": "Desativada",
-        "master_disabled": "Mestre desativado",
-        "suppressed": "Suprimida",
-        "enforcing": "A aplicar",
-        "cooldown": "Em espera",
-        "armed": "Armada",
-        "conditional": "À espera de condições",
-        "starting": "A iniciar",
-        "pending": "Prestes a aplicar",
-        "verifying": "A verificar"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Estado fixo",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Estado"
+        "name": "Estado",
+        "state": {
+          "error": "Erro",
+          "disabled": "Desativada",
+          "master_disabled": "Mestre desativado",
+          "suppressed": "Suprimida",
+          "enforcing": "A aplicar",
+          "cooldown": "Em espera",
+          "armed": "Armada",
+          "conditional": "À espera de condições",
+          "starting": "A iniciar",
+          "pending": "Prestes a aplicar",
+          "verifying": "A verificar"
+        }
       },
       "last_enforced": {
         "name": "Última aplicação"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Tempo de espera restante"
       },
+      "cooldown_ends": {
+        "name": "Fim do tempo de espera"
+      },
       "safety_status": {
-        "name": "Estado de segurança"
+        "name": "Estado de segurança",
+        "state": {
+          "acknowledged": "Reconhecido",
+          "not_acknowledged": "Não reconhecido"
+        }
       },
       "suppressed_until": {
         "name": "Suprimida até"
@@ -569,8 +573,8 @@
       "description": "A regra \"{rule}\" foi migrada de um modo Seguir de pré-lançamento para Estado dinâmico, mas não tem nenhuma entidade de origem e não será aplicada. Exclua-a e crie-a novamente, escolhendo uma entidade de origem."
     },
     "target_entity_missing": {
-      "title": "Entidade de destino ausente na regra \"{rule_name}\"",
-      "description": "A(s) seguinte(s) entidade(s) de destino já não existe(m), mas continua(m) a ser referenciada(s) na regra: {missing_entities}. A regra já não consegue aplicar o estado a essa(s) entidade(s) (um destino renomeado ou removido deixa a regra a vigiar uma entidade inexistente). Atualize ou remova a regra para resolver este problema."
+      "title": "Entidade ausente na regra \"{rule_name}\"",
+      "description": "A(s) seguinte(s) entidade(s) usada(s) pela regra já não existe(m): {missing_entities}. Se um destino ou a origem for renomeado ou removido, a regra fica a vigiar uma entidade inexistente e já não consegue aplicar o estado. Atualize ou remova a regra para resolver este problema."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regra verificou que um alvo atingiu o estado pretendido",
       "unreachable": "Regra não conseguiu que um alvo atingisse o estado pretendido",
       "cancelled": "Regra abandonou um ciclo de verificação (a condição mudou)",
-      "suppressed": "Regra suprimiu a aplicação (proteção contra ciclos)"
+      "suppressed": "Regra suprimida manualmente (serviço, cartão ou paragem de emergência)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: uma regra suprimiu a aplicação (proteção contra ciclos)",
-      "description": "Dispara quando uma regra suprime a aplicação para proteger contra um ciclo.",
+      "name": "Entity Guard: uma regra foi suprimida manualmente (serviço, cartão ou paragem de emergência)",
+      "description": "Dispara quando uma regra é suprimida manualmente: pelo serviço entity_guard.suppress, pelo botão de supressão do cartão ou pela paragem de emergência. A supressão automática após um ciclo de aplicação dispara, em vez disso, o gatilho loop_detected («uma regra detetou um ciclo de aplicação»).",
       "fields": {
         "config_entry_id": {
           "name": "Regra (deixe vazio para qualquer regra)",

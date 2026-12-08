@@ -24,6 +24,7 @@ from .const import (
     CONF_ATTRIBUTE,
     CONF_ENTRY_TYPE,
     CONF_MODE,
+    CONF_RULE_ID,
     CONF_SOURCE_ENTITY,
     DOMAIN,
     ENTRY_TYPE_HUB,
@@ -35,6 +36,7 @@ from .issue_helpers import (
     async_check_missing_target_entities,
     missing_flags_issue_id,
     missing_targets_issue_id,
+    source_entities,
 )
 from .models import parse_rule_config
 from .rule_engine import RuleEngine, signal_for_rule, signal_master_update
@@ -152,7 +154,6 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault("engines", {})
     hass.data[DOMAIN].setdefault("hub_master_enabled", True)
-    hass.data[DOMAIN].setdefault("hub", None)
     if "storage" not in hass.data[DOMAIN]:
         store = EntityGuardStore(hass)
         await store.async_load()
@@ -200,9 +201,6 @@ def _master_enabled_getter(hass: HomeAssistant):
 
     def _get() -> bool:
         domain_data = hass.data.get(DOMAIN, {})
-        hub = domain_data.get("hub")
-        if hub is not None:
-            return bool(getattr(hub, "enabled", True))
         if "hub_master_enabled" in domain_data:
             return bool(domain_data["hub_master_enabled"])
         for entry in hass.config_entries.async_entries(DOMAIN):
@@ -225,7 +223,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault("engines", {})
     hass.data[DOMAIN].setdefault("hub_master_enabled", True)
-    hass.data[DOMAIN].setdefault("hub", None)
     if "storage" not in hass.data[DOMAIN]:
         store = EntityGuardStore(hass)
         await store.async_load()
@@ -297,11 +294,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.async_on_unload(_cancel_entity_check_listener)
 
         # Computed once at setup; rebuilt on reload (options edits re-invoke
-        # async_setup_entry). Both flag and target entities are watched for
+        # async_setup_entry). Flag, target and dynamic-source entities are watched for
         # registry changes (rename/remove) that would silently break the rule.
         flag_entity_ids = frozenset(f.entity for f in config.flags)
         target_entity_ids = frozenset(config.target_entities)
-        watched_entity_ids = flag_entity_ids | target_entity_ids
+        watched_entity_ids = (
+            flag_entity_ids | target_entity_ids | frozenset(source_entities(config))
+        )
 
         @callback
         def _on_entity_registry_updated(event) -> None:
@@ -310,20 +309,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             # On a RENAME, HA fires action="update" with the NEW id in entity_id
             # and the OLD id in old_entity_id (present ONLY on an id change, not
             # on icon/area/other updates). On REMOVE, entity_id is the removed id.
-            # Match the id that was in OUR watched set: old_entity_id for a rename,
-            # entity_id otherwise. This catches both remove AND rename — the flag
-            # check previously missed rename because the new id isn't in the set.
-            changed_id = (
-                event.data.get("old_entity_id") if action == "update" else entity_id
-            )
+            # On a rename recheck when EITHER id is watched: old_entity_id catches a
+            # rename away (raise the repair), entity_id a rename BACK to the
+            # watched id (clear it). A non-rename update (no old_entity_id) never
+            # rechecks; a remove matches entity_id.
+            old_entity_id = event.data.get("old_entity_id")
+            if action == "update":
+                changed_ids = {old_entity_id, entity_id} if old_entity_id else set()
+            else:
+                changed_ids = {entity_id}
             _LOGGER.debug(
                 "entity_registry_updated: action=%s entity_id=%s old=%s watched=%s",
                 action,
                 entity_id,
-                event.data.get("old_entity_id"),
+                old_entity_id,
                 watched_entity_ids,
             )
-            if changed_id not in watched_entity_ids:
+            if watched_entity_ids.isdisjoint(changed_ids):
                 return
             hass.async_create_task(
                 async_check_missing_flag_entities(hass, entry.entry_id)
@@ -394,6 +396,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if engine is not None:
             await engine.async_unload()
             _LOGGER.debug("Engine unloaded for %s", entry.entry_id)
+            # Clear unsupported_* repairs this rule raised unless another loaded
+            # rule still holds them (F-078); a still-broken rule re-raises on its
+            # next enforce after the reload.
+            still_held = set().union(*(e.raised_issue_ids for e in engines.values()))
+            for issue_id in engine.raised_issue_ids - still_held:
+                async_delete_issue(hass, DOMAIN, issue_id)
 
     remaining_engines = hass.data.get(DOMAIN, {}).get("engines", {})
     if not remaining_engines:
@@ -418,6 +426,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         async_delete_issue(hass, DOMAIN, missing_flags_issue_id(entry.entry_id))
         async_delete_issue(hass, DOMAIN, missing_targets_issue_id(entry.entry_id))
         async_delete_issue(hass, DOMAIN, _migrated_no_source_issue_id(entry.entry_id))
+        # Drop the rule's persisted blob (keyed like RuleConfig.unique_id). Safe vs
+        # an enforce shielded across the unload: its tail no longer persists once
+        # the engine is unloaded.
+        store = hass.data.get(DOMAIN, {}).get("storage")
+        if store is not None:
+            raw = {**entry.data, **(entry.options or {})}
+            store.delete_rule_state(raw.get(CONF_RULE_ID, entry.entry_id))
         ent_reg = er.async_get(hass)
         statistic_ids = [
             entity.entity_id
@@ -461,7 +476,14 @@ async def _async_ensure_hub(hass: HomeAssistant) -> None:
             await hass.config_entries.flow.async_init(
                 DOMAIN,
                 context={"source": SOURCE_IMPORT},
-                data={},
+                # Carry the live master state into the recreated hub: hub setup
+                # rewrites hub_master_enabled from the new entry's options, so an
+                # OFF master (panic_stop) would otherwise silently turn ON.
+                data={
+                    "master_enabled": hass.data.get(DOMAIN, {}).get(
+                        "hub_master_enabled", True
+                    )
+                },
             )
         except Exception:
             _LOGGER.exception("Failed to auto-create hub entry")

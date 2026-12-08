@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Marque para requerir condiciones extra (p. ej. solo actuar cuando no haya nadie en casa, solo después del atardecer). Deje sin marcar para actuar cada vez que se dispare el disparador.",
           "custom_rate_limit": "La protección contra bucles suprime automáticamente la regla si se dispara más de 10 veces por minuto (predeterminado). Deje sin marcar para usar el valor predeterminado. Marque para establecer su propio número, o para desactivar por completo la protección contra bucles en una pantalla posterior.",
-          "add_debounce": "Marque para ignorar cambios rápidos de ida y vuelta. La regla solo actuará si el disparador permanece igual durante el tiempo que establezca en una pantalla posterior. Deje sin marcar para actuar ante cada cambio.",
+          "add_debounce": "Marque para añadir un enfriamiento tras cada actuación: cuando la regla actúa sobre un objetivo, retiene las siguientes actuaciones sobre ese objetivo durante el tiempo que establezca en una pantalla posterior y, al terminar la ventana, vuelve a comprobarlo una vez. No retrasa la primera actuación; para eso, use el retardo. Deje sin marcar para actuar ante cada cambio.",
           "verify_enabled": "Marca esta opción para confirmar que el objetivo alcanzó realmente el estado deseado tras actuar. La regla observa el propio cambio de estado del dispositivo (normalmente en un segundo) y sigue reaplicando hasta que lo alcance si el comando se aceptó pero nada cambió; un plazo de unos segundos sirve de red de seguridad para un dispositivo que no responde. Un objetivo que nunca se recupera queda suspendido automáticamente por la protección contra bucles y después se vuelve a reintentar. Solo se muestra en las reglas de modo de estado."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "El retardo debe ser un número entero entre 0 y 86400 segundos (24h).",
       "invalid_rate": "El máximo de actuaciones por minuto debe ser un número entero entre 1 y 600.",
       "target_in_triggers": "El estado objetivo no puede ser también un estado disparador — eso crearía un bucle de cumplimiento.",
-      "forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores u objetivos.",
+      "forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores, objetivos ni estados de condición.",
       "incomplete_flag": "Tanto la entidad de la condición como el estado requerido deben estar definidos.",
       "safety_not_acknowledged": "Debe reconocer el riesgo de seguridad para continuar.",
       "name_already_exists": "Ya existe una regla con este nombre.",
       "invalid_rgb_color": "El color RGB debe ser una lista de tres valores entre 0 y 255.",
       "invalid_color_temp_kelvin": "La temperatura de color debe estar entre 2000 K y 6500 K.",
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
-      "source_in_targets": "La entidad de origen no puede ser también un objetivo. Elija un origen diferente.",
-      "attribute_invalid_for_target": "Ese atributo no es compatible con los dominios de ninguna de las entidades objetivo.",
+      "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
+      "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
-      "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Escriba un nombre de atributo, o vuelva atrás y lea el estado en su lugar."
+      "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."
     },
     "abort": {
       "single_instance_allowed": "Solo se puede configurar un hub de Entity Guard.",
-      "name_already_exists": "Ya existe una regla con este nombre.",
       "already_configured": "Esta regla ya está configurada."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verificar que la actuación funcionó"
         },
         "data_description": {
-          "debounce_enabled": "Marque para ignorar cambios rápidos de ida y vuelta. La regla solo actuará si el disparador permanece igual durante la ventana de antirrebote de abajo. Deje sin marcar para actuar ante cada cambio.",
+          "debounce_enabled": "Marque para añadir un enfriamiento tras cada actuación: cuando la regla actúa sobre un objetivo, retiene las siguientes actuaciones sobre ese objetivo durante la ventana de antirrebote de abajo y, al terminar la ventana, vuelve a comprobarlo una vez. No retrasa la primera actuación; para eso, use el retardo. Deje sin marcar para actuar ante cada cambio.",
           "debounce_seconds": "Ventana en segundos. Mín. 0, máx. 86400 (24h).",
           "rate_limit_enabled": "Marque para mantener la protección contra bucles activada (recomendado). Desmarque para desactivarla en esta regla — los bucles descontrolados no se detendrán automáticamente.",
           "max_enforcements_per_minute": "Cuántas actuaciones por minuto se permiten antes de que la regla se autosuprima durante 15 minutos. Mín. 1, máx. 600. Se ignora cuando la protección contra bucles está desmarcada arriba.",
@@ -318,22 +318,21 @@
       "empty_target_state": "El estado objetivo no puede estar vacío.",
       "invalid_threshold": "El umbral y el valor objetivo deben ser numéricos.",
       "invalid_delay": "El retardo debe ser un número entero entre 0 y 86400 segundos (24h).",
-      "invalid_rate": "El máximo de actuaciones por minuto debe ser un número entero entre 1 y 600.",
       "target_in_triggers": "El estado objetivo no puede ser también un estado disparador — eso crearía un bucle de cumplimiento.",
-      "forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores u objetivos.",
+      "forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores, objetivos ni estados de condición.",
       "incomplete_flag": "Tanto la entidad de la condición como el estado requerido deben estar definidos.",
       "safety_not_acknowledged": "Debe reconocer el riesgo de seguridad para continuar.",
       "name_already_exists": "Ya existe una regla con este nombre.",
       "invalid_rgb_color": "El color RGB debe ser una lista de tres valores entre 0 y 255.",
       "invalid_color_temp_kelvin": "La temperatura de color debe estar entre 2000 K y 6500 K.",
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
-      "source_in_targets": "La entidad de origen no puede ser también un objetivo. Elija un origen diferente.",
-      "attribute_invalid_for_target": "Ese atributo no es compatible con los dominios de ninguna de las entidades objetivo.",
+      "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
+      "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
-      "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Escriba un nombre de atributo, o vuelva atrás y lea el estado en su lugar."
+      "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."
     },
     "abort": {
-      "name_already_exists": "Ya existe una regla con este nombre.",
       "hub_no_options": "El hub de Entity Guard no tiene opciones editables."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Error",
-        "disabled": "Deshabilitada",
-        "master_disabled": "Maestro deshabilitado",
-        "suppressed": "Suprimida",
-        "enforcing": "Aplicando",
-        "cooldown": "Enfriamiento",
-        "armed": "Armada",
-        "conditional": "Esperando condiciones",
-        "starting": "Iniciando",
-        "pending": "A punto de aplicar",
-        "verifying": "Verificando"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Estado fijo",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Estado"
+        "name": "Estado",
+        "state": {
+          "error": "Error",
+          "disabled": "Deshabilitada",
+          "master_disabled": "Maestro deshabilitado",
+          "suppressed": "Suprimida",
+          "enforcing": "Aplicando",
+          "cooldown": "Enfriamiento",
+          "armed": "Armada",
+          "conditional": "Esperando condiciones",
+          "starting": "Iniciando",
+          "pending": "A punto de aplicar",
+          "verifying": "Verificando"
+        }
       },
       "last_enforced": {
         "name": "Última actuación"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Enfriamiento restante"
       },
+      "cooldown_ends": {
+        "name": "Fin del enfriamiento"
+      },
       "safety_status": {
-        "name": "Estado de seguridad"
+        "name": "Estado de seguridad",
+        "state": {
+          "acknowledged": "Reconocido",
+          "not_acknowledged": "No reconocido"
+        }
       },
       "suppressed_until": {
         "name": "Suprimida hasta"
@@ -569,8 +573,8 @@
       "description": "La regla \"{rule}\" se migró de un Modo Seguir preliminar a Estado dinámico, pero no tiene ninguna entidad de origen y no se aplicará. Elimínala y vuelve a crearla eligiendo una entidad de origen."
     },
     "target_entity_missing": {
-      "title": "Falta la entidad de destino en la regla \"{rule_name}\"",
-      "description": "La siguiente entidad o entidades de destino ya no existen, pero la regla aún hace referencia a ellas: {missing_entities}. La regla ya no puede aplicar el estado a ellas (una entidad de destino renombrada o eliminada hace que la regla vigile una entidad inexistente). Actualiza o elimina la regla para resolver este problema."
+      "title": "Falta una entidad en la regla \"{rule_name}\"",
+      "description": "La siguiente entidad o entidades que usa la regla ya no existen: {missing_entities}. Si se renombra o elimina un destino o el origen, la regla sigue vigilando una entidad inexistente y ya no puede aplicar el estado. Actualiza o elimina la regla para resolver este problema."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "La regla verificó que un objetivo alcanzó el estado deseado",
       "unreachable": "La regla no logró que un objetivo alcanzara el estado deseado",
       "cancelled": "La regla abandonó un ciclo de verificación (cambió una condición)",
-      "suppressed": "La regla suprimió la actuación (protección contra bucles)"
+      "suppressed": "La regla se suprimió manualmente (servicio, tarjeta o parada de emergencia)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: Una regla suprimió la actuación (protección contra bucles)",
-      "description": "Se activa cuando una regla suprime la actuación para protegerse contra un bucle.",
+      "name": "Entity Guard: Una regla se suprimió manualmente (servicio, tarjeta o parada de emergencia)",
+      "description": "Se activa cuando una regla se suprime manualmente: con el servicio entity_guard.suppress, el botón de supresión de la tarjeta o la parada de emergencia. La supresión automática tras un bucle de actuación activa en su lugar el disparador loop_detected («Una regla detectó un bucle de actuación»).",
       "fields": {
         "config_entry_id": {
           "name": "Regla (dejar vacío para cualquier regla)",

@@ -11,6 +11,13 @@ Strategy: enable Multi-Target Fan Guard, set delay=10s, inject both fans as
 set one fan to 'off' (compliant) and confirm it is removed from the dict
 while the other remains.
 
+Leg 2 (B-3 / F-010): debounce cooldown re-check. Delay 0, verify off,
+debounce on (20 s). FAN_A drifts on -> enforced once (cooldown starts); a drift
+inside the cooldown is NOT enforced; when the cooldown ends EG re-checks and
+re-enforces exactly once. The script plays the device (sets 'off' after each
+enforcement), so the next cooldown ends with the target compliant and must NOT
+enforce. Enforcements are counted on the rule's enforcements_total sensor.
+
 Usage: docker exec serene_booth python3 /tmp/smoke_stale_countdown.py
 Exit 0 = pass, 1 = fail.
 """
@@ -28,6 +35,14 @@ AUTH_STORE = "/workspaces/home-assistant-core/config/.storage/auth"
 RULE_SWITCH = "switch.multi_target_fan_guard_enabled"
 RULE_DELAY = "number.multi_target_fan_guard_delay_seconds"
 STATUS_SENSOR = "sensor.multi_target_fan_guard_status"
+ENFORCE_TOTAL = "sensor.multi_target_fan_guard_enforcements_total"
+DEBOUNCE_SWITCH = "switch.multi_target_fan_guard_debounce_enabled"
+DEBOUNCE_SECONDS = "number.multi_target_fan_guard_debounce_seconds"
+VERIFY_SWITCH = "switch.multi_target_fan_guard_verify_enforcement_worked"
+DEBOUNCE_WINDOW = 20
+# Startup grace after an entry reload: 60 s default (5 s if HA runs with
+# EG_STARTUP_GRACE_SECONDS=5) + margin.
+GRACE_TIMEOUT = 90
 FAN_A = "fan.bedroom_fan"
 FAN_B = "fan.living_room_fan"
 
@@ -95,6 +110,131 @@ def check(label: str, condition: bool, detail: str = "") -> None:
     else:
         print(f"  FAIL  {label}" + (f": {detail}" if detail else ""))
         sys.exit(1)
+
+
+def enforce_total(token: str) -> int:
+    return int(float(get_state(token, ENFORCE_TOTAL)["state"]))
+
+
+def wait_total(token: str, want: int, timeout: float = 5.0) -> int:
+    """Poll until the enforcement total reaches `want` (or timeout); return it."""
+    deadline = time.time() + timeout
+    got = enforce_total(token)
+    while got < want and time.time() < deadline:
+        time.sleep(0.25)
+        got = enforce_total(token)
+    return got
+
+
+def wait_out_of_grace(token: str, timeout: float = GRACE_TIMEOUT) -> str:
+    """Wait for a switch-triggered entry reload to finish its startup grace.
+
+    The reload may land a moment after the service call returns, so first give
+    'starting' up to 3 s to appear, then poll until the rule leaves it. Returns
+    the status it settled on.
+    """
+    deadline = time.time() + 3
+    status = get_state(token, STATUS_SENSOR)["state"]
+    while status != "starting" and time.time() < deadline:
+        time.sleep(0.25)
+        status = get_state(token, STATUS_SENSOR)["state"]
+    deadline = time.time() + timeout
+    while status == "starting" and time.time() < deadline:
+        time.sleep(0.5)
+        status = get_state(token, STATUS_SENSOR)["state"]
+    return status
+
+
+def cooldown_left(token: str, entity_id: str) -> float:
+    """Seconds until entity_id's cooldown ends (from the status sensor attr)."""
+    from datetime import datetime
+
+    ends = get_state(token, STATUS_SENSOR)["attributes"].get("cooldown_ends", {})
+    end = ends.get(entity_id)
+    if end is None:
+        return 0.0
+    return max(0.0, datetime.fromisoformat(end).timestamp() - time.time())
+
+
+def debounce_recheck_leg(token: str) -> None:
+    """B-3: drift inside the cooldown is re-enforced once at cooldown end; a
+    target compliant at cooldown end is not enforced."""
+    print("\n=== Leg 2: debounce cooldown re-check (B-3) ===\n")
+    orig = {
+        e: get_state(token, e)["state"]
+        for e in (RULE_SWITCH, DEBOUNCE_SWITCH, VERIFY_SWITCH)
+    }
+    orig_delay = float(get_state(token, RULE_DELAY)["state"])
+    orig_debounce = float(get_state(token, DEBOUNCE_SECONDS)["state"])
+    print(f"  Rule initially: {orig}, delay={orig_delay}s, debounce={orig_debounce}s")
+
+    try:
+        set_state(token, FAN_A, "off")
+        set_state(token, FAN_B, "off")
+        call_service(token, "switch", "turn_off", {"entity_id": VERIFY_SWITCH})
+        wait_out_of_grace(token)  # verify toggle reloads the rule
+        call_service(token, "switch", "turn_on", {"entity_id": RULE_SWITCH})
+        call_service(token, "switch", "turn_on", {"entity_id": DEBOUNCE_SWITCH})
+        wait_out_of_grace(token)  # in case the debounce toggle reloaded too
+        set_number(token, RULE_DELAY, 0)  # sliders apply live, no reload
+        set_number(token, DEBOUNCE_SECONDS, DEBOUNCE_WINDOW)
+        status = wait_out_of_grace(token)
+        check("Rule status is armed", status == "armed", f"got '{status}'")
+
+        base = enforce_total(token)
+        print(f"\nStep 1: {FAN_A} drifts on -> enforced, cooldown starts")
+        set_state(token, FAN_A, "on")
+        got = wait_total(token, base + 1)
+        check("Drift enforced once", got == base + 1, f"total {base} -> {got}")
+        set_state(token, FAN_A, "off")  # play the device
+        time.sleep(1)
+        left = cooldown_left(token, FAN_A)
+        check(f"{FAN_A} in cooldown", left > 5, f"{left:.1f}s left")
+
+        print(f"\nStep 2: {FAN_A} drifts on INSIDE the cooldown -> not enforced")
+        set_state(token, FAN_A, "on")
+        time.sleep(2)
+        got = enforce_total(token)
+        check("Drift inside cooldown not enforced", got == base + 1, f"total {got}")
+
+        print("\nStep 3: cooldown ends -> re-checked, re-enforced exactly once")
+        got = wait_total(token, base + 2, timeout=cooldown_left(token, FAN_A) + 10)
+        check("Re-enforced at cooldown end", got == base + 2, f"total {base} -> {got}")
+        time.sleep(2)  # settle: a duplicate re-check would land in this window
+        got = enforce_total(token)
+        check(
+            "Re-enforced exactly once at cooldown end",
+            got == base + 2,
+            f"total {base} -> {got}",
+        )
+        set_state(token, FAN_A, "off")  # play the device: compliant from here on
+
+        print("\nStep 4: next cooldown ends with target compliant -> no enforce")
+        time.sleep(1)
+        time.sleep(cooldown_left(token, FAN_A) + 3)
+        got = enforce_total(token)
+        check("Compliant at cooldown end not enforced", got == base + 2, f"total {got}")
+        status = get_state(token, STATUS_SENSOR)["state"]
+        check("Rule back to armed", status == "armed", f"got '{status}'")
+
+        print("\n=== Leg 2 PASSED — cooldown-end re-check confirmed ===")
+
+    finally:
+        print("\nCleanup (leg 2): restore original state")
+        set_state(token, FAN_A, "off")
+        set_state(token, FAN_B, "off")
+        set_number(token, RULE_DELAY, orig_delay)
+        set_number(token, DEBOUNCE_SECONDS, orig_debounce)
+        time.sleep(3)  # let the coalesced number writes land before switches
+        for e, st in orig.items():
+            call_service(
+                token,
+                "switch",
+                "turn_on" if st == "on" else "turn_off",
+                {"entity_id": e},
+            )
+            time.sleep(1)
+        print("Cleanup done.")
 
 
 def main() -> None:
@@ -190,6 +330,8 @@ def main() -> None:
             call_service(token, "switch", "turn_off", {"entity_id": RULE_SWITCH})
         time.sleep(1)
         print("Cleanup done.")
+
+    debounce_recheck_leg(token)
 
 
 if __name__ == "__main__":

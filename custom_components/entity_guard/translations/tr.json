@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Ek koşullar gerektirmek için işaretleyin (ör. yalnızca kimse evde yokken, yalnızca gün batımından sonra uygula). Tetikleme her gerçekleştiğinde uygulamak için işaretsiz bırakın.",
           "custom_rate_limit": "Döngü koruması, kural dakikada 10'dan fazla gerçekleşirse onu otomatik olarak bastırır (varsayılan). Varsayılanı kullanmak için işaretsiz bırakın. Kendi sayınızı belirlemek veya sonraki bir ekranda döngü korumasını tamamen kapatmak için işaretleyin.",
-          "add_debounce": "Hızlı gidip gelen değişiklikleri yoksaymak için işaretleyin. Kural yalnızca tetikleyici, sonraki bir ekranda belirlediğiniz süre boyunca aynı kalırsa harekete geçer. Her değişiklikte harekete geçmek için işaretsiz bırakın.",
+          "add_debounce": "Her uygulamadan sonra bir bekleme süresi eklemek için işaretleyin: kural bir hedefe durumu uyguladıktan sonra, sonraki bir ekranda belirlediğiniz süre boyunca o hedefe yönelik yeni uygulamaları bekletir ve pencere sona erdiğinde hedefi bir kez daha kontrol eder. İlk uygulamayı geciktirmez; bunun için gecikmeyi kullanın. Her değişiklikte harekete geçmek için işaretsiz bırakın.",
           "verify_enabled": "Uyguladıktan sonra hedefin istenen duruma gerçekten ulaştığını onaylamak için işaretleyin. Kural, cihazın kendi durum değişikliğini izler (genellikle bir saniye içinde) ve komut kabul edildiği hâlde hiçbir şey değişmediyse hedef duruma ulaşana dek uygulamayı sürdürür; sessiz kalan bir cihaz için birkaç saniyelik son tarih yedek güvence işlevi görür. Hiç düzelmeyen bir hedef, döngü koruması tarafından otomatik olarak askıya alınır, ardından yeniden denenir. Yalnızca durum modundaki kurallar için gösterilir."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Gecikme, 0 ile 86400 saniye (24s) arasında tam bir sayı olmalıdır.",
       "invalid_rate": "Dakika başına maksimum uygulama, 1 ile 600 arasında tam bir sayı olmalıdır.",
       "target_in_triggers": "Hedef durum aynı zamanda bir tetikleme durumu olamaz — bu bir uygulama döngüsü oluşturur.",
-      "forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici veya hedef olarak kullanılamaz.",
+      "forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici, hedef veya koşul durumu olarak kullanılamaz.",
       "incomplete_flag": "Hem koşul varlığı hem de gerekli durum ayarlanmalıdır.",
       "safety_not_acknowledged": "Devam etmek için güvenlik riskini onaylamanız gerekir.",
       "name_already_exists": "Bu ada sahip bir kural zaten var.",
       "invalid_rgb_color": "RGB rengi, 0 ile 255 arasında üç değerden oluşan bir liste olmalıdır.",
       "invalid_color_temp_kelvin": "Renk sıcaklığı 2000 K ile 6500 K arasında olmalıdır.",
       "empty_source_entity": "Hedefin takip edeceği bir kaynak varlık seçin.",
-      "source_in_targets": "Kaynak varlık aynı zamanda bir hedef olamaz. Farklı bir kaynak seçin.",
-      "attribute_invalid_for_target": "Bu öznitelik, hedef varlıkların alanlarının hiçbiri tarafından desteklenmiyor.",
+      "source_in_targets": "Kaynak varlık aynı zamanda bir hedef olamaz.",
+      "attribute_invalid_for_target": "Seçilen hedef varlıkların hiçbiri Entity Guard'ın ayarlayabileceği bir özniteliği desteklemiyor. Bunun yerine durum modundaki bir kural kullanın.",
+      "stored_attribute_unsupported": "Seçilen hedef varlıklar kuralın özniteliğini ({attribute}) desteklemiyor. Destekledikleri özniteliklerden birini seçin.",
       "source_attribute_required": "Okunacak kaynak özniteliğini seçin veya 'Değeri şuradan oku' seçeneğini Durum olarak ayarlayın.",
-      "source_has_no_attributes": "Kaynak varlığın okunacak özniteliği yok. Bir öznitelik adı yazın veya geri dönüp durumu okuyun."
+      "source_has_no_attributes": "Kaynak varlığın okunacak özniteliği yok. Bunun yerine \"Durum\" seçeneğini seçin."
     },
     "abort": {
       "single_instance_allowed": "Yalnızca bir Entity Guard merkezi yapılandırılabilir.",
-      "name_already_exists": "Bu ada sahip bir kural zaten var.",
       "already_configured": "Bu kural zaten yapılandırılmış."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Uygulamanın işe yaradığını doğrula"
         },
         "data_description": {
-          "debounce_enabled": "Hızlı gidip gelen değişiklikleri yoksaymak için işaretleyin. Kural yalnızca tetikleyici, aşağıda belirlediğiniz debounce penceresi boyunca aynı kalırsa harekete geçer. Her değişiklikte harekete geçmek için işaretsiz bırakın.",
+          "debounce_enabled": "Her uygulamadan sonra bir bekleme süresi eklemek için işaretleyin: kural bir hedefe durumu uyguladıktan sonra, aşağıda belirlediğiniz debounce penceresi boyunca o hedefe yönelik yeni uygulamaları bekletir ve pencere sona erdiğinde hedefi bir kez daha kontrol eder. İlk uygulamayı geciktirmez; bunun için gecikmeyi kullanın. Her değişiklikte harekete geçmek için işaretsiz bırakın.",
           "debounce_seconds": "Saniye cinsinden pencere. En az 0, en fazla 86400 (24s).",
           "rate_limit_enabled": "Döngü korumasını açık tutmak için işaretleyin (önerilir). Bu kural için devre dışı bırakmak üzere işareti kaldırın — kontrolden çıkan döngüler otomatik olarak durdurulmaz.",
           "max_enforcements_per_minute": "Kural 15 dakika boyunca otomatik olarak bastırılmadan önce dakikada kaç uygulamaya izin verilir. En az 1, en fazla 600. Yukarıda döngü koruması işaretlenmediğinde yoksayılır.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Hedef durum boş olamaz.",
       "invalid_threshold": "Eşik ve hedef değer sayısal olmalıdır.",
       "invalid_delay": "Gecikme, 0 ile 86400 saniye (24s) arasında tam bir sayı olmalıdır.",
-      "invalid_rate": "Dakika başına maksimum uygulama, 1 ile 600 arasında tam bir sayı olmalıdır.",
       "target_in_triggers": "Hedef durum aynı zamanda bir tetikleme durumu olamaz — bu bir uygulama döngüsü oluşturur.",
-      "forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici veya hedef olarak kullanılamaz.",
+      "forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici, hedef veya koşul durumu olarak kullanılamaz.",
       "incomplete_flag": "Hem koşul varlığı hem de gerekli durum ayarlanmalıdır.",
       "safety_not_acknowledged": "Devam etmek için güvenlik riskini onaylamanız gerekir.",
       "name_already_exists": "Bu ada sahip bir kural zaten var.",
       "invalid_rgb_color": "RGB rengi, 0 ile 255 arasında üç değerden oluşan bir liste olmalıdır.",
       "invalid_color_temp_kelvin": "Renk sıcaklığı 2000 K ile 6500 K arasında olmalıdır.",
       "empty_source_entity": "Hedefin takip edeceği bir kaynak varlık seçin.",
-      "source_in_targets": "Kaynak varlık aynı zamanda bir hedef olamaz. Farklı bir kaynak seçin.",
-      "attribute_invalid_for_target": "Bu öznitelik, hedef varlıkların alanlarının hiçbiri tarafından desteklenmiyor.",
+      "source_in_targets": "Kaynak varlık aynı zamanda bir hedef olamaz.",
+      "attribute_invalid_for_target": "Seçilen hedef varlıkların hiçbiri Entity Guard'ın ayarlayabileceği bir özniteliği desteklemiyor. Bunun yerine durum modundaki bir kural kullanın.",
+      "stored_attribute_unsupported": "Seçilen hedef varlıklar kuralın özniteliğini ({attribute}) desteklemiyor. Destekledikleri özniteliklerden birini seçin.",
       "source_attribute_required": "Okunacak kaynak özniteliğini seçin veya 'Değeri şuradan oku' seçeneğini Durum olarak ayarlayın.",
-      "source_has_no_attributes": "Kaynak varlığın okunacak özniteliği yok. Bir öznitelik adı yazın veya geri dönüp durumu okuyun."
+      "source_has_no_attributes": "Kaynak varlığın okunacak özniteliği yok. Bunun yerine \"Durum\" seçeneğini seçin."
     },
     "abort": {
-      "name_already_exists": "Bu ada sahip bir kural zaten var.",
       "hub_no_options": "Entity Guard merkezinin düzenlenebilir seçeneği yok."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Hata",
-        "disabled": "Devre dışı",
-        "master_disabled": "Ana devre dışı",
-        "suppressed": "Bastırıldı",
-        "enforcing": "Uygulanıyor",
-        "cooldown": "Bekleme süresi",
-        "armed": "Hazır",
-        "conditional": "Koşullar bekleniyor",
-        "starting": "Başlatılıyor",
-        "pending": "Uygulanmak üzere",
-        "verifying": "Doğrulanıyor"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Sabit durum",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Durum"
+        "name": "Durum",
+        "state": {
+          "error": "Hata",
+          "disabled": "Devre dışı",
+          "master_disabled": "Ana devre dışı",
+          "suppressed": "Bastırıldı",
+          "enforcing": "Uygulanıyor",
+          "cooldown": "Bekleme süresi",
+          "armed": "Hazır",
+          "conditional": "Koşullar bekleniyor",
+          "starting": "Başlatılıyor",
+          "pending": "Uygulanmak üzere",
+          "verifying": "Doğrulanıyor"
+        }
       },
       "last_enforced": {
         "name": "Son uygulama"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Kalan bekleme süresi"
       },
+      "cooldown_ends": {
+        "name": "Bekleme bitişi"
+      },
       "safety_status": {
-        "name": "Güvenlik durumu"
+        "name": "Güvenlik durumu",
+        "state": {
+          "acknowledged": "Onaylandı",
+          "not_acknowledged": "Onaylanmadı"
+        }
       },
       "suppressed_until": {
         "name": "Bastırma bitişi"
@@ -569,8 +573,8 @@
       "description": "\"{rule}\" kuralı, yayın öncesi bir Takip modundan Dinamik duruma taşındı ancak bir kaynak varlığı yok ve uygulama yapmayacak. Kuralı silip bir kaynak varlık seçerek yeniden oluşturun."
     },
     "target_entity_missing": {
-      "title": "\"{rule_name}\" kuralındaki hedef varlık eksik",
-      "description": "Aşağıdaki hedef varlıklar artık mevcut değil ancak kuralda başvuruluyor: {missing_entities}. Kural artık bu varlıklarda durumu zorunlu tutamıyor (yeniden adlandırılan veya kaldırılan bir hedef, kuralın geçersiz bir varlığı izlemesine yol açar). Bu sorunu gidermek için kuralı güncelleyin veya kaldırın."
+      "title": "\"{rule_name}\" kuralında varlık eksik",
+      "description": "Kuralın kullandığı aşağıdaki varlıklar artık mevcut değil: {missing_entities}. Bir hedef veya kaynak yeniden adlandırılır ya da kaldırılırsa kural geçersiz bir varlığı izlemeye devam eder ve artık durumu zorunlu tutamaz. Bu sorunu gidermek için kuralı güncelleyin veya kaldırın."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Kural bir hedefin istenen duruma ulaştığını doğruladı",
       "unreachable": "Kural bir hedefi istenen duruma ulaştıramadı",
       "cancelled": "Kural bir doğrulama döngüsünden vazgeçti (koşul değişti)",
-      "suppressed": "Kural uygulamayı bastırdı (döngü koruması)"
+      "suppressed": "Kural elle bastırıldı (hizmet, kart veya panik durdurma)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: bir kural uygulamayı bastırdı (döngü koruması)",
-      "description": "Bir kural bir döngüye karşı korumak için uygulamayı bastırdığında tetiklenir.",
+      "name": "Entity Guard: bir kural elle bastırıldı (hizmet, kart veya panik durdurma)",
+      "description": "Bir kural elle bastırıldığında tetiklenir: entity_guard.suppress hizmetiyle, kartın bastırma düğmesiyle veya panik durdurmayla. Bir uygulama döngüsünden sonraki otomatik bastırma ise bunun yerine loop_detected tetikleyicisini (\"bir kural bir uygulama döngüsü algıladı\") çalıştırır.",
       "fields": {
         "config_entry_id": {
           "name": "Kural (herhangi bir kural için boş bırakın)",

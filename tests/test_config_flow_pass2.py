@@ -152,10 +152,6 @@ async def test_state_invalid_delay_via_string(hass: HomeAssistant):
     assert res["errors"][CONF_DELAY_SECONDS] == "invalid_delay"
 
 
-async def test_attribute_invalid_threshold_create_skipped():
-    """Schema-validated NumberSelector rejects non-numeric → except branch unreachable from flow."""
-
-
 async def test_attribute_invalid_delay_create(hass: HomeAssistant):
     res = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -234,10 +230,6 @@ async def test_attribute_invalid_color_temp_kelvin_create(hass: HomeAssistant):
             res["flow_id"], {CONF_TARGET_VALUE: 2700, CONF_DELAY_SECONDS: 0}
         )
     assert res["errors"][CONF_TARGET_VALUE] == "invalid_color_temp_kelvin"
-
-
-async def test_advanced_invalid_rate_via_int_failure_skipped():
-    """Schema-validated rate selector clamps numeric input → invalid_rate except path unreachable."""
 
 
 # ---------------------------------------------------------------------------
@@ -447,10 +439,6 @@ async def test_options_edit_attribute_save(hass: HomeAssistant):
     )
     assert res["type"] == FlowResultType.CREATE_ENTRY
     assert e.options[CONF_THRESHOLD] == 100
-
-
-async def test_options_edit_attribute_invalid_threshold_skipped():
-    """Schema-validated NumberSelector rejects non-numeric → except branch unreachable from flow."""
 
 
 async def test_options_edit_attribute_invalid_delay(hass: HomeAssistant):

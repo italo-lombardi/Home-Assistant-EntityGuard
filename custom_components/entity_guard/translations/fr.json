@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Cochez pour exiger des conditions supplémentaires (par ex. n'appliquer que lorsque personne n'est à la maison, uniquement après le coucher du soleil). Laissez décoché pour appliquer à chaque déclenchement.",
           "custom_rate_limit": "La protection anti-boucle supprime automatiquement la règle si elle se déclenche plus de 10 fois par minute (par défaut). Laissez décoché pour utiliser la valeur par défaut. Cochez pour définir votre propre nombre, ou pour désactiver totalement la protection anti-boucle dans un écran ultérieur.",
-          "add_debounce": "Cochez pour ignorer les changements rapides de va-et-vient. La règle n'agit que si le déclencheur reste identique pendant la durée définie sur un écran ultérieur. Laissez décoché pour agir à chaque changement.",
+          "add_debounce": "Cochez pour ajouter un temps de récupération après chaque application : une fois que la règle a appliqué une cible, elle retient les applications suivantes sur cette cible pendant la durée définie sur un écran ultérieur, puis revérifie la cible une fois à la fin de la fenêtre. Cela ne retarde pas la première application ; utilisez plutôt le délai. Laissez décoché pour agir à chaque changement.",
           "verify_enabled": "Cochez pour confirmer que la cible a réellement atteint l'état souhaité après l'application. La règle surveille le propre changement d'état de l'appareil (généralement en une seconde) et continue de réappliquer jusqu'à ce qu'il soit atteint si la commande a été acceptée mais que rien n'a changé ; un délai limite de quelques secondes sert de filet de sécurité pour un appareil silencieux. Une cible qui ne se rétablit jamais est automatiquement suspendue par la protection anti-boucle, puis réessayée. Affiché uniquement pour les règles en mode État."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Le délai doit être un nombre entier compris entre 0 et 86400 secondes (24 h).",
       "invalid_rate": "Le nombre maximal d'applications par minute doit être un nombre entier compris entre 1 et 600.",
       "target_in_triggers": "L'état cible ne peut pas également être un état déclencheur — cela créerait une boucle d'application.",
-      "forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs ou cibles.",
+      "forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs, cibles ou états de condition.",
       "incomplete_flag": "L'entité de condition et l'état requis doivent tous deux être renseignés.",
       "safety_not_acknowledged": "Vous devez reconnaître le risque de sécurité pour continuer.",
       "name_already_exists": "Une règle portant ce nom existe déjà.",
       "invalid_rgb_color": "La couleur RGB doit être une liste de trois valeurs entre 0 et 255.",
       "invalid_color_temp_kelvin": "La température de couleur doit être comprise entre 2000 K et 6500 K.",
       "empty_source_entity": "Sélectionnez une entité source que la cible doit suivre.",
-      "source_in_targets": "L'entité source ne peut pas également être une cible. Choisissez une autre source.",
-      "attribute_invalid_for_target": "Cet attribut n'est pris en charge par aucun des domaines des entités cibles.",
+      "source_in_targets": "L'entité source ne peut pas également être une cible.",
+      "attribute_invalid_for_target": "Aucune des entités cibles sélectionnées ne prend en charge d'attribut qu'Entity Guard puisse définir. Utilisez plutôt une règle en mode État.",
+      "stored_attribute_unsupported": "Les entités cibles sélectionnées ne prennent pas en charge l'attribut de la règle ({attribute}). Choisissez l'un des attributs qu'elles prennent en charge.",
       "source_attribute_required": "Choisissez l'attribut source à lire, ou réglez « Lire la valeur depuis » sur État.",
-      "source_has_no_attributes": "L'entité source n'a aucun attribut à lire. Saisissez un nom d'attribut, ou revenez en arrière pour lire l'état à la place."
+      "source_has_no_attributes": "L'entité source n'a aucun attribut à lire. Choisissez plutôt « État »."
     },
     "abort": {
       "single_instance_allowed": "Un seul concentrateur Entity Guard peut être configuré.",
-      "name_already_exists": "Une règle portant ce nom existe déjà.",
       "already_configured": "Cette règle est déjà configurée."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Vérifier que l'application a fonctionné"
         },
         "data_description": {
-          "debounce_enabled": "Cochez pour ignorer les changements rapides de va-et-vient. La règle n'agit que si le déclencheur reste identique pendant la fenêtre d'anti-rebond définie ci-dessous. Laissez décoché pour agir à chaque changement.",
+          "debounce_enabled": "Cochez pour ajouter un temps de récupération après chaque application : une fois que la règle a appliqué une cible, elle retient les applications suivantes sur cette cible pendant la fenêtre d'anti-rebond définie ci-dessous, puis revérifie la cible une fois à la fin de la fenêtre. Cela ne retarde pas la première application ; utilisez plutôt le délai. Laissez décoché pour agir à chaque changement.",
           "debounce_seconds": "Fenêtre en secondes. Min 0, max 86400 (24 h).",
           "rate_limit_enabled": "Cochez pour conserver la protection anti-boucle activée (recommandé). Décochez pour la désactiver pour cette règle — les boucles incontrôlées ne seront pas arrêtées automatiquement.",
           "max_enforcements_per_minute": "Combien d'applications par minute sont autorisées avant que la règle ne s'auto-supprime pendant 15 minutes. Min 1, max 600. Ignoré si la protection anti-boucle est décochée ci-dessus.",
@@ -318,22 +318,21 @@
       "empty_target_state": "L'état cible ne peut pas être vide.",
       "invalid_threshold": "Le seuil et la valeur cible doivent être numériques.",
       "invalid_delay": "Le délai doit être un nombre entier compris entre 0 et 86400 secondes (24 h).",
-      "invalid_rate": "Le nombre maximal d'applications par minute doit être un nombre entier compris entre 1 et 600.",
       "target_in_triggers": "L'état cible ne peut pas également être un état déclencheur — cela créerait une boucle d'application.",
-      "forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs ou cibles.",
+      "forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs, cibles ou états de condition.",
       "incomplete_flag": "L'entité de condition et l'état requis doivent tous deux être renseignés.",
       "safety_not_acknowledged": "Vous devez reconnaître le risque de sécurité pour continuer.",
       "name_already_exists": "Une règle portant ce nom existe déjà.",
       "invalid_rgb_color": "La couleur RGB doit être une liste de trois valeurs entre 0 et 255.",
       "invalid_color_temp_kelvin": "La température de couleur doit être comprise entre 2000 K et 6500 K.",
       "empty_source_entity": "Sélectionnez une entité source que la cible doit suivre.",
-      "source_in_targets": "L'entité source ne peut pas également être une cible. Choisissez une autre source.",
-      "attribute_invalid_for_target": "Cet attribut n'est pris en charge par aucun des domaines des entités cibles.",
+      "source_in_targets": "L'entité source ne peut pas également être une cible.",
+      "attribute_invalid_for_target": "Aucune des entités cibles sélectionnées ne prend en charge d'attribut qu'Entity Guard puisse définir. Utilisez plutôt une règle en mode État.",
+      "stored_attribute_unsupported": "Les entités cibles sélectionnées ne prennent pas en charge l'attribut de la règle ({attribute}). Choisissez l'un des attributs qu'elles prennent en charge.",
       "source_attribute_required": "Choisissez l'attribut source à lire, ou réglez « Lire la valeur depuis » sur État.",
-      "source_has_no_attributes": "L'entité source n'a aucun attribut à lire. Saisissez un nom d'attribut, ou revenez en arrière pour lire l'état à la place."
+      "source_has_no_attributes": "L'entité source n'a aucun attribut à lire. Choisissez plutôt « État »."
     },
     "abort": {
-      "name_already_exists": "Une règle portant ce nom existe déjà.",
       "hub_no_options": "Le concentrateur Entity Guard n'a aucune option modifiable."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Erreur",
-        "disabled": "Désactivée",
-        "master_disabled": "Principal désactivé",
-        "suppressed": "Supprimée",
-        "enforcing": "Application en cours",
-        "cooldown": "Temps de récupération",
-        "armed": "Armée",
-        "conditional": "En attente de conditions",
-        "starting": "Démarrage",
-        "pending": "Sur le point d'être appliquée",
-        "verifying": "Vérification en cours"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "État fixe",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Statut"
+        "name": "Statut",
+        "state": {
+          "error": "Erreur",
+          "disabled": "Désactivée",
+          "master_disabled": "Principal désactivé",
+          "suppressed": "Supprimée",
+          "enforcing": "Application en cours",
+          "cooldown": "Temps de récupération",
+          "armed": "Armée",
+          "conditional": "En attente de conditions",
+          "starting": "Démarrage",
+          "pending": "Sur le point d'être appliquée",
+          "verifying": "Vérification en cours"
+        }
       },
       "last_enforced": {
         "name": "Dernière application"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Récupération restante"
       },
+      "cooldown_ends": {
+        "name": "Fin de la récupération"
+      },
       "safety_status": {
-        "name": "Statut de sécurité"
+        "name": "Statut de sécurité",
+        "state": {
+          "acknowledged": "Reconnu",
+          "not_acknowledged": "Non reconnu"
+        }
       },
       "suppressed_until": {
         "name": "Supprimée jusqu'à"
@@ -569,8 +573,8 @@
       "description": "La règle \"{rule}\" a été migrée depuis un mode Suivi de pré-version vers l'État dynamique, mais elle n'a aucune entité source et ne s'appliquera pas. Supprimez-la puis recréez-la en choisissant une entité source."
     },
     "target_entity_missing": {
-      "title": "Entité cible manquante dans la règle « {rule_name} »",
-      "description": "Les entités cibles suivantes n'existent plus mais sont référencées dans la règle : {missing_entities}. La règle ne peut plus leur appliquer son état (une cible renommée ou supprimée laisse la règle surveiller une entité inexistante). Modifiez ou supprimez la règle pour résoudre ce problème."
+      "title": "Entité manquante dans la règle « {rule_name} »",
+      "description": "Les entités suivantes utilisées par la règle n'existent plus : {missing_entities}. Si une cible ou la source est renommée ou supprimée, la règle continue de surveiller une entité inexistante et ne peut plus appliquer son état. Modifiez ou supprimez la règle pour résoudre ce problème."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "La règle a confirmé qu'une cible a atteint l'état souhaité",
       "unreachable": "La règle n'a pas pu faire atteindre l'état souhaité à une cible",
       "cancelled": "La règle a abandonné une vérification (une condition a changé)",
-      "suppressed": "La règle a suspendu l'application (protection anti-boucle)"
+      "suppressed": "La règle a été supprimée manuellement (service, carte ou arrêt d'urgence)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard : une règle a suspendu l'application (protection anti-boucle)",
-      "description": "Se déclenche lorsqu'une règle suspend l'application pour se protéger contre une boucle.",
+      "name": "Entity Guard : une règle a été supprimée manuellement (service, carte ou arrêt d'urgence)",
+      "description": "Se déclenche lorsqu'une règle est supprimée manuellement : par le service entity_guard.suppress, le bouton de suppression de la carte ou l'arrêt d'urgence. Une suppression automatique après une boucle d'application relève plutôt du déclencheur loop_detected (« une règle a détecté une boucle d'application »).",
       "fields": {
         "config_entry_id": {
           "name": "Règle (laisser vide pour n'importe quelle règle)",

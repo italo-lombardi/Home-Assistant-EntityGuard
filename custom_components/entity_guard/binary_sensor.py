@@ -17,6 +17,8 @@ from .const import (
     CONF_ENTRY_TYPE,
     DOMAIN,
     ENTRY_TYPE_RULE,
+    MODE_DYNAMIC_ATTRIBUTE,
+    MODE_DYNAMIC_STATE,
     MODE_FIXED_STATE,
     signal_master,
     signal_rule_update,
@@ -77,6 +79,15 @@ async def async_setup_entry(
                 er.RegistryEntryDisabler.INTEGRATION
             ):
                 # Was disabled by a prior verify-off; re-enable before (re-)adding.
+                # ponytail: HA answers this disabled_by change with ONE extra entry
+                # reload RELOAD_AFTER_UPDATE_DELAY (~30 s) later (only CONFIG_ENTRY
+                # re-enables skip it), which restarts startup grace and drops any
+                # armed verify as unloaded. Ceiling: one bounded reload per user
+                # verify OFF->ON, locked by
+                # test_verify_off_then_on_triggers_one_extra_delayed_reload.
+                # Upgrade path: on verify-off keep the twins registered but report
+                # them unavailable instead of registry-disabling them, so OFF->ON
+                # is no registry change and costs no second reload.
                 ent_reg.async_update_entity(existing, disabled_by=None)
             entities.append(sensor_cls(entry, engine))
         elif existing is not None:
@@ -205,14 +216,26 @@ class EntityGuardRecentlyEnforcedBase(EntityGuardBinarySensor):
                 )
         else:
             names = list(entities)
+        # Follow rules store no target: publish the LIVE desired value and the
+        # per-direction delay actually applied (None / delay_seconds when the
+        # source is offline). Snapshotted at each pulse write.
+        delay = cfg.delay_seconds
+        if cfg.mode == MODE_DYNAMIC_STATE:
+            desired_on = self._engine.follow_desired_on()
+            target = None if desired_on is None else ("on" if desired_on else "off")
+            delay = cfg.effective_delay(desired_on)
+        elif cfg.mode == MODE_DYNAMIC_ATTRIBUTE:
+            target = self._engine.attribute_desired_value()
+        elif cfg.mode == MODE_FIXED_STATE:
+            target = cfg.target_state
+        else:
+            target = cfg.target_value
         return {
             "rule_name": self._entry.title,
             "target_entities": entities,
             "target_entity_names": names,
-            "target": cfg.target_state
-            if cfg.mode == MODE_FIXED_STATE
-            else cfg.target_value,
-            "delay_seconds": cfg.delay_seconds,
+            "target": target,
+            "delay_seconds": delay,
         }
 
 

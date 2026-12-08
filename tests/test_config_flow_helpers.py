@@ -52,7 +52,6 @@ from custom_components.entity_guard.const import (
     MIN_DELAY_SECONDS,
     MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
-    NUMERIC_ATTRIBUTES,
     has_safety_target,
 )
 
@@ -235,13 +234,13 @@ def test_attributes_for_entities_known_domain():
     assert ATTR_COLOR_TEMP_KELVIN in res
 
 
-def test_attributes_for_entities_unknown_domain():
-    res = _attributes_for_entities(["foo.bar"])
-    assert res == list(NUMERIC_ATTRIBUTES)
-
-
-def test_attributes_for_entities_empty():
-    assert _attributes_for_entities([]) == list(NUMERIC_ATTRIBUTES)
+def test_attributes_for_entities_no_settable_attribute():
+    # F-014: no NUMERIC_ATTRIBUTES fallback — a switch (or any domain without an
+    # attribute service) offers nothing, so attribute modes reject it.
+    assert _attributes_for_entities(["switch.heater"]) == []
+    assert _attributes_for_entities(["foo.bar"]) == []
+    assert _attributes_for_entities([]) == []
+    assert _attributes_for_entities(["switch.heater", "fan.desk"]) == ["percentage"]
 
 
 # ---------------------------------------------------------------------------

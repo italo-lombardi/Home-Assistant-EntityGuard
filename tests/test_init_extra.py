@@ -66,15 +66,8 @@ async def test_async_setup_idempotent(hass: HomeAssistant):
 # ---------------------------------------------------------------------------
 
 
-async def test_master_getter_uses_hub_object(hass: HomeAssistant):
-    hub = MagicMock()
-    hub.enabled = False
-    hass.data[DOMAIN] = {"hub": hub}
-    assert _master_enabled_getter(hass)() is False
-
-
 async def test_master_getter_falls_back_to_flag(hass: HomeAssistant):
-    hass.data[DOMAIN] = {"hub": None, "hub_master_enabled": False}
+    hass.data[DOMAIN] = {"hub_master_enabled": False}
     assert _master_enabled_getter(hass)() is False
 
 

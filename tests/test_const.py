@@ -67,18 +67,17 @@ def test_startup_grace_bad_value_falls_back_to_60(monkeypatch) -> None:
     assert const._startup_grace_seconds() == 60
 
 
-def test_status_values_have_selector_translations() -> None:
+def test_status_values_have_state_translations() -> None:
+    """The status sensor is an ENUM; HA reads its labels from
+    entity.sensor.status.state (F-029)."""
     strings = json.loads(
         (
             pathlib.Path(__file__).parent.parent
             / "custom_components/entity_guard/strings.json"
         ).read_text()
     )
-    options = strings["selector"]["status"]["options"]
-    for v in const.STATUS_VALUES:
-        assert v in options, (
-            f"STATUS_VALUE '{v}' missing from strings.json selector.status.options"
-        )
+    states = strings["entity"]["sensor"]["status"]["state"]
+    assert set(states) == set(const.STATUS_VALUES)
 
 
 def test_color_attributes_supported() -> None:
@@ -152,3 +151,16 @@ def test_target_state_is_on_binary_domains_unchanged() -> None:
     assert const.target_state_is_on("light", "on")
     assert not const.target_state_is_on("media_player", "idle")
     assert not const.target_state_is_on("media_player", "paused")
+
+
+def test_domain_on_states_subset_of_dropdown_options() -> None:
+    """G-102 lockstep: every per-domain ON state is offered in that domain's
+    trigger/target dropdown (pre-fix water_heater 'performance' was missing)."""
+    from custom_components.entity_guard.const import (
+        DOMAIN_ON_STATES,
+        DOMAIN_STATE_OPTIONS,
+    )
+
+    for domain, on_states in DOMAIN_ON_STATES.items():
+        missing = on_states - set(DOMAIN_STATE_OPTIONS[domain])
+        assert not missing, f"{domain}: {sorted(missing)} not in DOMAIN_STATE_OPTIONS"

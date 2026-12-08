@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Aktivieren, um zusätzliche Bedingungen zu verlangen (z. B. nur durchsetzen, wenn niemand zu Hause ist, nur nach Sonnenuntergang). Deaktiviert lassen, um bei jedem Auslöser durchzusetzen.",
           "custom_rate_limit": "Der Schleifenschutz unterdrückt die Regel automatisch, wenn sie häufiger als 10 Mal pro Minute auslöst (Standard). Deaktiviert lassen, um den Standard zu verwenden. Aktivieren, um einen eigenen Wert festzulegen oder den Schleifenschutz auf einem späteren Bildschirm vollständig zu deaktivieren.",
-          "add_debounce": "Aktivieren, um schnelle Hin- und Her-Wechsel zu ignorieren. Die Regel reagiert nur, wenn der Auslöser für die auf einem späteren Bildschirm festgelegte Zeit unverändert bleibt. Deaktiviert lassen, um auf jede Änderung zu reagieren.",
+          "add_debounce": "Aktivieren, um nach jeder Durchsetzung eine Abklingzeit einzulegen: Hat die Regel ein Ziel durchgesetzt, hält sie weitere Durchsetzungen auf diesem Ziel für die auf einem späteren Bildschirm festgelegte Zeit zurück und prüft das Ziel nach Ablauf des Fensters noch einmal. Die erste Durchsetzung wird dadurch nicht verzögert – dafür gibt es die Verzögerung. Deaktiviert lassen, um auf jede Änderung zu reagieren.",
           "verify_enabled": "Aktivieren, um zu bestätigen, dass das Ziel nach dem Durchsetzen den gewünschten Zustand tatsächlich erreicht hat. Die Regel wartet auf die eigene Zustandsänderung des Geräts (meist innerhalb einer Sekunde) und setzt so lange erneut durch, bis das Ziel den Zustand erreicht, falls der Befehl zwar angenommen wurde, sich aber nichts geändert hat; eine Frist von einigen Sekunden dient dabei nur als Rückfallebene für ein Gerät, das keine Rückmeldung gibt. Ein Ziel, das sich nie erholt, wird vom Schleifenschutz automatisch unterdrückt und danach erneut versucht. Wird nur bei Regeln im Statusmodus angezeigt."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Die Verzögerung muss eine ganze Zahl zwischen 0 und 86400 Sekunden (24 Std.) sein.",
       "invalid_rate": "Die maximale Anzahl an Durchsetzungen pro Minute muss eine ganze Zahl zwischen 1 und 600 sein.",
       "target_in_triggers": "Der Zielstatus darf nicht gleichzeitig ein Auslöser-Status sein — das würde eine Durchsetzungsschleife erzeugen.",
-      "forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser oder Ziel verwendet werden.",
+      "forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser, Ziel oder Bedingungsstatus verwendet werden.",
       "incomplete_flag": "Sowohl die Bedingungs-Entität als auch der erforderliche Status müssen festgelegt sein.",
       "safety_not_acknowledged": "Du musst das Sicherheitsrisiko bestätigen, um fortzufahren.",
       "name_already_exists": "Eine Regel mit diesem Namen existiert bereits.",
       "invalid_rgb_color": "RGB-Farbe muss eine Liste mit drei Werten zwischen 0 und 255 sein.",
       "invalid_color_temp_kelvin": "Die Farbtemperatur muss zwischen 2000 K und 6500 K liegen.",
       "empty_source_entity": "Wähle eine Quellentität aus, der das Ziel folgen soll.",
-      "source_in_targets": "Die Quellentität darf nicht zugleich ein Ziel sein. Wähle eine andere Quelle.",
-      "attribute_invalid_for_target": "Dieses Attribut wird von keiner der Domänen der Zielentitäten unterstützt.",
+      "source_in_targets": "Die Quellentität darf nicht zugleich ein Ziel sein.",
+      "attribute_invalid_for_target": "Keine der ausgewählten Zielentitäten unterstützt ein Attribut, das Entity Guard setzen kann. Verwende stattdessen eine Regel im Statusmodus.",
+      "stored_attribute_unsupported": "Die ausgewählten Zielentitäten unterstützen das Attribut der Regel ({attribute}) nicht. Wähle eines der Attribute, die sie unterstützen.",
       "source_attribute_required": "Wähle das zu lesende Quellattribut aus oder setze „Wert lesen aus“ auf Status.",
-      "source_has_no_attributes": "Die Quellentität hat keine lesbaren Attribute. Gib einen Attributnamen ein oder gehe zurück und lies stattdessen den Status."
+      "source_has_no_attributes": "Die Quellentität hat keine lesbaren Attribute. Wähle stattdessen „Status“."
     },
     "abort": {
       "single_instance_allowed": "Es kann nur ein Entity Guard-Hub konfiguriert werden.",
-      "name_already_exists": "Eine Regel mit diesem Namen existiert bereits.",
       "already_configured": "Diese Regel ist bereits konfiguriert."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Durchsetzung überprüfen"
         },
         "data_description": {
-          "debounce_enabled": "Aktivieren, um schnelle Hin- und Her-Wechsel zu ignorieren. Die Regel reagiert nur, wenn der Auslöser für das unten festgelegte Entprellungs-Fenster unverändert bleibt. Deaktiviert lassen, um auf jede Änderung zu reagieren.",
+          "debounce_enabled": "Aktivieren, um nach jeder Durchsetzung eine Abklingzeit einzulegen: Hat die Regel ein Ziel durchgesetzt, hält sie weitere Durchsetzungen auf diesem Ziel für das unten festgelegte Entprellungs-Fenster zurück und prüft das Ziel nach Ablauf des Fensters noch einmal. Die erste Durchsetzung wird dadurch nicht verzögert – dafür gibt es die Verzögerung. Deaktiviert lassen, um auf jede Änderung zu reagieren.",
           "debounce_seconds": "Fenster in Sekunden. Min. 0, max. 86400 (24 Std.).",
           "rate_limit_enabled": "Aktivieren, um den Schleifenschutz beizubehalten (empfohlen). Deaktivieren, um ihn für diese Regel auszuschalten — Endlosschleifen werden dann nicht automatisch gestoppt.",
           "max_enforcements_per_minute": "Wie viele Durchsetzungen pro Minute erlaubt sind, bevor sich die Regel für 15 Minuten automatisch unterdrückt. Min. 1, max. 600. Wird ignoriert, wenn der Schleifenschutz oben deaktiviert ist.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Der Zielstatus darf nicht leer sein.",
       "invalid_threshold": "Schwellenwert und Zielwert müssen numerisch sein.",
       "invalid_delay": "Die Verzögerung muss eine ganze Zahl zwischen 0 und 86400 Sekunden (24 Std.) sein.",
-      "invalid_rate": "Die maximale Anzahl an Durchsetzungen pro Minute muss eine ganze Zahl zwischen 1 und 600 sein.",
       "target_in_triggers": "Der Zielstatus darf nicht gleichzeitig ein Auslöser-Status sein — das würde eine Durchsetzungsschleife erzeugen.",
-      "forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser oder Ziel verwendet werden.",
+      "forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser, Ziel oder Bedingungsstatus verwendet werden.",
       "incomplete_flag": "Sowohl die Bedingungs-Entität als auch der erforderliche Status müssen festgelegt sein.",
       "safety_not_acknowledged": "Du musst das Sicherheitsrisiko bestätigen, um fortzufahren.",
       "name_already_exists": "Eine Regel mit diesem Namen existiert bereits.",
       "invalid_rgb_color": "RGB-Farbe muss eine Liste mit drei Werten zwischen 0 und 255 sein.",
       "invalid_color_temp_kelvin": "Die Farbtemperatur muss zwischen 2000 K und 6500 K liegen.",
       "empty_source_entity": "Wähle eine Quellentität aus, der das Ziel folgen soll.",
-      "source_in_targets": "Die Quellentität darf nicht zugleich ein Ziel sein. Wähle eine andere Quelle.",
-      "attribute_invalid_for_target": "Dieses Attribut wird von keiner der Domänen der Zielentitäten unterstützt.",
+      "source_in_targets": "Die Quellentität darf nicht zugleich ein Ziel sein.",
+      "attribute_invalid_for_target": "Keine der ausgewählten Zielentitäten unterstützt ein Attribut, das Entity Guard setzen kann. Verwende stattdessen eine Regel im Statusmodus.",
+      "stored_attribute_unsupported": "Die ausgewählten Zielentitäten unterstützen das Attribut der Regel ({attribute}) nicht. Wähle eines der Attribute, die sie unterstützen.",
       "source_attribute_required": "Wähle das zu lesende Quellattribut aus oder setze „Wert lesen aus“ auf Status.",
-      "source_has_no_attributes": "Die Quellentität hat keine lesbaren Attribute. Gib einen Attributnamen ein oder gehe zurück und lies stattdessen den Status."
+      "source_has_no_attributes": "Die Quellentität hat keine lesbaren Attribute. Wähle stattdessen „Status“."
     },
     "abort": {
-      "name_already_exists": "Eine Regel mit diesem Namen existiert bereits.",
       "hub_no_options": "Der Entity Guard-Hub hat keine bearbeitbaren Optionen."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Fehler",
-        "disabled": "Deaktiviert",
-        "master_disabled": "Master deaktiviert",
-        "suppressed": "Unterdrückt",
-        "enforcing": "Setzt durch",
-        "cooldown": "Abklingzeit",
-        "armed": "Scharf",
-        "conditional": "Warten auf Bedingungen",
-        "starting": "Startet",
-        "pending": "Bereit zur Durchsetzung",
-        "verifying": "Prüft nach"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fester Status",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Fehler",
+          "disabled": "Deaktiviert",
+          "master_disabled": "Master deaktiviert",
+          "suppressed": "Unterdrückt",
+          "enforcing": "Setzt durch",
+          "cooldown": "Abklingzeit",
+          "armed": "Scharf",
+          "conditional": "Warten auf Bedingungen",
+          "starting": "Startet",
+          "pending": "Bereit zur Durchsetzung",
+          "verifying": "Prüft nach"
+        }
       },
       "last_enforced": {
         "name": "Zuletzt durchgesetzt"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Verbleibende Abklingzeit"
       },
+      "cooldown_ends": {
+        "name": "Abklingzeit endet"
+      },
       "safety_status": {
-        "name": "Sicherheitsstatus"
+        "name": "Sicherheitsstatus",
+        "state": {
+          "acknowledged": "Bestätigt",
+          "not_acknowledged": "Nicht bestätigt"
+        }
       },
       "suppressed_until": {
         "name": "Unterdrückt bis"
@@ -569,8 +573,8 @@
       "description": "Die Regel „{rule}\" wurde von einem Vorab-Follow-Modus auf den dynamischen Zustand migriert, besitzt aber keine Quell-Entität und wird nicht erzwungen. Löschen Sie sie und erstellen Sie sie erneut, wobei Sie eine Quell-Entität auswählen."
     },
     "target_entity_missing": {
-      "title": "Zielentität fehlt in Regel \"{rule_name}\"",
-      "description": "Die folgende(n) Zielentität(en) existiert/existieren nicht mehr, wird/werden aber in der Regel referenziert: {missing_entities}. Die Regel kann die Zustände dieser Entitäten nicht mehr erzwingen (ein umbenanntes oder entferntes Ziel führt dazu, dass die Regel eine nicht mehr vorhandene Entität überwacht). Aktualisiere oder entferne die Regel, um dieses Problem zu beheben."
+      "title": "Entität fehlt in Regel \"{rule_name}\"",
+      "description": "Die folgenden von der Regel verwendeten Entitäten existieren nicht mehr: {missing_entities}. Wird ein Ziel oder die Quelle umbenannt oder entfernt, überwacht die Regel eine nicht mehr vorhandene Entität und kann nichts mehr erzwingen. Aktualisiere oder entferne die Regel, um dieses Problem zu beheben."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regel hat bestätigt, dass ein Ziel den gewünschten Zustand erreicht hat",
       "unreachable": "Regel konnte ein Ziel nicht in den gewünschten Zustand bringen",
       "cancelled": "Regel hat eine Überprüfung verworfen (Bedingung geändert)",
-      "suppressed": "Regel hat die Durchsetzung unterdrückt (Schleifenschutz)"
+      "suppressed": "Regel wurde manuell unterdrückt (Dienst, Karte oder Notfall-Stopp)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: Eine Regel hat die Durchsetzung unterdrückt (Schleifenschutz)",
-      "description": "Wird ausgelöst, wenn eine Regel die Durchsetzung unterdrückt, um vor einer Schleife zu schützen.",
+      "name": "Entity Guard: Eine Regel wurde manuell unterdrückt (Dienst, Karte oder Notfall-Stopp)",
+      "description": "Wird ausgelöst, wenn eine Regel manuell unterdrückt wird: über den Dienst entity_guard.suppress, die Unterdrücken-Schaltfläche der Karte oder den Notfall-Stopp. Eine automatische Unterdrückung nach einer Durchsetzungsschleife löst stattdessen den Auslöser loop_detected aus („Eine Regel hat eine Durchsetzungsschleife erkannt“).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (leer lassen für jede Regel)",

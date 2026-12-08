@@ -44,6 +44,7 @@ from .const import (
     CONF_RULE_ID,
     CONF_RULE_NAME,
     CONF_SAFETY_ACKNOWLEDGED,
+    CONF_SAFETY_ACKNOWLEDGED_DOMAINS,
     CONF_SOURCE_ATTRIBUTE,
     CONF_SOURCE_ENTITY,
     CONF_SOURCE_VALUE_FROM,
@@ -78,7 +79,6 @@ from .const import (
     MODE_DYNAMIC_STATE,
     MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
-    NUMERIC_ATTRIBUTES,
     SAFETY_DOMAINS,
     SOURCE_VALUE_FROM_ATTRIBUTE,
     SOURCE_VALUE_FROM_STATE,
@@ -90,6 +90,10 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+# ponytail: _current_state_hint and _build_summary still build English text into
+# {current_state}/{summary} (F-068, accepted). HA has no per-user translation
+# lookup in flow handlers; the upgrade path is one translated description per
+# summary line, with only raw values as placeholders.
 def _current_state_hint(hass: Any, entity_id: str | None) -> str:
     """Return 'entity_id is currently: <state>' or empty when no entity given."""
     if not entity_id or hass is None:
@@ -338,17 +342,57 @@ def _states_for_entities(entities: list[str]) -> list[str]:
 def _attributes_for_entities(entities: list[str]) -> list[str]:
     """Union of supported attributes across the domains of the given entities.
 
-    Falls back to numeric-only attributes when no chosen entity belongs to a
-    domain with a known service mapping.
+    Empty when no target domain has an attribute service (switch, cover, lock, …):
+    attribute modes reject such targets (_target_mode_error, F-014).
     """
     seen: dict[str, None] = {}
     for entity_id in entities:
         domain = entity_id.split(".", 1)[0]
         for attr in ATTRIBUTES_BY_DOMAIN.get(domain, []):
             seen.setdefault(attr, None)
-    if not seen:
-        return list(NUMERIC_ATTRIBUTES)
     return list(seen.keys())
+
+
+def _target_mode_error(rule: dict[str, Any], entities: list[str]) -> str | None:
+    """Can ``rule``'s mode drive this target list? One check for every step that
+    sets targets — create rule step and options edit_entities (F-014/F-015).
+
+    - follow modes: the stored source must not be one of the targets.
+    - attribute modes: some target must support a settable attribute
+      (attribute_invalid_for_target), and the stored attribute (edit) must still be
+      supported by the new targets (stored_attribute_unsupported — edit_entities
+      redirects to the attribute choice instead of rejecting, F-015).
+    """
+    mode = rule.get(CONF_MODE)
+    source = rule.get(CONF_SOURCE_ENTITY)
+    if mode in (MODE_DYNAMIC_STATE, MODE_DYNAMIC_ATTRIBUTE) and source:
+        if err := _validate_source_target(source, entities):
+            return err[CONF_SOURCE_ENTITY]
+    if mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
+        attrs = _attributes_for_entities(entities)
+        if not attrs:
+            return "attribute_invalid_for_target"
+        if (stored := rule.get(CONF_ATTRIBUTE)) and stored not in attrs:
+            return "stored_attribute_unsupported"
+    return None
+
+
+def _safety_domains(entities: list[str]) -> set[str]:
+    """Safety-sensitive domains present in a target list."""
+    return {d for e in entities if (d := e.split(".", 1)[0]) in SAFETY_DOMAINS}
+
+
+def _acknowledged_safety_domains(rule: dict[str, Any]) -> set[str]:
+    """Safety domains the user already acknowledged for this rule (SAFE-1).
+
+    Rules saved before per-domain tracking only carry the bool: their CURRENT
+    safety domains count as acknowledged, so an upgrade never re-prompts.
+    """
+    if CONF_SAFETY_ACKNOWLEDGED_DOMAINS in rule:
+        return set(rule[CONF_SAFETY_ACKNOWLEDGED_DOMAINS])
+    if rule.get(CONF_SAFETY_ACKNOWLEDGED):
+        return _safety_domains(rule.get(CONF_TARGET_ENTITIES, []))
+    return set()
 
 
 def _attribute_schema(
@@ -373,9 +417,14 @@ def _attribute_schema(
             _rgb_color_selector()
         )
     elif current_attr == ATTR_COLOR_TEMP_KELVIN:
+        # A numeric target from another attribute (brightness 128) is clamped
+        # into the selector's range so the untouched form stays valid.
         kelvin_default = (
-            target_value_default
-            if isinstance(target_value_default, int)
+            max(
+                MIN_COLOR_TEMP_KELVIN,
+                min(MAX_COLOR_TEMP_KELVIN, int(target_value_default)),
+            )
+            if isinstance(target_value_default, (int, float))
             and not isinstance(target_value_default, bool)
             else 2700
         )
@@ -393,28 +442,28 @@ def _attribute_schema(
                 translation_key="operator",
             )
         )
-        schema[vol.Required(CONF_THRESHOLD, default=threshold_default)] = (
+
+        # A color rule switched to a numeric attribute stores threshold None and a
+        # list/int target: only real numbers pre-fill, else 0 (F-042).
+        def _num(v: Any) -> Any:
+            return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+        schema[vol.Required(CONF_THRESHOLD, default=_num(threshold_default))] = (
             _number_selector()
         )
-        schema[
-            vol.Required(
-                CONF_TARGET_VALUE,
-                default=target_value_default if target_value_default is not None else 0,
-            )
-        ] = _number_selector()
+        schema[vol.Required(CONF_TARGET_VALUE, default=_num(target_value_default))] = (
+            _number_selector()
+        )
 
     schema[vol.Required(CONF_DELAY_SECONDS, default=delay_default)] = _delay_selector()
     return vol.Schema(schema)
 
 
-def _attribute_choice_schema(
-    attr_options: list[str], current_attr: str | None = None
-) -> vol.Schema:
+def _attribute_choice_schema(attr_options: list[str], current_attr: str) -> vol.Schema:
     """Build the attribute-selection form schema."""
-    default_attr = current_attr or (attr_options[0] if attr_options else None)
     return vol.Schema(
         {
-            vol.Required(CONF_ATTRIBUTE, default=default_attr): selector.SelectSelector(
+            vol.Required(CONF_ATTRIBUTE, default=current_attr): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=attr_options,
                     translation_key="attribute",
@@ -429,23 +478,26 @@ def _attribute_choice_schema(
 SOURCE_VALUE_FROM_OPTIONS = [SOURCE_VALUE_FROM_STATE, SOURCE_VALUE_FROM_ATTRIBUTE]
 
 
-def _target_selector() -> selector.EntitySelector:
+def _target_selector(exclude: str | None = None) -> selector.EntitySelector:
     """Multi-entity target selector, filtered to drivable domains.
 
     Read-only domains (binary_sensor, sensor, person, device_tracker, …) are not
     in TARGET_DOMAINS, so the picker never offers — and the selector's own submit
     validation rejects — an entity the engine could only skip (no_service_mapping).
+    ``exclude`` hides a follow rule's source from its own target picker (F-015).
     """
-    return selector.EntitySelector(
-        selector.EntitySelectorConfig(multiple=True, domain=TARGET_DOMAINS)
-    )
+    cfg: dict[str, Any] = {"multiple": True, "domain": TARGET_DOMAINS}
+    if exclude:
+        cfg["exclude_entities"] = [exclude]
+    return selector.EntitySelector(selector.EntitySelectorConfig(**cfg))
 
 
 def _source_selector(exclude_targets: list[str] | None) -> selector.EntitySelector:
     """Single-entity source selector, excluding the rule's target entities.
 
     Excluding the targets (SPEC §9) stops a target being picked as its own source;
-    the submit-time validators still guard the pair for hand-edited options.
+    the params-step validators (_validate_source_target) re-check the pair on
+    submit, and options edit_entities re-checks it via _target_mode_error.
     """
     cfg: dict[str, Any] = {}
     if exclude_targets:
@@ -453,16 +505,17 @@ def _source_selector(exclude_targets: list[str] | None) -> selector.EntitySelect
     return selector.EntitySelector(selector.EntitySelectorConfig(**cfg))
 
 
-def _source_value_from_field() -> dict[Any, Any]:
+def _source_value_from_field(
+    default: str = SOURCE_VALUE_FROM_STATE,
+) -> dict[Any, Any]:
     """Shared first-step field: where to read the live value (state|attribute).
 
     The attribute NAME is not collected here — when the user picks 'attribute',
     the flow advances to a second screen that lists the source's live attributes
-    to follow (_source_attribute_pick_schema)."""
+    to follow (_source_attribute_pick_schema). Edit steps pass the stored value as
+    ``default`` so an unchanged submit keeps an attribute-sourced rule (F-004)."""
     return {
-        vol.Required(
-            CONF_SOURCE_VALUE_FROM, default=SOURCE_VALUE_FROM_STATE
-        ): selector.SelectSelector(
+        vol.Required(CONF_SOURCE_VALUE_FROM, default=default): selector.SelectSelector(
             selector.SelectSelectorConfig(
                 options=SOURCE_VALUE_FROM_OPTIONS,
                 translation_key="source_value_from",
@@ -508,10 +561,10 @@ def _is_noise_attribute(name: str) -> bool:
 
 
 def _prettify_attr_name(name: str) -> str:
-    """Human label for an attribute key. Known attributes use the SAME display name
-    as the target-attribute dropdown (ATTRIBUTE_DISPLAY_NAMES, mirroring
-    selector.attribute.options); live/unknown attrs fall back to a prettified key,
-    e.g. 'supported_color_modes' → 'Supported color modes'."""
+    """Fallback label for an attribute key. The pick selector's translation_key
+    localizes known attributes in the frontend; this English label (from
+    ATTRIBUTE_DISPLAY_NAMES, else a prettified key, e.g. 'supported_color_modes'
+    → 'Supported color modes') shows only where no translation exists."""
     return ATTRIBUTE_DISPLAY_NAMES.get(name) or name.replace("_", " ").capitalize()
 
 
@@ -541,7 +594,9 @@ def _source_attribute_options(
     and reports none. This preserves the stored value in the LIST without
     custom_value (LIST and custom_value conflict in HA — the latter forces a
     dropdown), so an offline-source edit keeps the attribute selectable/preselected
-    (SPEC/-89 edge #4). Empty result → the pick step shows source_has_no_attributes."""
+    (SPEC/-89 edge #4). Empty result → the params step rejects 'attribute' with
+    source_has_no_attributes (_validate_value_from), so the pick step never opens
+    with an empty list."""
     state = hass.states.get(source) if source and hass is not None else None
     options = (
         [
@@ -579,6 +634,10 @@ def _source_attribute_pick_schema(
                 selector.SelectSelectorConfig(
                     options=options,
                     mode=selector.SelectSelectorMode.LIST,
+                    # Known attributes resolve via selector.attribute.options (the
+                    # frontend prefers the translation over the explicit label);
+                    # live/unknown attributes keep the prettified label.
+                    translation_key="attribute",
                 )
             )
         }
@@ -592,6 +651,7 @@ def _dynamic_state_schema(
     invert_default: bool = False,
     delay_on_default: int = DEFAULT_DELAY_SECONDS,
     delay_off_default: int = DEFAULT_DELAY_SECONDS,
+    value_from_default: str = SOURCE_VALUE_FROM_STATE,
 ) -> vol.Schema:
     """dynamic_state first-step schema: source + invert + value-from + per-direction
     delays. One delay for driving the target ON, one for OFF (dynamic_state only).
@@ -605,7 +665,7 @@ def _dynamic_state_schema(
             vol.Required(
                 CONF_FOLLOW_INVERT, default=invert_default
             ): selector.BooleanSelector(),
-            **_source_value_from_field(),
+            **_source_value_from_field(value_from_default),
             vol.Required(
                 CONF_DELAY_ON_SECONDS, default=delay_on_default
             ): _delay_selector(),
@@ -623,6 +683,7 @@ def _dynamic_attribute_schema(
     source_default: str | None = None,
     target_attribute_default: str | None = None,
     delay_default: int = DEFAULT_DELAY_SECONDS,
+    value_from_default: str = SOURCE_VALUE_FROM_STATE,
 ) -> vol.Schema:
     """dynamic_attribute first-step schema: target attribute + delay + source +
     value-from. When value-from is attribute, the flow advances to the attribute
@@ -649,7 +710,7 @@ def _dynamic_attribute_schema(
             CONF_SOURCE_ENTITY,
             **({"default": source_default} if source_default else {}),
         ): _source_selector(exclude_targets),
-        **_source_value_from_field(),
+        **_source_value_from_field(value_from_default),
     }
     return vol.Schema(schema)
 
@@ -685,8 +746,34 @@ def _validate_dynamic_attribute(
     """
     errors = _validate_source_target(source, targets)
     if target_attribute and target_attribute not in _attributes_for_entities(targets):
-        errors[CONF_ATTRIBUTE] = "attribute_invalid_for_target"
+        errors[CONF_ATTRIBUTE] = "stored_attribute_unsupported"
     return errors
+
+
+def _kept_source_attribute(rule: dict[str, Any], source: str | None) -> str | None:
+    """Stored source_attribute, or None once the source changes (NEW-3)."""
+    if source == rule.get(CONF_SOURCE_ENTITY):
+        return rule.get(CONF_SOURCE_ATTRIBUTE)
+    return None
+
+
+def _validate_value_from(
+    hass: Any, user_input: dict[str, Any], rule: dict[str, Any], source: str | None
+) -> dict[str, str]:
+    """Params-step gate (F-013): 'attribute' needs something on the pick screen —
+    a live followable attribute or the stored one — else ask for State here.
+
+    The stored attribute only counts while the source is unchanged (NEW-3): a new
+    source must not inherit the old source's attribute."""
+    if (
+        source
+        and user_input.get(CONF_SOURCE_VALUE_FROM) == SOURCE_VALUE_FROM_ATTRIBUTE
+        and not _source_attribute_options(
+            hass, source, _kept_source_attribute(rule, source)
+        )
+    ):
+        return {CONF_SOURCE_VALUE_FROM: "source_has_no_attributes"}
+    return {}
 
 
 def _validate_source_attribute_pick(source_attribute: str | None) -> dict[str, str]:
@@ -749,9 +836,14 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(f"{DOMAIN}_hub")
         self._abort_if_unique_id_configured()
         _LOGGER.info("Creating hub config entry via import flow")
+        # A recreated hub inherits the master state the deleted hub had (e.g. OFF
+        # after panic_stop) instead of silently resetting to ON and enforcing.
         return self.async_create_entry(
             title="Entity Guard Hub",
             data={CONF_ENTRY_TYPE: ENTRY_TYPE_HUB},
+            options={
+                "master_enabled": bool((user_input or {}).get("master_enabled", True))
+            },
         )
 
     # ------------------------------------------------------------------ Rule basics
@@ -773,6 +865,10 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors[CONF_RULE_NAME] = "name_already_exists"
             elif not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
+            elif err := _target_mode_error(
+                {CONF_MODE: user_input[CONF_MODE]}, entities
+            ):
+                errors[CONF_MODE] = err
 
             if not errors:
                 # UUID created here, frozen for the lifetime of the entry.
@@ -882,9 +978,8 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
         attr_options = _attributes_for_entities(
             self._rule_data.get(CONF_TARGET_ENTITIES, [])
         )
-        current_attr = self._rule_data.get(
-            CONF_ATTRIBUTE, attr_options[0] if attr_options else None
-        )
+        # Non-empty: the rule step rejects targets without a settable attribute.
+        current_attr = self._rule_data.get(CONF_ATTRIBUTE, attr_options[0])
 
         if user_input is not None:
             self._rule_data[CONF_ATTRIBUTE] = user_input[CONF_ATTRIBUTE]
@@ -900,13 +995,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Attribute-mode step: configure params for the chosen attribute."""
         errors: dict[str, str] = {}
-        attr_options = _attributes_for_entities(
-            self._rule_data.get(CONF_TARGET_ENTITIES, [])
-        )
-        selected_attr = self._rule_data.get(
-            CONF_ATTRIBUTE, attr_options[0] if attr_options else None
-        )
-        self._rule_data[CONF_ATTRIBUTE] = selected_attr
+        selected_attr = self._rule_data[CONF_ATTRIBUTE]  # set by the attribute step
 
         if user_input is not None:
             delay = _coerce_delay(user_input.get(CONF_DELAY_SECONDS))
@@ -985,6 +1074,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             delay_on = _coerce_delay(user_input.get(CONF_DELAY_ON_SECONDS))
             delay_off = _coerce_delay(user_input.get(CONF_DELAY_OFF_SECONDS))
             errors = _validate_dynamic_state(source, targets)
+            errors.update(
+                _validate_value_from(self.hass, user_input, self._rule_data, source)
+            )
             if delay_on is None:
                 errors[CONF_DELAY_ON_SECONDS] = "invalid_delay"
             if delay_off is None:
@@ -1040,6 +1132,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             target_attribute = user_input.get(CONF_ATTRIBUTE)
             delay = _coerce_delay(user_input.get(CONF_DELAY_SECONDS))
             errors = _validate_dynamic_attribute(source, targets, target_attribute)
+            errors.update(
+                _validate_value_from(self.hass, user_input, self._rule_data, source)
+            )
             if delay is None:
                 errors[CONF_DELAY_SECONDS] = "invalid_delay"
             if not errors:
@@ -1088,10 +1183,6 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 self._rule_data[CONF_SOURCE_ATTRIBUTE] = source_attribute
                 return await self.async_step_extras()
-        elif not options:
-            # No live attributes and no stored attribute to inject — nothing to
-            # show in the radio list; surface the hint instead of an empty list.
-            errors["base"] = "source_has_no_attributes"
 
         return self.async_show_form(
             step_id="source_attribute_pick",
@@ -1163,19 +1254,22 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             entity = user_input.get(CONF_FLAG_ENTITY)
-            match_state = user_input.get(CONF_FLAG_MATCH_STATE, "")
+            match_state = str(user_input.get(CONF_FLAG_MATCH_STATE, "")).strip()
             add_another = user_input.get("add_another", False)
             last_entity = entity
 
             # Both fields must be set together; an empty pair just skips ahead.
-            if entity and str(match_state).strip():
+            if entity and match_state and match_state.lower() in FORBIDDEN_STATES:
+                # Never matchable: offline condition entities count as unmet (F-041).
+                errors[CONF_FLAG_MATCH_STATE] = "forbidden_state"
+            elif entity and match_state:
                 self._flags.append(
                     {
                         CONF_FLAG_ENTITY: entity,
-                        CONF_FLAG_MATCH_STATE: str(match_state).strip(),
+                        CONF_FLAG_MATCH_STATE: match_state,
                     }
                 )
-            elif entity or str(match_state).strip():  # pragma: no branch
+            elif entity or match_state:  # pragma: no branch
                 errors["base"] = "incomplete_flag"
 
             if not errors and not add_another:
@@ -1196,7 +1290,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             "summary": ", ".join(
                 f"{f[CONF_FLAG_ENTITY]}={f[CONF_FLAG_MATCH_STATE]}" for f in self._flags
             )
-            or "(none)",
+            or "—",
             "current_state": _current_state_hint(self.hass, last_entity),
         }
         return self.async_show_form(
@@ -1298,6 +1392,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors[CONF_SAFETY_ACKNOWLEDGED] = "safety_not_acknowledged"
             else:
                 self._rule_data[CONF_SAFETY_ACKNOWLEDGED] = True
+                self._rule_data[CONF_SAFETY_ACKNOWLEDGED_DOMAINS] = sorted(
+                    _safety_domains(self._rule_data[CONF_TARGET_ENTITIES])
+                )
                 return await self.async_step_preview()
 
         schema = vol.Schema(
@@ -1359,7 +1456,11 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             self.hass.config_entries.flow.async_init(
                 DOMAIN,
                 context={"source": SOURCE_IMPORT},
-                data={},
+                data={
+                    "master_enabled": self.hass.data.get(DOMAIN, {}).get(
+                        "hub_master_enabled", True
+                    )
+                },
             )
         )
 
@@ -1380,6 +1481,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
     def __init__(self) -> None:
         """Initialize."""
         self._working: dict[str, Any] = {}
+        self._opened: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ Init / menu
 
@@ -1401,6 +1503,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 **(self.config_entry.options or {}),
             }
             self._working.setdefault(CONF_FLAGS, [])
+            self._opened = dict(self._working)
 
         return self.async_show_menu(
             step_id="init",
@@ -1422,9 +1525,11 @@ class EntityGuardOptionsFlow(OptionsFlow):
         """Persist edits to entry.options — the runtime source of truth.
 
         parse_rule_config merges {**data, **options} with options winning; the number
-        sliders and the debounce switch also write to options. Writing the merged
-        working copy here keeps a single owner (options) and preserves any slider/
-        switch value the user did not edit.
+        sliders and the debounce switch also write to options, live, possibly while
+        this flow is open. So only the keys this flow changed (vs the snapshot taken
+        when it opened) are merged over the CURRENT {**data, **options}: a single
+        owner (options), and any slider/switch value the user did not edit here
+        keeps its live value (P-023).
 
         entry.data is left untouched, so structural keys (entry_type, rule_id) and
         the original name survive there for the readers that need them.
@@ -1441,7 +1546,18 @@ class EntityGuardOptionsFlow(OptionsFlow):
         async_update_entry is a no-op (returns False, fires no listener) when the
         options are unchanged — so a rename reloads the entry exactly once, not twice.
         """
-        options = dict(self._working)
+        # Only the keys this flow changed go over the LIVE options: a slider/switch
+        # write made while the flow was open survives (P-023).
+        changed = {
+            k: v
+            for k, v in self._working.items()
+            if k not in self._opened or self._opened[k] != v
+        }
+        options = {
+            **self.config_entry.data,
+            **(self.config_entry.options or {}),
+            **changed,
+        }
         self.hass.config_entries.async_update_entry(
             self.config_entry,
             title=options.get(CONF_RULE_NAME, self.config_entry.title),
@@ -1494,38 +1610,68 @@ class EntityGuardOptionsFlow(OptionsFlow):
             entities = user_input.get(CONF_TARGET_ENTITIES, [])
             if not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
+            elif (
+                err := _target_mode_error(self._working, entities)
+            ) and err != "stored_attribute_unsupported":
+                errors[CONF_TARGET_ENTITIES] = err
             else:
+                # Read before the targets change: legacy rules derive it from them.
+                # Pruned to the new targets' safety domains: a removed domain is
+                # re-asked if it is added back later (SAFE-1).
+                acknowledged = _acknowledged_safety_domains(self._working)
                 self._working[CONF_TARGET_ENTITIES] = entities
-                # New safety domain present? Force re-ack if not already given.
-                if has_safety_target(entities) and not self._working.get(
-                    CONF_SAFETY_ACKNOWLEDGED, False
-                ):
-                    return await self.async_step_edit_safety()
-                return self._save()
+                self._working[CONF_SAFETY_ACKNOWLEDGED_DOMAINS] = sorted(
+                    acknowledged & _safety_domains(entities)
+                )
+                return await self._after_targets_changed()
 
+        follow = self._working.get(CONF_MODE) in (
+            MODE_DYNAMIC_STATE,
+            MODE_DYNAMIC_ATTRIBUTE,
+        )
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_TARGET_ENTITIES,
                     default=self._working.get(CONF_TARGET_ENTITIES, []),
-                ): _target_selector(),
+                ): _target_selector(
+                    self._working.get(CONF_SOURCE_ENTITY) if follow else None
+                ),
             }
         )
         return self.async_show_form(
-            step_id="edit_entities", data_schema=schema, errors=errors
+            step_id="edit_entities",
+            data_schema=schema,
+            errors=errors,
         )
+
+    async def _after_targets_changed(self) -> ConfigFlowResult:
+        """Next step once edit_entities accepted a new target list: re-ask safety
+        for a not-yet-acknowledged domain (SAFE-1), then — when the new targets
+        don't support the stored attribute — the attribute choice offering THEIR
+        attributes (F-015), else save."""
+        targets = self._working[CONF_TARGET_ENTITIES]
+        if _safety_domains(targets) - _acknowledged_safety_domains(self._working):
+            return await self.async_step_edit_safety()
+        if _target_mode_error(self._working, targets):
+            return await self.async_step_edit_mode()
+        return self._save()
 
     async def async_step_edit_safety(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Re-acknowledge safety after adding cover/lock/climate targets."""
+        """Re-acknowledge safety after adding a not-yet-acknowledged safety domain."""
         errors: dict[str, str] = {}
         if user_input is not None:
             if not user_input.get(CONF_SAFETY_ACKNOWLEDGED):
                 errors[CONF_SAFETY_ACKNOWLEDGED] = "safety_not_acknowledged"
             else:
                 self._working[CONF_SAFETY_ACKNOWLEDGED] = True
-                return self._save()
+                self._working[CONF_SAFETY_ACKNOWLEDGED_DOMAINS] = sorted(
+                    _acknowledged_safety_domains(self._working)
+                    | _safety_domains(self._working[CONF_TARGET_ENTITIES])
+                )
+                return await self._after_targets_changed()
 
         schema = vol.Schema(
             {
@@ -1620,11 +1766,17 @@ class EntityGuardOptionsFlow(OptionsFlow):
             delay_on = _coerce_delay(user_input.get(CONF_DELAY_ON_SECONDS))
             delay_off = _coerce_delay(user_input.get(CONF_DELAY_OFF_SECONDS))
             errors = _validate_dynamic_state(source, targets)
+            errors.update(
+                _validate_value_from(self.hass, user_input, self._working, source)
+            )
             if delay_on is None:
                 errors[CONF_DELAY_ON_SECONDS] = "invalid_delay"
             if delay_off is None:
                 errors[CONF_DELAY_OFF_SECONDS] = "invalid_delay"
             if not errors:
+                self._working[CONF_SOURCE_ATTRIBUTE] = _kept_source_attribute(
+                    self._working, source
+                )
                 self._working[CONF_SOURCE_ENTITY] = source
                 self._working[CONF_FOLLOW_INVERT] = bool(
                     user_input.get(CONF_FOLLOW_INVERT, False)
@@ -1655,6 +1807,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                     CONF_DELAY_OFF_SECONDS,
                     self._working.get(CONF_DELAY_SECONDS, DEFAULT_DELAY_SECONDS),
                 ),
+                value_from_default=self._working.get(
+                    CONF_SOURCE_VALUE_FROM, SOURCE_VALUE_FROM_STATE
+                ),
             ),
             errors=errors,
         )
@@ -1666,15 +1821,29 @@ class EntityGuardOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         targets = self._working.get(CONF_TARGET_ENTITIES, [])
         attr_options = _attributes_for_entities(targets)
+        if not attr_options:
+            # Legacy rule saved before F-014 (e.g. switch + brightness): same
+            # explanation as edit_attribute instead of an empty, unsubmittable list.
+            return self.async_show_form(
+                step_id="edit_dynamic_attribute_params",
+                data_schema=vol.Schema({}),
+                errors={"base": "attribute_invalid_for_target"},
+            )
 
         if user_input is not None:
             source = user_input.get(CONF_SOURCE_ENTITY)
             target_attribute = user_input.get(CONF_ATTRIBUTE)
             delay = _coerce_delay(user_input.get(CONF_DELAY_SECONDS))
             errors = _validate_dynamic_attribute(source, targets, target_attribute)
+            errors.update(
+                _validate_value_from(self.hass, user_input, self._working, source)
+            )
             if delay is None:
                 errors[CONF_DELAY_SECONDS] = "invalid_delay"
             if not errors:
+                self._working[CONF_SOURCE_ATTRIBUTE] = _kept_source_attribute(
+                    self._working, source
+                )
                 self._working[CONF_SOURCE_ENTITY] = source
                 self._working[CONF_ATTRIBUTE] = target_attribute
                 self._working[CONF_DELAY_SECONDS] = delay
@@ -1687,8 +1856,13 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 self._working[CONF_SOURCE_ATTRIBUTE] = None
                 return self._save()
 
+        stored = self._working.get(CONF_ATTRIBUTE)
+        if user_input is None and stored and stored not in attr_options:
+            # Redirected from edit_entities (F-015): say why the pick changed.
+            errors = {"base": "stored_attribute_unsupported"}
         return self.async_show_form(
             step_id="edit_dynamic_attribute_params",
+            description_placeholders={"attribute": str(stored or "")},
             data_schema=_dynamic_attribute_schema(
                 attr_options,
                 exclude_targets=targets,
@@ -1696,6 +1870,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 target_attribute_default=self._working.get(CONF_ATTRIBUTE),
                 delay_default=self._working.get(
                     CONF_DELAY_SECONDS, DEFAULT_DELAY_SECONDS
+                ),
+                value_from_default=self._working.get(
+                    CONF_SOURCE_VALUE_FROM, SOURCE_VALUE_FROM_STATE
                 ),
             ),
             errors=errors,
@@ -1717,8 +1894,6 @@ class EntityGuardOptionsFlow(OptionsFlow):
             if not errors:
                 self._working[CONF_SOURCE_ATTRIBUTE] = source_attribute
                 return self._save()
-        elif not options:
-            errors["base"] = "source_has_no_attributes"
 
         return self.async_show_form(
             step_id="edit_source_attribute_pick",
@@ -1735,23 +1910,35 @@ class EntityGuardOptionsFlow(OptionsFlow):
         attr_options = _attributes_for_entities(
             self._working.get(CONF_TARGET_ENTITIES, [])
         )
-        # Preserve the stored attribute even if it's not in the filtered list
-        # (e.g. user changed targets and an old selection no longer matches).
-        current_attr = self._working.get(
-            CONF_ATTRIBUTE, attr_options[0] if attr_options else None
-        )
-        if current_attr not in attr_options:
-            attr_options = [current_attr, *attr_options]
+        if not attr_options:
+            # Legacy rule saved before F-014 (e.g. switch + brightness): nothing
+            # settable to offer — explain instead of re-offering the stale pick.
+            return self.async_show_form(
+                step_id="edit_attribute",
+                data_schema=vol.Schema({}),
+                errors={"base": "attribute_invalid_for_target"},
+            )
         if user_input is not None:
             self._working[CONF_ATTRIBUTE] = user_input[CONF_ATTRIBUTE]
             return await self.async_step_edit_attribute_params()
 
+        # A stored attribute the targets no longer support is NOT re-offered; the
+        # form says why (also the F-015 redirect from edit_entities).
+        stored = self._working.get(CONF_ATTRIBUTE)
+        errors: dict[str, str] = {}
+        current_attr = stored
+        if current_attr not in attr_options:
+            current_attr = attr_options[0]
+            if stored:
+                errors["base"] = "stored_attribute_unsupported"
         return self.async_show_form(
             step_id="edit_attribute",
             data_schema=_attribute_choice_schema(
                 attr_options,
                 current_attr,
             ),
+            errors=errors,
+            description_placeholders={"attribute": str(stored or "")},
         )
 
     async def async_step_edit_attribute_params(
@@ -1759,13 +1946,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Edit attribute mode: parameters for the chosen attribute."""
         errors: dict[str, str] = {}
-        attr_options = _attributes_for_entities(
-            self._working.get(CONF_TARGET_ENTITIES, [])
-        )
-        selected_attr = self._working.get(
-            CONF_ATTRIBUTE, attr_options[0] if attr_options else None
-        )
-        self._working[CONF_ATTRIBUTE] = selected_attr
+        selected_attr = self._working[CONF_ATTRIBUTE]  # set by edit_attribute
 
         if user_input is not None:
             delay = _coerce_delay(user_input.get(CONF_DELAY_SECONDS))
@@ -1849,6 +2030,8 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 case "replace":
                     if not entity or not match_state:
                         errors["base"] = "incomplete_flag"
+                    elif match_state.lower() in FORBIDDEN_STATES:
+                        errors[CONF_FLAG_MATCH_STATE] = "forbidden_state"
                     else:
                         _LOGGER.debug(
                             "Flag action: replace with single condition %s=%s",
@@ -1866,6 +2049,8 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 case "add":
                     if not entity or not match_state:
                         errors["base"] = "incomplete_flag"
+                    elif match_state.lower() in FORBIDDEN_STATES:
+                        errors[CONF_FLAG_MATCH_STATE] = "forbidden_state"
                     else:
                         existing = list(self._working.get(CONF_FLAGS, []))
                         existing.append(
@@ -1892,7 +2077,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
             ", ".join(
                 f"{f[CONF_FLAG_ENTITY]}={f[CONF_FLAG_MATCH_STATE]}" for f in flags
             )
-            or "(none)"
+            or "—"
         )
 
         schema = vol.Schema(

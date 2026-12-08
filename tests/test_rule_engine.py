@@ -7,7 +7,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
@@ -511,7 +511,7 @@ async def test_color_enforcement_calls_light_turn_on_with_rgb(hass: HomeAssistan
     engine._startup_complete = True
     service_calls = []
     enforced_events = []
-    hass.bus.async_listen(EVENT_ENFORCED, lambda e: enforced_events.append(e))
+    hass.bus.async_listen(EVENT_ENFORCED, callback(lambda e: enforced_events.append(e)))
 
     async def _turn_on(call):
         service_calls.append(call)
@@ -559,7 +559,7 @@ async def test_color_enforcement_skips_when_light_off(hass: HomeAssistant):
     engine._startup_complete = True
     skipped_events = []
     service = AsyncMock()
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.services.async_register("light", "turn_on", service)
     hass.states.async_set("light.bedroom", "off", {"rgb_color": [0, 0, 255]})
 
@@ -580,7 +580,7 @@ async def test_color_enforcement_skips_when_light_unavailable(hass: HomeAssistan
     engine = _make_engine(hass, config)
     engine._startup_complete = True
     skipped_events = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.states.async_set("light.bedroom", "unavailable")
 
     await engine.async_evaluate("light.bedroom", hass.states.get("light.bedroom"))
@@ -602,7 +602,7 @@ async def test_color_enforcement_skips_when_rgb_attribute_unavailable(
     engine._startup_complete = True
     skipped_events = []
     service = AsyncMock()
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.services.async_register("light", "turn_on", service)
     hass.states.async_set("light.bedroom", "on", {})
 
@@ -626,7 +626,7 @@ async def test_color_enforcement_skips_when_kelvin_attribute_unavailable(
     engine._startup_complete = True
     skipped_events = []
     service = AsyncMock()
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.services.async_register("light", "turn_on", service)
     hass.states.async_set("light.bedroom", "on", {})
 
@@ -650,7 +650,7 @@ async def test_delayed_color_enforcement_skips_if_light_turns_off(hass: HomeAssi
     engine = _make_engine(hass, config)
     engine._startup_complete = True
     skipped_events = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.states.async_set("light.bedroom", "on", {"rgb_color": [0, 0, 255]})
     await engine.async_evaluate("light.bedroom", hass.states.get("light.bedroom"))
 
@@ -672,7 +672,7 @@ async def test_manual_color_enforce_skips_when_light_off(hass: HomeAssistant):
     engine._startup_complete = True
     skipped_events = []
     service = AsyncMock()
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
     hass.services.async_register("light", "turn_on", service)
     hass.states.async_set("light.bedroom", "off", {"rgb_color": [0, 0, 255]})
 
@@ -758,7 +758,7 @@ def test_derive_cooldown(hass: HomeAssistant):
 def test_derive_pending(hass: HomeAssistant):
     engine = _make_engine(hass)
     engine._pending_enforcements["light.x"] = MagicMock()
-    assert engine._derive_armed_or_cooldown(dt_util.now()) == STATUS_PENDING
+    assert engine._derive_idle_status(dt_util.now()) == STATUS_PENDING
 
 
 # ---------------------------------------------------------------------------
@@ -942,6 +942,7 @@ async def test_flag_change_while_conditional_broadcasts(hass: HomeAssistant):
 
     broadcasts: list[None] = []
 
+    @callback
     def _capture(*_args: object) -> None:
         broadcasts.append(None)
 
@@ -981,7 +982,9 @@ async def test_flag_change_while_armed_broadcasts(hass: HomeAssistant):
 
     broadcasts: list[None] = []
     unsub = async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
     try:
         # Toggle b to another matching-ish state that keeps flags_match false
@@ -1024,7 +1027,9 @@ async def test_flag_change_while_disabled_broadcasts(hass: HomeAssistant):
 
     broadcasts: list[None] = []
     unsub = async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
     try:
         # Watched flag flips while disabled — status stays DISABLED (dedupe),
@@ -1066,7 +1071,9 @@ async def test_flag_change_while_suppressed_broadcasts(hass: HomeAssistant):
 
     broadcasts: list[None] = []
     unsub = async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
     try:
         # Watched flag flips while suppressed — status stays SUPPRESSED (dedupe),
@@ -1148,7 +1155,9 @@ async def test_evaluate_delayed_multi_entity_all_get_due_entry(hass: HomeAssista
 
     broadcasts: list[None] = []
     async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
 
     with patch(
@@ -1183,7 +1192,9 @@ async def test_evaluate_delayed_second_entity_broadcasts_when_already_pending(
 
     broadcasts: list[None] = []
     async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
 
     with patch(
@@ -1235,7 +1246,9 @@ async def test_evaluate_compliant_entity_removed_from_pending_due_broadcasts(
 
     broadcasts: list[None] = []
     async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
 
     # entity A turns compliant (off = target_state)
@@ -1293,7 +1306,9 @@ async def test_evaluate_skip_reason_entity_removed_from_pending_due_broadcasts(
 
     broadcasts: list[None] = []
     async_dispatcher_connect(
-        hass, signal_for_rule(config.unique_id), lambda *_: broadcasts.append(None)
+        hass,
+        signal_for_rule(config.unique_id),
+        callback(lambda *_: broadcasts.append(None)),
     )
 
     # light.x goes unavailable → _color_trigger_decision returns skip_reason="light_unavailable"
@@ -1332,7 +1347,7 @@ async def test_async_suppress_event_carries_rule_entity_id(hass: HomeAssistant):
     engine = _make_engine(hass)
     engine._rule_entity_id = "sensor.test_rule_status"  # cached → skip registry
     events: list = []
-    hass.bus.async_listen(EVENT_SUPPRESSED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_SUPPRESSED, callback(lambda e: events.append(e)))
     await engine.async_suppress(5)
     await hass.async_block_till_done()
     assert len(events) == 1
@@ -1538,11 +1553,11 @@ async def test_async_test_enforce_no_intermediate_broadcast_when_disabled(
 
     The enforce tail derives its post-status through _derive_idle_status, which
     honours the disabled flag, so a disabled test-enforce paints DISABLED (not a
-    transient ARMED) right after ENFORCING. Expected broadcast sequence for 2
-      targets: [ENFORCING, DISABLED, DISABLED, ENFORCING, DISABLED, DISABLED]
-    (the tail DISABLED + the per-entity _apply_idle_status restore). The
-    single-post-loop call (old bug) would produce a trailing ARMED/DISABLED
-    mismatch.
+    transient ARMED), and no ENFORCING is painted on an inactive rule (F-017 /
+    B-5 option a: status stays DISABLED throughout). Expected broadcast
+    sequence for 2 targets: [DISABLED, DISABLED, DISABLED, DISABLED] (the tail
+    DISABLED + the per-entity _apply_idle_status restore). The single-post-loop
+    call (old bug) would produce a trailing ARMED/DISABLED mismatch.
     """
     config = _make_config(
         target_entities=["light.a", "light.b"],
@@ -1571,17 +1586,12 @@ async def test_async_test_enforce_no_intermediate_broadcast_when_disabled(
     await engine.async_test_enforce()
 
     assert engine.current_status() == STATUS_DISABLED
-    # Per entity: ENFORCING (enforce start) → DISABLED (tail derives the disabled
-    # status) → DISABLED (per-entity _apply_idle_status restore). The disabled
-    # flag means the tail never paints a transient ARMED.
-    assert all_broadcasts == [
-        STATUS_ENFORCING,
-        STATUS_DISABLED,
-        STATUS_DISABLED,
-        STATUS_ENFORCING,
-        STATUS_DISABLED,
-        STATUS_DISABLED,
-    ], f"unexpected broadcast sequence: {all_broadcasts}"
+    # Per entity: DISABLED (tail derives the disabled status) → DISABLED
+    # (per-entity _apply_idle_status restore). No ENFORCING on an inactive rule,
+    # and the disabled flag means the tail never paints a transient ARMED.
+    assert all_broadcasts == [STATUS_DISABLED] * 4, (
+        f"unexpected broadcast sequence: {all_broadcasts}"
+    )
 
 
 async def test_async_test_enforce_disabled_rule_in_error_stays_disabled(
@@ -2288,7 +2298,9 @@ async def test_enforce_no_service_mapping_fires_skipped(hass: HomeAssistant):
     hass.states.async_set("vacuum.robo", "on")
     st = hass.states.get("vacuum.robo")
     events_fired = []
-    hass.bus.async_listen("entity_guard_skipped", lambda e: events_fired.append(e))
+    hass.bus.async_listen(
+        "entity_guard_skipped", callback(lambda e: events_fired.append(e))
+    )
     await engine.async_evaluate("vacuum.robo", st)
     assert engine.state.enforcement_count_total == 0
 
@@ -3065,7 +3077,7 @@ async def test_group_dead_member_raise_is_skip_not_error(hass: HomeAssistant):
     )
 
     skipped_events: list = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
 
     # Drive _enforce directly: the real case trips while the group reads 'on'
     # then the aggregate settles to 'off' before the dead member's exception
@@ -3108,7 +3120,7 @@ async def test_group_dead_member_many_members_capped(hass: HomeAssistant):
     _set_group(hass, gid, "off", members)
 
     skipped_events: list = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped_events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped_events.append(e)))
 
     await engine._enforce(gid, bypass_rate_limit=True)
 
@@ -3646,9 +3658,11 @@ def test_is_pending_false(hass: HomeAssistant):
 
 
 async def test_derive_idle_status_sticky_error(hass: HomeAssistant):
-    """_derive_idle_status returns STATUS_ERROR when current status is ERROR."""
+    """_derive_idle_status returns STATUS_ERROR while the failure streak is at
+    the threshold (the streak, not the painted status, is the source of truth)."""
     engine = _make_engine(hass)
     engine._startup_complete = True
+    engine._state.consecutive_errors = ERROR_THRESHOLD
     engine._set_status(STATUS_ERROR)
     result = engine._derive_idle_status()
     assert result == STATUS_ERROR
@@ -4110,9 +4124,9 @@ async def test_fire_master_disabled_mid_flight_skips_enforce(hass: HomeAssistant
 # ---------------------------------------------------------------------------
 
 
-async def test_error_auto_recovers_after_3_successes(hass: HomeAssistant):
-    """ERROR_RECOVERY_SUCCESS_THRESHOLD consecutive successful enforcements must
-    transition the rule back from STATUS_ERROR to ARMED (or COOLDOWN/SUPPRESSED)."""
+async def test_error_auto_recovers_after_1_success(hass: HomeAssistant):
+    """One successful EG enforcement must transition the rule back from
+    STATUS_ERROR to ARMED (or COOLDOWN/SUPPRESSED) and wipe the error streak."""
     config = _make_config(target_state="off")
     engine = _make_engine(hass, config)
     engine._startup_complete = True
@@ -4129,16 +4143,8 @@ async def test_error_auto_recovers_after_3_successes(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
     st = hass.states.get("light.bedroom")
 
-    # First N-1 successes hold the ERROR status (recovery still pending).
-    for i in range(ERROR_RECOVERY_SUCCESS_THRESHOLD - 1):
-        await engine.async_evaluate("light.bedroom", st)
-        assert engine.current_status() == STATUS_ERROR, (
-            f"recovered too early at iter {i}"
-        )
-        assert engine.state.consecutive_success_count == i + 1
-
-    # Threshold-th success triggers recovery.
     await engine.async_evaluate("light.bedroom", st)
+    assert ERROR_RECOVERY_SUCCESS_THRESHOLD == 1
     assert engine.current_status() != STATUS_ERROR
     assert engine.state.consecutive_success_count == 0
     assert engine.state.consecutive_errors == 0
@@ -4389,16 +4395,13 @@ async def test_clear_history_preserves_suppression_and_rearms_timer(
 
 
 async def test_error_recovery_no_double_broadcast(hass: HomeAssistant):
-    """During a non-final ERROR-recovery success, status must transition
-    ENFORCING → ERROR in a single dispatcher broadcast — not flicker through
-    ARMED/COOLDOWN first."""
+    """The recovering success must transition ENFORCING → idle in a single
+    dispatcher broadcast — no ERROR repaint flicker in between."""
     config = _make_config(target_state="off")
     engine = _make_engine(hass, config)
     engine._startup_complete = True
 
-    # Plant rule in ERROR with one prior success already in the window.
     engine._state.consecutive_errors = ERROR_THRESHOLD
-    engine._state.consecutive_success_count = 1
     engine._set_status(STATUS_ERROR)
 
     async def _ok(call):
@@ -4419,12 +4422,8 @@ async def test_error_recovery_no_double_broadcast(hass: HomeAssistant):
 
     await engine.async_evaluate("light.bedroom", st)
 
-    # Recovery threshold not met (2 < 3): expect ENFORCING then ERROR; ARMED
-    # must NOT appear in between.
-    assert "armed" not in broadcasts, f"flicker through armed: {broadcasts}"
-    assert "cooldown" not in broadcasts, f"flicker through cooldown: {broadcasts}"
-    assert engine.current_status() == STATUS_ERROR
-    assert engine.state.consecutive_success_count == 2
+    assert broadcasts == [STATUS_ENFORCING, engine.current_status()], broadcasts
+    assert engine.current_status() != STATUS_ERROR
 
 
 # ---------------------------------------------------------------------------
@@ -4442,21 +4441,29 @@ def test_maybe_reset_skipped_when_date_matches(hass: HomeAssistant):
     assert engine._state.enforcement_count_today == 7
 
 
-async def test_evaluate_flag_entity_allowed_during_grace(hass: HomeAssistant):
-    """During startup grace, entity in both target_entities and flag_entity_ids falls through (271->274 branch)."""
-    # Entity is BOTH a target and a flag → during grace, we don't early-return for it
+async def test_evaluate_flag_entity_dormant_during_grace(hass: HomeAssistant):
+    """F-034: during startup grace an entity that is BOTH target and flag is
+    dormant like any other — status stays STARTING, nothing is enforced — but
+    the flag change still broadcasts so the card's flag rows refresh."""
     config = _make_config(
         target_entities=["light.bedroom"],
         flags=[Flag(entity="light.bedroom", match_state="on")],
     )
     engine = _make_engine(hass, config)
     engine._startup_complete = False
+    sent: list[int] = []
+    async_dispatcher_connect(
+        hass, signal_for_rule(config.unique_id), callback(lambda: sent.append(1))
+    )
+    calls: list = []
+    hass.services.async_register("light", "turn_off", calls.append)
     hass.states.async_set("light.bedroom", "on")
     st = hass.states.get("light.bedroom")
-    # entity_id IS in target_entities AND in flag_entity_ids → must NOT early-return
     await engine.async_evaluate("light.bedroom", st)
-    # Reaches enabled check → disabled=False → proceeds to suppression check etc.
-    assert engine.current_status() != STATUS_STARTING  # status updated
+    await hass.async_block_till_done()
+    assert engine.current_status() == STATUS_STARTING
+    assert calls == []
+    assert sent == [1]
 
 
 async def test_fire_flag_mismatch_different_cancel_handle(hass: HomeAssistant):
@@ -4594,6 +4601,7 @@ async def test_suppress_when_in_error_skips_apply_idle(hass: HomeAssistant):
 
     engine = _make_engine(hass)
     engine._startup_complete = True
+    engine._state.consecutive_errors = ERROR_THRESHOLD
     engine._current_status = STATUS_ERROR
     sent = []
     with patch(
@@ -5307,7 +5315,7 @@ async def test_verify_fast_confirms_responsive_target_same_tick(hass: HomeAssist
     hass.services.async_register("light", "turn_off", _turn_off)
 
     verified = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5339,7 +5347,7 @@ async def test_verify_silent_target_still_waits_deadline(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")  # stays on
 
     verified = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5370,10 +5378,16 @@ async def test_verify_window_outranks_conditional_status(hass: HomeAssistant):
         _verify_config(flags=[Flag(entity="input_boolean.guard", match_state="on")]),
     )
     engine._startup_complete = True
-    hass.services.async_register("light", "turn_off", lambda c: None)  # silent
     hass.states.async_set("light.bedroom", "on")
-    # Flag UNMET: without the verify hoist this derives CONDITIONAL.
-    hass.states.async_set("input_boolean.guard", "off")
+    # Flag MET when the enforce takes the lock (the lock-top gate re-check would
+    # otherwise skip it), then UNMET mid-call: without the verify hoist this
+    # derives CONDITIONAL.
+    hass.states.async_set("input_boolean.guard", "on")
+
+    async def _silent_flag_lapse(call):
+        hass.states.async_set("input_boolean.guard", "off")
+
+    hass.services.async_register("light", "turn_off", _silent_flag_lapse)
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5472,7 +5486,6 @@ async def test_verify_reached_clears_cleanly(hass: HomeAssistant):
         hass.states.async_set("light.bedroom", "off")
         await _run_verify_timer(hass, engine, "light.bedroom")
 
-    assert "light.bedroom" not in engine._unreachable
     assert engine.state.target_outcomes["light.bedroom"]["outcome"] == "ok"
     assert engine._verify_attempts.get("light.bedroom") is None
 
@@ -5503,7 +5516,6 @@ async def test_verify_not_reached_corrective_then_exhausted(hass: HomeAssistant)
     # Exhausted once → failed outcome overwrites the provisional "ok", counter at 1,
     # and a re-entering delayed enforce is armed (self-heal, not a dead-end latch).
     assert engine._consecutive_exhaustions["light.bedroom"] == 1
-    assert "light.bedroom" not in engine._unreachable
     outcome = engine.state.target_outcomes["light.bedroom"]
     assert outcome["outcome"] == "failed"
     assert outcome["reason"] == REASON_UNREACHABLE_AFTER_RETRIES
@@ -5539,8 +5551,8 @@ async def test_manual_enforce_verifies_despite_flags_unmet(hass: HomeAssistant):
 
     verified = []
     cancelled = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5576,8 +5588,8 @@ async def test_manual_enforce_unreachable_despite_flags_unmet(hass: HomeAssistan
 
     unreachable = []
     cancelled = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: unreachable.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: unreachable.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5615,8 +5627,8 @@ async def test_manual_enforce_still_drops_when_disabled(hass: HomeAssistant):
 
     cancelled = []
     verified = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5665,8 +5677,8 @@ async def test_manual_enforce_verifies_via_event_path_despite_flags_unmet(
 
     verified = []
     cancelled = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5718,8 +5730,8 @@ async def test_manual_enforce_verifies_despite_suppressed(hass: HomeAssistant):
 
     verified = []
     cancelled = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5765,8 +5777,8 @@ async def test_forced_bypass_does_not_leak_into_next_automatic_cycle(
 
     verified = []
     cancelled = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5783,7 +5795,12 @@ async def test_forced_bypass_does_not_leak_into_next_automatic_cycle(
 
         # Leg 2: AUTOMATIC cycle on the SAME entity, flags still unmet, SILENT target.
         # If the forced marker had leaked, this would VERIFY; it must CANCEL.
-        hass.services.async_register("light", "turn_off", lambda c: None)  # silent now
+        # Flag met at lock time (lock-top gate re-check), lapses mid-call.
+        async def _silent_flag_lapse(call):
+            hass.states.async_set("input_boolean.guard", "off")
+
+        hass.services.async_register("light", "turn_off", _silent_flag_lapse)
+        hass.states.async_set("input_boolean.guard", "on")
         hass.states.async_set("light.bedroom", "on")  # back on → desired unmet
         await engine._enforce("light.bedroom")  # not forced
         await _run_verify_timer(hass, engine, "light.bedroom")
@@ -5811,8 +5828,8 @@ async def test_automatic_flags_unmet_still_cancelled(hass: HomeAssistant):
 
     cancelled = []
     verified = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5863,8 +5880,8 @@ async def test_automatic_fastconfirm_cancels_when_flags_lapse_mid_enforce(
 
     cancelled = []
     verified = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5922,16 +5939,15 @@ async def test_corrective_enforce_does_not_touch_bookkeeping(hass: HomeAssistant
     assert engine.state.last_error == "boom"
 
 
-async def test_verify_real_event_clears_latch_and_cancels(hass: HomeAssistant):
-    """A real state_changed for a target clears transient markers (unreachable
-    latch + self-heal exhaustion counter) so a later death starts fresh. An
+async def test_verify_real_event_clears_streak_and_cancels(hass: HomeAssistant):
+    """A real state_changed for a target clears the self-heal exhaustion counter
+    so a later death starts fresh. An
     OFFLINE move also cancels the stale verify; a still-triggering ONLINE event
     keeps it (that is the enforce's own in-progress transition — see
     test_verify_kept_on_intermediate_still_triggering_event). Here the target
     goes unavailable, so the cancel still applies."""
     engine = _make_engine(hass, _verify_config())
     engine._startup_complete = True
-    engine._unreachable.add("light.bedroom")
     engine._consecutive_exhaustions["light.bedroom"] = 3
     engine._pending_verifications["light.bedroom"] = MagicMock()
 
@@ -5940,7 +5956,6 @@ async def test_verify_real_event_clears_latch_and_cancels(hass: HomeAssistant):
     event.context = MagicMock(id="ctx-1")
     engine._handle_state_event(event)
 
-    assert "light.bedroom" not in engine._unreachable
     assert "light.bedroom" not in engine._pending_verifications
     assert "light.bedroom" not in engine._consecutive_exhaustions
 
@@ -5966,12 +5981,13 @@ async def test_verify_confirmed_on_target_reach_event(hass: HomeAssistant):
     """The target's own post-enforce move TO the desired state is the ACK: a
     reached-desired event with a pending verify CONFIRMS NOW (event-driven happy
     path) — cancels the deadline timer and fires EVENT_VERIFIED immediately
-    instead of waiting the full 5 s. The latch clear + counter resets still
-    happen. attempts == stale _verify_attempts + 1 (here 1 → 2)."""
+    instead of waiting the full 5 s. The counter resets still happen.
+    attempts == the cycle's reported _verify_sent (here initial + 1 corrective
+    = 2), not the give-up _verify_attempts."""
     engine = _make_engine(hass, _verify_config())  # trigger "on", desired "off"
     engine._startup_complete = True
-    engine._unreachable.add("light.bedroom")
     engine._verify_attempts["light.bedroom"] = 1
+    engine._verify_sent["light.bedroom"] = 2
     engine._consecutive_exhaustions["light.bedroom"] = 2
     pending = MagicMock()
     engine._pending_verifications["light.bedroom"] = pending
@@ -5979,7 +5995,7 @@ async def test_verify_confirmed_on_target_reach_event(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "off")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     event = MagicMock()
     event.data = {"entity_id": "light.bedroom", "new_state": _state("off")}  # desired
@@ -5991,11 +6007,11 @@ async def test_verify_confirmed_on_target_reach_event(hass: HomeAssistant):
     pending.assert_called_once()
     assert "light.bedroom" not in engine._pending_verifications
     assert len(events) == 1
-    assert events[0].data["attempts"] == 2  # stale 1 + 1
+    assert events[0].data["attempts"] == 2  # initial + 1 corrective
     assert engine.is_recently_enforced_verified() is True
     # Transient markers cleared.
-    assert "light.bedroom" not in engine._unreachable
     assert "light.bedroom" not in engine._verify_attempts
+    assert "light.bedroom" not in engine._verify_sent
     assert "light.bedroom" not in engine._consecutive_exhaustions
 
 
@@ -6007,7 +6023,7 @@ async def test_verify_event_confirm_ignored_when_no_pending(hass: HomeAssistant)
     hass.states.async_set("light.bedroom", "off")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     event = MagicMock()
     event.data = {"entity_id": "light.bedroom", "new_state": _state("off")}
@@ -6035,7 +6051,7 @@ async def test_verify_event_confirm_dropped_when_suppressed_mid_window(
     hass.states.async_set("light.bedroom", "off")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     event = MagicMock()
     event.data = {"entity_id": "light.bedroom", "new_state": _state("off")}
@@ -6125,7 +6141,7 @@ async def test_verify_kept_on_intermediate_still_triggering_event(hass: HomeAssi
     engine._pending_verifications["light.bedroom"] = pending
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     # Intermediate event: target still reads 'on' (triggering = not reached) but is
     # ONLINE — the enforce's own in-progress transition, not an away-move.
@@ -6173,7 +6189,7 @@ async def test_verify_kept_on_intermediate_still_exhausts_to_unreachable(
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: events.append(e)))
 
     def _fake_later(hass_, delay, cb):
         if delay == 5:  # VERIFY_DELAY_SECONDS — not the recently_enforced pulse timer
@@ -6245,7 +6261,7 @@ async def test_verify_event_confirm_fires_once_and_cancels_timer(hass: HomeAssis
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     def _fake_later(hass_, delay, cb):
         if delay == 5:  # VERIFY_DELAY_SECONDS — not the recently_enforced pulse timer
@@ -6273,18 +6289,6 @@ async def test_verify_event_confirm_fires_once_and_cancels_timer(hass: HomeAssis
 
     assert len(events) == 1  # confirmed once, no double-fire
     assert events[0].data["attempts"] == 1
-    assert "light.bedroom" not in engine._pending_verifications
-
-
-async def test_verify_unreachable_marker_blocks_rearm(hass: HomeAssistant):
-    """The transient _unreachable double-arm marker suppresses a fresh verify on an
-    enforce while it is set (it is dropped on re-entry / cleared on recovery)."""
-    engine = _make_engine(hass, _verify_config())
-    engine._startup_complete = True
-    engine._unreachable.add("light.bedroom")
-    hass.services.async_register("light", "turn_off", lambda c: None)
-    hass.states.async_set("light.bedroom", "on")
-    await engine._enforce("light.bedroom")
     assert "light.bedroom" not in engine._pending_verifications
 
 
@@ -6335,13 +6339,13 @@ async def test_verify_unload_cancels_pending(hass: HomeAssistant):
     cancel = MagicMock()
     engine._pending_verifications["light.bedroom"] = cancel
     engine._verify_attempts["light.bedroom"] = 1
-    engine._unreachable.add("light.bedroom")
+    engine._verify_sent["light.bedroom"] = 2
     engine._consecutive_exhaustions["light.bedroom"] = 2
     await engine.async_unload()
     cancel.assert_called_once()
     assert engine._pending_verifications == {}
     assert engine._verify_attempts == {}
-    assert engine._unreachable == set()
+    assert engine._verify_sent == {}
     assert engine._consecutive_exhaustions == {}
 
 
@@ -6428,7 +6432,7 @@ async def test_verify_fire_drops_when_flags_unmet(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6496,8 +6500,8 @@ async def test_verify_event_confirm_drops_when_flags_unmet(hass: HomeAssistant):
 
     events = []
     cancelled = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6543,7 +6547,7 @@ async def test_verify_fire_cancelled_when_suppressed(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6569,7 +6573,7 @@ async def test_verify_fire_cancelled_when_disabled(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6611,7 +6615,7 @@ async def test_set_enabled_false_fires_cancelled_and_clears_attempts(
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6647,7 +6651,7 @@ async def test_set_enabled_false_no_cancelled_without_pending_verify(
     engine._startup_complete = True
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     engine.set_enabled(False)
     await hass.async_block_till_done()
@@ -6669,7 +6673,7 @@ async def test_verify_fire_cancelled_when_master_off(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6758,7 +6762,7 @@ async def test_verify_fire_no_cancelled_when_unloaded(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6793,7 +6797,7 @@ async def test_verify_event_no_cancelled_when_unloaded(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -6831,7 +6835,7 @@ async def test_verify_event_fire_cancelled_when_master_off(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -7026,7 +7030,7 @@ async def test_selfheal_skipped_event_fires_only_on_first_exhaustion(
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: events.append(e)))
 
     await _exhaust_once(hass, engine)
     await hass.async_block_till_done()
@@ -7084,7 +7088,7 @@ async def test_trigger_loop_protection_cause_wording(hass: HomeAssistant):
     """cause='unreachable_loop' sets the unreachable reason + EVENT cause; the default
     'rate_limit' keeps the classic loop_protection reason."""
     events = []
-    hass.bus.async_listen(EVENT_LOOP_DETECTED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_LOOP_DETECTED, callback(lambda e: events.append(e)))
 
     engine = _make_engine(hass, _verify_config())
     engine._startup_complete = True
@@ -7154,7 +7158,7 @@ async def test_suppressed_target_recovery_clears_outcome_keeps_suppression(
     async_dispatcher_connect(
         hass,
         signal_for_rule(engine._config.unique_id),
-        lambda *_: broadcasts.append(1),
+        callback(lambda *_: broadcasts.append(1)),
     )
     await engine.async_evaluate("light.bedroom", _state("off"))
     await hass.async_block_till_done()
@@ -7221,7 +7225,7 @@ async def test_fire_success_sibling_still_pending_broadcasts(hass: HomeAssistant
     async_dispatcher_connect(
         hass,
         signal_for_rule(config.unique_id),
-        lambda *_: snaps.append(set(engine.pending_enforcement_due())),
+        callback(lambda *_: snaps.append(set(engine.pending_enforcement_due()))),
     )
     # Fire light.a's delayed enforce; light.b stays pending (status remains PENDING).
     with patch(
@@ -7244,7 +7248,7 @@ async def test_verified_event_fires_once_on_first_read_success(hass: HomeAssista
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -7276,7 +7280,7 @@ async def test_verified_event_attempts_counts_correctives(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -7306,7 +7310,7 @@ async def test_verified_event_not_fired_when_verify_off(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: events.append(e)))
 
     await engine._enforce("light.bedroom")
     await hass.async_block_till_done()
@@ -7324,7 +7328,7 @@ async def test_verified_event_not_fired_on_exhaustion(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")  # never moves
 
     verified = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -7357,7 +7361,7 @@ async def test_recently_enforced_verified_pulses_off_on_re_confirm(
     async_dispatcher_connect(
         hass,
         signal_for_rule(engine.config.unique_id),
-        lambda *_: edges.append(engine.is_recently_enforced_verified()),
+        callback(lambda *_: edges.append(engine.is_recently_enforced_verified())),
     )
 
     def _fake_later(hass_, delay, cb):
@@ -7695,7 +7699,7 @@ async def test_unreachable_event_fires_on_exhaustion(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")  # never moves
 
     events = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: events.append(e)))
 
     await _exhaust_once(hass, engine)
     await hass.async_block_till_done()
@@ -7707,7 +7711,7 @@ async def test_unreachable_event_fires_on_exhaustion(hass: HomeAssistant):
     assert data["target"] == "off"
     assert data["rule_id"] == engine.config.unique_id
     assert data["reason"] == REASON_UNREACHABLE_AFTER_RETRIES
-    assert "attempts" not in data
+    assert data["attempts"] == VERIFY_MAX_ATTEMPTS + 1  # initial + correctives
     assert engine.is_recently_enforced_unreachable() is True
 
 
@@ -7719,7 +7723,7 @@ async def test_unreachable_event_not_fired_when_verify_off(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: events.append(e)))
 
     await engine._enforce("light.bedroom")
     await hass.async_block_till_done()
@@ -7737,7 +7741,7 @@ async def test_unreachable_event_not_fired_on_clean_success(hass: HomeAssistant)
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: events.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -7766,7 +7770,7 @@ async def test_unreachable_event_fires_only_on_first_exhaustion(
     hass.states.async_set("light.bedroom", "on")
 
     events = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: events.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: events.append(e)))
 
     await _exhaust_once(hass, engine)
     await hass.async_block_till_done()
@@ -7826,7 +7830,7 @@ async def test_enforce_tail_survives_cancel_during_service_call(hass: HomeAssist
     engine._startup_complete = True
 
     enforced_events = []
-    hass.bus.async_listen(EVENT_ENFORCED, lambda e: enforced_events.append(e))
+    hass.bus.async_listen(EVENT_ENFORCED, callback(lambda e: enforced_events.append(e)))
 
     config.target_entities = ["switch.bedroom"]
     hass.states.async_set("switch.bedroom", "off")
@@ -7916,7 +7920,7 @@ async def test_forced_true_on_manual_enforced(hass: HomeAssistant):
     hass.services.async_register("light", "turn_off", lambda c: None)
 
     enforced = []
-    hass.bus.async_listen(EVENT_ENFORCED, lambda e: enforced.append(e))
+    hass.bus.async_listen(EVENT_ENFORCED, callback(lambda e: enforced.append(e)))
 
     await engine.async_test_enforce()
     await hass.async_block_till_done()
@@ -7933,7 +7937,7 @@ async def test_forced_false_on_automatic_enforced(hass: HomeAssistant):
     hass.services.async_register("light", "turn_off", lambda c: None)
 
     enforced = []
-    hass.bus.async_listen(EVENT_ENFORCED, lambda e: enforced.append(e))
+    hass.bus.async_listen(EVENT_ENFORCED, callback(lambda e: enforced.append(e)))
 
     await engine._enforce("light.bedroom")
     await hass.async_block_till_done()
@@ -7953,7 +7957,7 @@ async def test_forced_marker_on_skipped(hass: HomeAssistant):
     hass.states.async_set("timer.nap", "idle")
 
     skipped = []
-    hass.bus.async_listen(EVENT_SKIPPED, lambda e: skipped.append(e))
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
 
     await engine.async_test_enforce()
     await hass.async_block_till_done()
@@ -7978,7 +7982,7 @@ async def test_forced_true_on_verified(hass: HomeAssistant):
     hass.services.async_register("light", "turn_off", _turn_off)
 
     verified = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -8006,7 +8010,7 @@ async def test_forced_false_on_verified_automatic(hass: HomeAssistant):
     hass.services.async_register("light", "turn_off", _turn_off)
 
     verified = []
-    hass.bus.async_listen(EVENT_VERIFIED, lambda e: verified.append(e))
+    hass.bus.async_listen(EVENT_VERIFIED, callback(lambda e: verified.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -8030,7 +8034,7 @@ async def test_forced_true_on_unreachable(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")  # never moves
 
     unreachable = []
-    hass.bus.async_listen(EVENT_UNREACHABLE, lambda e: unreachable.append(e))
+    hass.bus.async_listen(EVENT_UNREACHABLE, callback(lambda e: unreachable.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -8060,7 +8064,7 @@ async def test_forced_true_on_cancelled(hass: HomeAssistant):
     hass.states.async_set("light.bedroom", "on")  # never moves
 
     cancelled = []
-    hass.bus.async_listen(EVENT_CANCELLED, lambda e: cancelled.append(e))
+    hass.bus.async_listen(EVENT_CANCELLED, callback(lambda e: cancelled.append(e)))
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -8084,7 +8088,7 @@ async def test_forced_false_on_suppressed(hass: HomeAssistant):
     engine = _make_engine(hass, _make_config(target_state="off"))
 
     suppressed = []
-    hass.bus.async_listen(EVENT_SUPPRESSED, lambda e: suppressed.append(e))
+    hass.bus.async_listen(EVENT_SUPPRESSED, callback(lambda e: suppressed.append(e)))
 
     await engine.async_suppress(30)
     await hass.async_block_till_done()

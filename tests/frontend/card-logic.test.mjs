@@ -5,11 +5,10 @@
 // methods under test use no `this` state, so they are reached off the
 // prototype with a bare `{}` receiver.
 //
-// Highest-value tests here are the two backend-parity guards: the card carries
-// hand-copied duplicates of FOLLOW_ON_STATES and ATTRIBUTE_DISPLAY_NAMES
-// (const.py). The backend stays authoritative for enforcement; the card copies
-// drive display-only hints. The parity tests parse const.py and fail if the
-// two drift — the exact "keep in sync" the source comments ask for.
+// Highest-value tests here are the backend-parity guards: the card carries a
+// hand-copied duplicate of ATTRIBUTE_DISPLAY_NAMES (const.py) for labels. The
+// parity test parses const.py and fails if the two drift. Per-target ✓/⚠ is NOT
+// mirrored: the card renders the engine-published target_compliance map.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -61,23 +60,6 @@ test("_formatSeconds: hours drop zero sub-units", () => {
   assert.equal(Card.prototype._formatSeconds.call(bare, 3660), "1 h 1 min"); // no 0 s
   assert.equal(Card.prototype._formatSeconds.call(bare, 3661), "1 h 1 min 1 s");
   assert.equal(Card.prototype._formatSeconds.call(bare, 3601), "1 h 0 min 1 s"); // rem>0, m==0
-});
-
-test("_attrValuesMatch: numeric strings compare as numbers", () => {
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, "128", 128), true);
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, "1.0", "1"), true);
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, 128, 129), false);
-});
-
-test("_attrValuesMatch: non-numeric falls back to string equality", () => {
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, "red", "red"), true);
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, "red", "blue"), false);
-});
-
-test("_attrValuesMatch: null/undefined never match", () => {
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, null, null), false);
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, undefined, "x"), false);
-  assert.equal(Card.prototype._attrValuesMatch.call(bare, 0, null), false);
 });
 
 test("_attributeDisplayName: unknown name is prettified", () => {
@@ -214,62 +196,6 @@ test("_loadEntries leaves _entries null on a websocket failure", async () => {
   await CardEditor.prototype._loadEntries.call(ctx);
   assert.equal(ctx._entries, null);
   assert.equal(ctx._loading, false);
-});
-
-test("parity: _followLooksOn set == FOLLOW_ON_STATES in const.py", () => {
-  const pyBlock = constPy.match(
-    /FOLLOW_ON_STATES\s*=\s*frozenset\(\s*\{([^}]*)\}/s,
-  );
-  assert.ok(pyBlock, "FOLLOW_ON_STATES frozenset not found in const.py");
-  const pyStates = [...pyBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
-
-  // Recover the JS set from the card's own literal array rather than probing a
-  // hand-picked candidate list — a cherry-picked probe can miss a new JS-only
-  // state. The card builds it as `_followLooksOn(state) { return [ ... ]`;
-  // anchor on `return [` so a stray `[` earlier in the method can't be grabbed.
-  const jsBlock = cardJs.match(
-    /_followLooksOn\(state\)\s*\{\s*return\s*\[([^\]]*)\]/s,
-  );
-  assert.ok(jsBlock, "_followLooksOn array literal not found in card JS");
-  const jsStates = [...jsBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
-
-  // Set-equal both ways: catches additions and removals on either side.
-  assert.deepEqual(jsStates, pyStates, "JS _followLooksOn drifted from const.py");
-
-  // Behavior sanity: a real member is truthy, a clear non-member is falsy.
-  assert.equal(Card.prototype._followLooksOn.call(bare, pyStates[0]), true);
-  assert.equal(Card.prototype._followLooksOn.call(bare, "off"), false);
-});
-
-test("parity: _domainOnStates == DOMAIN_ON_STATES in const.py", () => {
-  const pyBlock = constPy.match(/DOMAIN_ON_STATES[^=]*=\s*\{([\s\S]*?)\n\}/);
-  assert.ok(pyBlock, "DOMAIN_ON_STATES dict not found in const.py");
-  const pyMap = {};
-  for (const m of pyBlock[1].matchAll(
-    /"([a-z_]+)":\s*frozenset\(\s*\{([^}]*)\}/g,
-  )) {
-    pyMap[m[1]] = [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
-  }
-  assert.ok(Object.keys(pyMap).length > 0, "parsed no DOMAIN_ON_STATES entries");
-
-  const jsMap = Card.prototype._domainOnStates.call(Card.prototype);
-  const jsNorm = {};
-  for (const k of Object.keys(jsMap)) jsNorm[k] = [...jsMap[k]].sort();
-
-  assert.deepEqual(
-    jsNorm,
-    pyMap,
-    "card _domainOnStates drifted from const.py DOMAIN_ON_STATES",
-  );
-
-  // Behavior: climate 'heat' reads on (the Finding-1 case); lock stays flat
-  // (locked=off via fallback — not inverted); a transient cover state is not-on.
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "climate", "heat"), true);
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "climate", "off"), false);
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "lock", "unlocked"), true);
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "lock", "locked"), false);
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "cover", "closing"), false);
-  assert.equal(Card.prototype._targetLooksOn.call(Card.prototype, "switch", "on"), true);
 });
 
 test("parity: _attributeDisplayName matches ATTRIBUTE_DISPLAY_NAMES in const.py", () => {
@@ -791,4 +717,304 @@ test("_findRuleEntities: fallback (no translation_key) still anchors Enabled cor
   };
   const refs = Card.prototype._findRuleEntities.call(ctx);
   assert.equal(refs.enabled, "switch.rule_enabled");
+});
+
+// Per-target ✓/⚠ comes from the engine-published target_compliance map
+// (status sensor attribute). true → ✓, false → ⚠, null → neutral (offline /
+// not judged), attribute absent (older backend) → neutral. No JS re-derivation.
+const boundCtx = (states) =>
+  Object.assign(Object.create(Card.prototype), {
+    hass: { states },
+    _handleEntityClick() {},
+  });
+const rowsFor = (out) => out.__html;
+
+test("_renderBound state mode: ✓ / ⚠ / neutral straight from target_compliance", () => {
+  const ctx = boundCtx({
+    "sensor.rule_status": { state: "armed", attributes: {} },
+    // Deliberately contradict any JS guess: state 'on' with trigger ['on'] but
+    // engine says compliant; 'off' but engine says non-compliant.
+    "switch.ok": { state: "on", attributes: { friendly_name: "OkSw" } },
+    "switch.bad": { state: "off", attributes: { friendly_name: "BadSw" } },
+    "switch.gone": { state: "unavailable", attributes: { friendly_name: "GoneSw" } },
+  });
+  const refs = {
+    status: "sensor.rule_status",
+    bound: ["switch.ok", "switch.bad", "switch.gone"],
+    mode: "fixed_state",
+    triggerStates: ["on"],
+    targetState: "off",
+    targetCompliance: { "switch.ok": true, "switch.bad": false, "switch.gone": null },
+  };
+  const html = rowsFor(Card.prototype._renderBound.call(ctx, refs));
+  const row = (name) => html.slice(html.indexOf(name), html.indexOf(name) + 400);
+  assert.match(row("OkSw"), /✓/);
+  assert.doesNotMatch(row("OkSw"), /⚠/);
+  assert.match(row("BadSw"), /⚠/);
+  assert.match(row("BadSw"), /→ off/);
+  assert.doesNotMatch(row("GoneSw"), /[✓⚠]/);
+});
+
+test("_renderBound follow mode: multi-state target judged by the map, not JS on-states", () => {
+  const ctx = boundCtx({
+    "sensor.rule_status": { state: "armed", attributes: {} },
+    "climate.den": { state: "heat", attributes: { friendly_name: "Den" } },
+  });
+  const refs = {
+    status: "sensor.rule_status",
+    bound: ["climate.den"],
+    mode: "dynamic_state",
+    followDesiredState: { "climate.den": "on" },
+    targetCompliance: { "climate.den": true },
+  };
+  const html = rowsFor(Card.prototype._renderBound.call(ctx, refs));
+  assert.match(html, /✓/);
+  assert.doesNotMatch(html, /⚠/);
+});
+
+test("_renderBound follow mode: ⚠ desired label is the engine's domain-native state (P-017)", () => {
+  const ctx = boundCtx({
+    "sensor.rule_status": { state: "armed", attributes: {} },
+    "lock.door": { state: "locked", attributes: { friendly_name: "Door" } },
+    "cover.blind": { state: "open", attributes: { friendly_name: "Blind" } },
+    "vacuum.robo": { state: "cleaning", attributes: { friendly_name: "Robo" } },
+  });
+  const refs = {
+    status: "sensor.rule_status",
+    bound: ["lock.door", "cover.blind", "vacuum.robo"],
+    mode: "dynamic_state",
+    // Contradicts any JS on-ness guess: the label is whatever the engine says.
+    followDesiredState: { "lock.door": "unlocked", "cover.blind": "closed", "vacuum.robo": "docked" },
+    targetCompliance: { "lock.door": false, "cover.blind": false, "vacuum.robo": false },
+  };
+  const html = rowsFor(Card.prototype._renderBound.call(ctx, refs));
+  const seg = (a, b) => html.slice(html.indexOf(a), b ? html.indexOf(b) : undefined);
+  assert.match(seg("Door", "Blind"), /locked → unlocked ⚠/);
+  assert.match(seg("Blind", "Robo"), /open → closed ⚠/);
+  assert.match(seg("Robo"), /cleaning → docked ⚠/);
+  assert.doesNotMatch(html, /→ (on|off) ⚠/);
+});
+
+test("_findRuleEntities: followDesiredState from the status sensor attr, null when absent", () => {
+  const ctxWith = (attributes) => ({
+    _findMatchIds: () => ["sensor.rule_status"],
+    hass: {
+      entities: { "sensor.rule_status": { translation_key: "status" } },
+      states: { "sensor.rule_status": { state: "armed", attributes } },
+    },
+  });
+  const map = { "lock.door": "locked" };
+  assert.deepEqual(
+    Card.prototype._findRuleEntities.call(ctxWith({ follow_desired_state: map }))
+      .followDesiredState,
+    map,
+  );
+  assert.equal(
+    Card.prototype._findRuleEntities.call(ctxWith({})).followDesiredState,
+    null,
+  );
+});
+
+test("_renderBound attribute mode: rgb ⚠ / kelvin-tolerance ✓ / null neutral from the map", () => {
+  const ctx = boundCtx({
+    "sensor.rule_status": { state: "armed", attributes: {} },
+    "light.yellow": { state: "on", attributes: { friendly_name: "Yellow", rgb_color: [255, 255, 0] } },
+    "light.near": { state: "on", attributes: { friendly_name: "Near", rgb_color: [250, 5, 3] } },
+    "light.off": { state: "off", attributes: { friendly_name: "OffLight" } },
+  });
+  const refs = {
+    status: "sensor.rule_status",
+    bound: ["light.yellow", "light.near", "light.off"],
+    mode: "fixed_attribute",
+    followAttribute: "rgb_color",
+    attributeDesiredValue: [255, 0, 0],
+    targetCompliance: { "light.yellow": false, "light.near": true, "light.off": null },
+  };
+  const html = rowsFor(Card.prototype._renderBound.call(ctx, refs));
+  const seg = (a, b) => html.slice(html.indexOf(a), b ? html.indexOf(b) : undefined);
+  assert.match(seg("Yellow", "Near"), /⚠/); // same red channel, engine says ⚠
+  assert.match(seg("Near", "OffLight"), /✓/); // within ±10, engine says ✓
+  assert.doesNotMatch(seg("Near", "OffLight"), /⚠/);
+  assert.doesNotMatch(seg("OffLight"), /[✓⚠]/); // not judged → neutral
+});
+
+test("_renderBound: older backend without target_compliance → neutral, no hint", () => {
+  const ctx = boundCtx({
+    "sensor.rule_status": { state: "armed", attributes: {} },
+    "switch.a": { state: "on", attributes: { friendly_name: "A" } },
+    "light.b": { state: "on", attributes: { friendly_name: "B", brightness: 100 } },
+  });
+  for (const refs of [
+    { mode: "fixed_state", triggerStates: ["on"], targetState: "off", bound: ["switch.a"] },
+    { mode: "fixed_attribute", followAttribute: "brightness", attributeDesiredValue: 150, bound: ["light.b"] },
+  ]) {
+    const html = rowsFor(
+      Card.prototype._renderBound.call(ctx, {
+        status: "sensor.rule_status",
+        targetCompliance: null,
+        ...refs,
+      }),
+    );
+    assert.doesNotMatch(html, /[✓⚠]/);
+  }
+});
+
+test("_findRuleEntities: targetCompliance from the status sensor attr, null when absent", () => {
+  const ctxWith = (attributes) => ({
+    _findMatchIds: () => ["sensor.rule_status"],
+    hass: {
+      entities: { "sensor.rule_status": { translation_key: "status" } },
+      states: { "sensor.rule_status": { state: "armed", attributes } },
+    },
+  });
+  const map = { "light.a": true, "light.b": false, "light.c": null };
+  const refs = Card.prototype._findRuleEntities.call(
+    ctxWith({ target_entities: ["light.a", "light.b", "light.c"], target_compliance: map }),
+  );
+  assert.equal(refs.status, "sensor.rule_status");
+  assert.deepEqual(refs.targetCompliance, map);
+
+  // Older backend: attribute absent → null (rows render neutral).
+  const old = Card.prototype._findRuleEntities.call(
+    ctxWith({ target_entities: ["light.a"] }),
+  );
+  assert.equal(old.status, "sensor.rule_status");
+  assert.equal(old.targetCompliance, null);
+});
+
+test("JS compliance mirrors are gone from the card source", () => {
+  for (const gone of [
+    "_attrValuesMatch",
+    "_followLooksOn",
+    "_domainOnStates",
+    "_targetLooksOn",
+    "desiredOn ? \"on\" : \"off\"",
+  ]) {
+    assert.equal(cardJs.includes(gone), false, `${gone} should be deleted`);
+  }
+});
+
+// --- F-050: rule resolution via device identifiers ---
+// HA's display entity registry (hass.entities) carries device_id but NEVER
+// config_entry_id; the rule's entry_id lives on its device's identifiers
+// ["entity_guard", entry_id]. Fixtures mirror that real shape.
+const displayRegistry = () => ({
+  entities: {
+    "sensor.kitchen_status": { device_id: "devK", platform: "entity_guard", translation_key: "status" },
+    "sensor.attic_status": { device_id: "devA", platform: "entity_guard", translation_key: "status" },
+    "switch.kitchen_enabled": { device_id: "devK", platform: "entity_guard", translation_key: "enabled" },
+  },
+  devices: {
+    devK: { name: "Kitchen", identifiers: [["entity_guard", "entry_kitchen"]] },
+    devA: { name: "Attic", identifiers: [["other", "x"], ["entity_guard", "entry_attic"]] },
+  },
+  states: {
+    "sensor.kitchen_status": { state: "armed", attributes: { target_entities: ["light.k"] } },
+    "sensor.attic_status": { state: "armed", attributes: { target_entities: ["light.a"] } },
+    "switch.kitchen_enabled": { state: "on", attributes: {} },
+  },
+});
+
+test("getStubConfig preselects a rule from device identifiers (no config_entry_id)", () => {
+  const stub = Card.getStubConfig(displayRegistry());
+  // Sorted by device name: Attic < Kitchen.
+  assert.deepEqual(stub, { rule_id: "entry_attic", title: "" });
+});
+
+test("_resolveRuleId: legacy `entity:` config resolves via the anchor's device", () => {
+  const hass = displayRegistry();
+  const ctx = Object.assign(Object.create(Card.prototype), {
+    hass,
+    _config: { entity: "switch.kitchen_enabled" },
+  });
+  assert.equal(ctx._resolveRuleId(), "entry_kitchen");
+  ctx._config = { rule_id: "explicit" };
+  assert.equal(ctx._resolveRuleId(), "explicit");
+  ctx._config = { entity: "switch.unknown" };
+  assert.equal(ctx._resolveRuleId(), null);
+});
+
+// --- F-051: _findMatchIds cache must rebind on an entity_id rename ---
+test("_findMatchIds: renamed entity_id (same registry sizes) rebinds", () => {
+  const hass = displayRegistry();
+  const ctx = Object.assign(Object.create(Card.prototype), {
+    hass,
+    _config: { rule_id: "entry_kitchen" },
+    _refsCache: null,
+    _refsCacheKey: null,
+  });
+  assert.deepEqual(ctx._findMatchIds().sort(), ["sensor.kitchen_status", "switch.kitchen_enabled"]);
+
+  // HA pushes a NEW registry object on rename; counts are unchanged.
+  const { "sensor.kitchen_status": renamed, ...rest } = hass.entities;
+  ctx.hass = { ...hass, entities: { ...rest, "sensor.kitchen_rule_status": renamed } };
+  assert.deepEqual(ctx._findMatchIds().sort(), ["sensor.kitchen_rule_status", "switch.kitchen_enabled"]);
+});
+
+test("_findMatchIds: unchanged registry objects reuse the cache", () => {
+  const hass = displayRegistry();
+  const ctx = Object.assign(Object.create(Card.prototype), {
+    hass,
+    _config: { rule_id: "entry_kitchen" },
+    _refsCache: null,
+    _refsCacheKey: null,
+  });
+  const first = ctx._findMatchIds();
+  ctx.hass = { ...hass }; // new hass (state tick), same registry objects
+  assert.equal(ctx._findMatchIds(), first);
+});
+
+// --- P-014: cooldown line must not jump back to the frozen sensor duration ---
+test("_renderReason cooldown: ends present but all past → nothing, not the frozen scalar", () => {
+  const now = Date.now();
+  const ctx = reasonCtx({
+    "sensor.s": { attributes: {} },
+    "sensor.cd": { state: "300" }, // frozen at cooldown start
+  });
+  const out = Card.prototype._renderReason.call(
+    ctx,
+    {
+      status: "sensor.s",
+      cooldownEnds: { "light.a": new Date(now - 1000).toISOString() },
+      cooldownRemaining: "sensor.cd",
+    },
+    "cooldown",
+  );
+  assert.equal(out, "");
+});
+
+// --- F-079: Unsuppress action while suppressed ---
+const actionsCtx = (status, calls) =>
+  Object.assign(Object.create(Card.prototype), {
+    _config: { rule_id: "entry_kitchen" },
+    hass: {
+      states: { "sensor.s": { state: status, attributes: {} } },
+      callService: async (...args) => calls.push(args),
+    },
+  });
+
+test("_renderActions shows Unsuppress only while suppressed", () => {
+  const refs = { status: "sensor.s" };
+  const on = Card.prototype._renderActions.call(actionsCtx("suppressed", []), refs);
+  assert.match(on.__html, /Unsuppress/);
+  assert.match(on.__html, /Suppress 1h/);
+  const off = Card.prototype._renderActions.call(actionsCtx("armed", []), refs);
+  assert.doesNotMatch(off.__html, /Unsuppress/);
+});
+
+test("_unsuppress calls entity_guard.unsuppress with the resolved rule_id", async () => {
+  const calls = [];
+  const ctx = actionsCtx("suppressed", calls);
+  await ctx._unsuppress();
+  assert.deepEqual(calls, [["entity_guard", "unsuppress", { rule_id: "entry_kitchen" }]]);
+
+  // No resolvable rule → no call (same guard as _suppress).
+  const none = [];
+  const ctx2 = actionsCtx("suppressed", none);
+  ctx2._config = {};
+  const warn = console.warn;
+  console.warn = () => {};
+  await ctx2._unsuppress();
+  console.warn = warn;
+  assert.deepEqual(none, []);
 });

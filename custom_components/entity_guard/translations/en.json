@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Tick to require extra conditions (e.g. only enforce when nobody is home, only after sunset). Leave unticked to enforce every time the trigger fires.",
           "custom_rate_limit": "Loop protection auto-suppresses the rule if it fires more than 10 times per minute (default). Leave unticked to use the default. Tick to set your own number, or to turn loop protection off entirely on a later screen.",
-          "add_debounce": "Tick to ignore quick back-and-forth changes. The rule only acts if the trigger stays the same for the time you set on a later screen. Leave unticked to act on every change.",
+          "add_debounce": "Tick to add a cooldown after each enforcement: once the rule enforces a target, it holds further enforcements on that target for the time you set on a later screen, then re-checks the target once when the window ends. It does not wait before the first enforcement; use the delay for that. Leave unticked to act on every change.",
           "verify_enabled": "Tick to confirm the target actually reached the desired state after enforcing. The rule watches for the device's own state change (usually within a second) and keeps re-enforcing until it lands if the command was accepted but nothing changed; a few seconds' deadline backstops a silent device. A target that never recovers is auto-suppressed by loop protection, then retried. Shown for state-mode rules only."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Delay must be a whole number between 0 and 86400 seconds (24h).",
       "invalid_rate": "Max enforcements per minute must be a whole number between 1 and 600.",
       "target_in_triggers": "Target state cannot also be a trigger state — that would create an enforcement loop.",
-      "forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
+      "forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers, targets, or condition states.",
       "incomplete_flag": "Both condition entity and required state must be set.",
       "safety_not_acknowledged": "You must acknowledge the safety risk to continue.",
       "name_already_exists": "A rule with this name already exists.",
       "invalid_rgb_color": "RGB color must be a list of three values between 0 and 255.",
       "invalid_color_temp_kelvin": "Color temperature must be between 2000 K and 6500 K.",
       "empty_source_entity": "Pick a source entity for the target to follow.",
-      "source_in_targets": "The source entity cannot also be a target. Pick a different source.",
-      "attribute_invalid_for_target": "That attribute is not supported by any of the target entities' domains.",
+      "source_in_targets": "The source entity cannot also be a target.",
+      "attribute_invalid_for_target": "None of the selected targets supports an attribute Entity Guard can set. Use a state rule instead.",
+      "stored_attribute_unsupported": "The selected targets don't support the rule's attribute ({attribute}). Pick one of the attributes they support.",
       "source_attribute_required": "Choose the source attribute to read, or set 'Read value from' to State.",
-      "source_has_no_attributes": "The source entity has no attributes to read. Type an attribute name, or go back and read the state instead."
+      "source_has_no_attributes": "The source entity has no attributes to read. Choose \"State\" instead."
     },
     "abort": {
       "single_instance_allowed": "Only one Entity Guard hub can be configured.",
-      "name_already_exists": "A rule with this name already exists.",
       "already_configured": "This rule is already configured."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verify enforcement worked"
         },
         "data_description": {
-          "debounce_enabled": "Tick to ignore quick back-and-forth changes. The rule only acts if the trigger stays the same for the debounce window set below. Leave unticked to act on every change.",
+          "debounce_enabled": "Tick to add a cooldown after each enforcement: once the rule enforces a target, it holds further enforcements on that target for the debounce window set below, then re-checks the target once when the window ends. It does not wait before the first enforcement; use the delay for that. Leave unticked to act on every change.",
           "debounce_seconds": "Window in seconds. Min 0, max 86400 (24h).",
           "rate_limit_enabled": "Tick to keep loop protection on (recommended). Untick to disable it for this rule — runaway loops will not be stopped automatically.",
           "max_enforcements_per_minute": "How many enforcements per minute are allowed before the rule auto-suppresses for 15 minutes. Min 1, max 600. Ignored when loop protection is unticked above.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Target state cannot be empty.",
       "invalid_threshold": "Threshold and target value must be numeric.",
       "invalid_delay": "Delay must be a whole number between 0 and 86400 seconds (24h).",
-      "invalid_rate": "Max enforcements per minute must be a whole number between 1 and 600.",
       "target_in_triggers": "Target state cannot also be a trigger state — that would create an enforcement loop.",
-      "forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
+      "forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers, targets, or condition states.",
       "incomplete_flag": "Both condition entity and required state must be set.",
       "safety_not_acknowledged": "You must acknowledge the safety risk to continue.",
       "name_already_exists": "A rule with this name already exists.",
       "invalid_rgb_color": "RGB color must be a list of three values between 0 and 255.",
       "invalid_color_temp_kelvin": "Color temperature must be between 2000 K and 6500 K.",
       "empty_source_entity": "Pick a source entity for the target to follow.",
-      "source_in_targets": "The source entity cannot also be a target. Pick a different source.",
-      "attribute_invalid_for_target": "That attribute is not supported by any of the target entities' domains.",
+      "source_in_targets": "The source entity cannot also be a target.",
+      "attribute_invalid_for_target": "None of the selected targets supports an attribute Entity Guard can set. Use a state rule instead.",
+      "stored_attribute_unsupported": "The selected targets don't support the rule's attribute ({attribute}). Pick one of the attributes they support.",
       "source_attribute_required": "Choose the source attribute to read, or set 'Read value from' to State.",
-      "source_has_no_attributes": "The source entity has no attributes to read. Type an attribute name, or go back and read the state instead."
+      "source_has_no_attributes": "The source entity has no attributes to read. Choose \"State\" instead."
     },
     "abort": {
-      "name_already_exists": "A rule with this name already exists.",
       "hub_no_options": "The Entity Guard hub has no editable options."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Error",
-        "disabled": "Disabled",
-        "master_disabled": "Master disabled",
-        "suppressed": "Suppressed",
-        "enforcing": "Enforcing",
-        "cooldown": "Cooldown",
-        "armed": "Armed",
-        "conditional": "Waiting on conditions",
-        "starting": "Starting",
-        "pending": "About to enforce",
-        "verifying": "Verifying"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fixed state",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Error",
+          "disabled": "Disabled",
+          "master_disabled": "Master disabled",
+          "suppressed": "Suppressed",
+          "enforcing": "Enforcing",
+          "cooldown": "Cooldown",
+          "armed": "Armed",
+          "conditional": "Waiting on conditions",
+          "starting": "Starting",
+          "pending": "About to enforce",
+          "verifying": "Verifying"
+        }
       },
       "last_enforced": {
         "name": "Last enforced"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Cooldown remaining"
       },
+      "cooldown_ends": {
+        "name": "Cooldown ends"
+      },
       "safety_status": {
-        "name": "Safety status"
+        "name": "Safety status",
+        "state": {
+          "acknowledged": "Acknowledged",
+          "not_acknowledged": "Not acknowledged"
+        }
       },
       "suppressed_until": {
         "name": "Suppressed until"
@@ -565,8 +569,8 @@
       "description": "The following condition entity/entities no longer exist but are referenced in the rule: {missing_entities}. The rule will not enforce when these conditions cannot be evaluated. Update or remove the rule to resolve this issue."
     },
     "target_entity_missing": {
-      "title": "Target entity missing in rule \"{rule_name}\"",
-      "description": "The following target entity/entities no longer exist but are referenced in the rule: {missing_entities}. The rule can no longer enforce on them (a renamed or removed target leaves the rule watching a dead entity). Update or remove the rule to resolve this issue."
+      "title": "Entity missing in rule \"{rule_name}\"",
+      "description": "The following entity/entities used by this rule no longer exist: {missing_entities}. If a target or the source is renamed or removed, the rule keeps watching a dead entity and can no longer enforce. Update or remove the rule to resolve this issue."
     },
     "migrated_follow_no_source": {
       "title": "Migrated rule \"{rule}\" needs a source entity",
@@ -581,7 +585,7 @@
       "verified": "Rule verified a target reached the desired state",
       "unreachable": "Rule could not make a target reach the desired state",
       "cancelled": "Rule abandoned a verify cycle (condition changed)",
-      "suppressed": "Rule suppressed enforcement (loop protection)"
+      "suppressed": "Rule suppressed manually (service, card or panic stop)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: a rule suppressed enforcement (loop protection)",
-      "description": "Fires when a rule suppresses enforcement to protect against a loop.",
+      "name": "Entity Guard: a rule was suppressed manually (service, card or panic stop)",
+      "description": "Fires when a rule is suppressed manually: by the entity_guard.suppress service, the card's Suppress button or panic stop. Automatic suppression after an enforcement loop fires the loop_detected trigger (\"a rule detected an enforcement loop\") instead.",
       "fields": {
         "config_entry_id": {
           "name": "Rule (leave empty for any rule)",

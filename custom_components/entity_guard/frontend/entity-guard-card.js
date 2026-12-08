@@ -409,10 +409,12 @@ class EntityGuardCard extends LitElement {
     for (const [entityId, st] of Object.entries(states)) {
       if (!entityId.startsWith("sensor.")) continue;
       if (!Array.isArray(st?.attributes?.target_entities)) continue;
+      // The display registry has no config_entry_id; the rule's entry_id is on
+      // its device's ("entity_guard", entry_id) identifier.
       const entry = entities[entityId];
-      const entryId = entry?.config_entry_id;
-      if (!entryId || seen.has(entryId)) continue;
       const dev = entry?.device_id ? devices[entry.device_id] : null;
+      const entryId = EntityGuardCard._ruleIdOfDevice(dev);
+      if (!entryId || seen.has(entryId)) continue;
       const friendly = (st.attributes.friendly_name || "").replace(
         /\s*Status$/i,
         "",
@@ -423,6 +425,15 @@ class EntityGuardCard extends LitElement {
       a[1].localeCompare(b[1]),
     );
     return { rule_id: sorted[0]?.[0] || "", title: "" };
+  }
+
+  // The rule's config entry_id from a device's ("entity_guard", entry_id)
+  // identifier, or null. Single source for every device↔rule lookup.
+  static _ruleIdOfDevice(device) {
+    const ids = device?.identifiers;
+    if (!Array.isArray(ids)) return null;
+    const pair = ids.find((p) => Array.isArray(p) && p[0] === "entity_guard");
+    return pair ? pair[1] : null;
   }
 
   setConfig(config) {
@@ -450,29 +461,24 @@ class EntityGuardCard extends LitElement {
     const entityKeys = Object.keys(entities);
     const deviceKeys = Object.keys(devices);
 
-    let ruleDeviceId = null;
-    if (ruleId) {
-      for (const devId of deviceKeys) {
-        const ids = devices[devId]?.identifiers;
-        if (!Array.isArray(ids)) continue;
-        for (const pair of ids) {
-          if (
-            Array.isArray(pair) &&
-            pair[0] === "entity_guard" &&
-            pair[1] === ruleId
-          ) {
-            ruleDeviceId = devId;
-            break;
-          }
-        }
-        if (ruleDeviceId) break;
-      }
-    }
-
-    const cacheKey = `${ruleId || ""}|${anchor || ""}|${ruleDeviceId || ""}|${entityKeys.length}|${deviceKeys.length}`;
-    if (this._refsCacheKey === cacheKey && this._refsCache) {
+    // Cache on registry OBJECT identity: HA pushes a new hass.entities /
+    // hass.devices object on every registry change (incl. an entity_id rename
+    // that keeps the counts equal), and reuses it across plain state ticks.
+    const cacheKey = `${ruleId || ""}|${anchor || ""}`;
+    if (
+      this._refsCacheKey === cacheKey &&
+      this._refsCacheEntities === entities &&
+      this._refsCacheDevices === devices &&
+      this._refsCache
+    ) {
       return this._refsCache;
     }
+
+    const ruleDeviceId = ruleId
+      ? deviceKeys.find(
+          (devId) => EntityGuardCard._ruleIdOfDevice(devices[devId]) === ruleId,
+        ) || null
+      : null;
 
     const matches = [];
     for (const entityId of entityKeys) {
@@ -498,6 +504,8 @@ class EntityGuardCard extends LitElement {
     if (matches.length > 0) {
       this._refsCache = matches;
       this._refsCacheKey = cacheKey;
+      this._refsCacheEntities = entities;
+      this._refsCacheDevices = devices;
     }
     return matches;
   }
@@ -520,11 +528,10 @@ class EntityGuardCard extends LitElement {
       clearHistory: null,
       bound: [],
       targetState: null,
-      triggerStates: null,
       mode: null,
       sourceEntity: null,
       followInvert: false,
-      followDesiredOn: null,
+      followDesiredState: null,
       followAttribute: null,
       attributeDesiredValue: null,
     };
@@ -579,15 +586,18 @@ class EntityGuardCard extends LitElement {
       out.bound = targets;
     }
     out.targetState = statusEntity?.attributes?.target_state ?? null;
-    out.triggerStates = statusEntity?.attributes?.trigger_states ?? null;
     // Follow mode (additive; absent for state/attribute rules → all null/false).
     out.mode = statusEntity?.attributes?.mode ?? null;
     out.sourceEntity = statusEntity?.attributes?.source_entity ?? null;
     out.followInvert = statusEntity?.attributes?.follow_invert ?? false;
-    out.followDesiredOn = statusEntity?.attributes?.follow_desired_on ?? null;
+    // dynamic_state: {target: domain-native desired state} (locked/open/docked…).
+    out.followDesiredState = statusEntity?.attributes?.follow_desired_state ?? null;
     out.followAttribute = statusEntity?.attributes?.attribute ?? null;
     out.attributeDesiredValue =
       statusEntity?.attributes?.attribute_desired_value ?? null;
+    // Engine-judged per-target compliance {entity_id: true|false|null}; absent
+    // on an older backend → null → rows render neutral (no ✓/⚠).
+    out.targetCompliance = statusEntity?.attributes?.target_compliance ?? null;
     out.targetOutcomes = statusEntity?.attributes?.target_outcomes ?? {};
     out.cooldownEnds = statusEntity?.attributes?.cooldown_ends ?? {};
 
@@ -1035,12 +1045,14 @@ class EntityGuardCard extends LitElement {
 
   _renderBound(refs) {
     if (!refs.bound || refs.bound.length === 0) return nothing;
-    const triggerStates = refs.triggerStates;
     const isDynamic =
       refs.mode === "dynamic_state" || refs.mode === "dynamic_attribute";
+    // ✓/⚠ is the ENGINE's verdict (status sensor target_compliance), never
+    // re-derived here: true → ✓, false → ⚠, null/absent → neutral (offline,
+    // not judged, or an older backend without the attribute).
+    const compliance = refs.targetCompliance ?? {};
     const isAttributeMode =
       refs.mode === "fixed_attribute" || refs.mode === "dynamic_attribute";
-    const desiredOn = refs.followDesiredOn; // dynamic_state only: true|false|null
     const attr = refs.followAttribute; // attribute modes: the enforced attribute
     const attrDesired = refs.attributeDesiredValue; // attribute modes: desired value (null=unavailable)
     const statusEntity = refs.status ? this.hass.states[refs.status] : null;
@@ -1061,10 +1073,10 @@ class EntityGuardCard extends LitElement {
           // own state PLAIN (no ✓/⚠), and line 2 is the tracked attribute sub-row
           // "↳ <Attribute>: <current> → <desired>" carrying the ✓/⚠. Desired
           // unavailable (dynamic source offline / attr missing) → "holding".
+          const verdict = compliance[id];
           if (isAttributeMode && attr) {
             const curVal = st?.attributes?.[attr];
             const holding = attrDesired === null || attrDesired === undefined;
-            const match = !holding && this._attrValuesMatch(curVal, attrDesired);
             const curTxt = curVal === null || curVal === undefined ? "—" : curVal;
             const attrLabel = this._attributeDisplayName(attr);
             return html`
@@ -1096,37 +1108,30 @@ class EntityGuardCard extends LitElement {
                         : curVal}
                       · no source value</span
                     >`
-                  : match
+                  : verdict === true
                     ? html`<span
                         ><span style="color:var(--secondary-text-color,#888)"
                           >${curTxt}</span
                         >
                         <span style="color:var(--success-color,#4caf50)">✓</span></span
                       >`
-                    : html`<span style="color:var(--warning-color,#ff9800)"
-                        >${curTxt} → ${attrDesired} ⚠</span
-                      >`}
+                    : verdict === false
+                      ? html`<span style="color:var(--warning-color,#ff9800)"
+                          >${curTxt} → ${attrDesired} ⚠</span
+                        >`
+                      : html`<span style="color:var(--secondary-text-color,#888)"
+                          >${curTxt}</span
+                        >`}
               </div>
             `;
           }
 
-          // State modes. Fixed: compliance = state not in trigger states, target
-          // from config. Dynamic state: compliance = on/off matches the live
-          // source-derived desired; null desired (source offline) → neutral.
-          let compliant;
-          let displayTarget;
-          if (isDynamic) {
-            compliant =
-              desiredOn === null ||
-              this._targetLooksOn(id.split(".")[0], state) === desiredOn;
-            displayTarget = this._formatHypotheticalState(
-              id,
-              desiredOn ? "on" : "off",
-            );
-          } else {
-            compliant = !triggerStates || !triggerStates.includes(state);
-            displayTarget = this._formatHypotheticalState(id, refs.targetState);
-          }
+          // State modes. The ⚠ label's desired side: fixed → configured
+          // target_state; dynamic_state → the engine's domain-native desired
+          // state for this target (follow_desired_state), never derived here.
+          const displayTarget = isDynamic
+            ? this._formatHypotheticalState(id, refs.followDesiredState?.[id])
+            : this._formatHypotheticalState(id, refs.targetState);
           const dueIso = status === "pending" ? pendingDue[id] : null;
           const secsLeft = dueIso
             ? Math.max(0, Math.ceil((new Date(dueIso).getTime() - now) / 1000))
@@ -1146,12 +1151,14 @@ class EntityGuardCard extends LitElement {
             >
               <span class="entity-name" title="${id}">${name}</span>
               <span class="entity-state">
-                ${compliant
+                ${verdict === true
                   ? html`${displayState}
                       <span style="color:var(--success-color,#4caf50)">✓</span>`
-                  : html`<span style="color:var(--warning-color,#ff9800)"
-                      >${displayState} → ${displayTarget} ⚠</span
-                    >`}
+                  : verdict === false
+                    ? html`<span style="color:var(--warning-color,#ff9800)"
+                        >${displayState} → ${displayTarget} ⚠</span
+                      >`
+                    : displayState}
               </span>
             </div>
             ${secsLeft !== null && secsLeft > 0
@@ -1165,64 +1172,6 @@ class EntityGuardCard extends LitElement {
         })}
       </div>
     `;
-  }
-
-  // Loose value match for attribute display compliance — numeric-aware (so
-  // "50"==50) with a string fallback. Display-only; the engine is authoritative.
-  _attrValuesMatch(a, b) {
-    if (a === null || a === undefined || b === null || b === undefined) {
-      return false;
-    }
-    const na = parseFloat(a);
-    const nb = parseFloat(b);
-    if (!isNaN(na) && !isNaN(nb)) return na === nb;
-    return String(a) === String(b);
-  }
-
-  // Display-only on/off heuristic for follow targets. Mirrors the backend
-  // FOLLOW_ON_STATES set (const.py) — keep the two in sync; the backend stays
-  // authoritative for enforcement, this only drives the ✓/⚠ hint. Used for the
-  // SOURCE-side on-ness and as the fallback for binary/pinned target domains.
-  _followLooksOn(state) {
-    return [
-      "on",
-      "home",
-      "open",
-      "unlocked",
-      "playing",
-      "active",
-      "cleaning",
-      "mowing",
-      "true",
-      "1",
-    ].includes(state);
-  }
-
-  // Per-domain "running/on" states for a follow TARGET — mirrors const.py
-  // DOMAIN_ON_STATES. Keep in lockstep with the backend: any change there must
-  // change this too (there is a parity test). A multi-state target reports a
-  // running MODE (climate "heat", water_heater "gas", …), not literal "on", so
-  // the flat _followLooksOn would paint it a false "⚠ not compliant" even when
-  // the engine verified it reached. This only drives the card's ✓/⚠ hint.
-  _domainOnStates() {
-    return {
-      climate: ["heat", "cool", "auto", "heat_cool", "fan_only", "dry"],
-      water_heater: ["eco", "electric", "gas", "heat_pump", "high_demand", "performance"],
-      vacuum: ["cleaning"],
-      cover: ["open"],
-      lawn_mower: ["mowing"],
-    };
-  }
-
-  // Display-only reached-check for a follow TARGET, domain-aware. Mirrors
-  // const.target_state_is_on: a domain with a DOMAIN_ON_STATES entry is judged
-  // against that per-domain set; every other domain (binary/pinned, incl. lock)
-  // falls back to the flat _followLooksOn. Offline (unavailable/unknown) is
-  // handled by the caller's null-desired path, not here.
-  _targetLooksOn(domain, state) {
-    const onStates = this._domainOnStates()[domain];
-    if (onStates) return onStates.includes(state);
-    return this._followLooksOn(state);
   }
 
   // Beautified attribute label — mirrors const.ATTRIBUTE_DISPLAY_NAMES /
@@ -1357,7 +1306,10 @@ class EntityGuardCard extends LitElement {
           secsLeft = Math.max(secsLeft, Math.ceil((t - now) / 1000));
         }
       }
-      if (secsLeft <= 0) {
+      // Fallback ONLY when no end-times exist: with ends present but all past
+      // (client clock ahead / expiry push lagging) the frozen scalar would jump
+      // the line back to the full duration — show nothing until the status flips.
+      if (Object.keys(ends).length === 0) {
         secsLeft = parseInt(this._stateValue(refs.cooldownRemaining, "0"), 10);
       }
       if (secsLeft > 0) text = `Cooldown ${this._formatSeconds(secsLeft)}`;
@@ -1465,6 +1417,11 @@ class EntityGuardCard extends LitElement {
           >
             Clear History
           </button>
+          ${refs.status && this.hass.states[refs.status]?.state === "suppressed"
+            ? html` <button class="action" @click=${() => this._unsuppress()}>
+                Unsuppress
+              </button>`
+            : nothing}
           <button
             class="action warn separator"
             @click=${() => this._suppress(60)}
@@ -1512,12 +1469,21 @@ class EntityGuardCard extends LitElement {
     });
   }
 
+  async _unsuppress() {
+    const ruleId = this._resolveRuleId();
+    if (!ruleId) {
+      console.warn("entity-guard-card: cannot unsuppress without rule_id");
+      return;
+    }
+    await this.hass.callService("entity_guard", "unsuppress", { rule_id: ruleId });
+  }
+
   _resolveRuleId() {
     if (this._config.rule_id) return this._config.rule_id;
     const anchor = this._config.entity;
     if (!anchor) return null;
-    const entry = this.hass?.entities?.[anchor];
-    return entry?.config_entry_id || null;
+    const deviceId = this.hass?.entities?.[anchor]?.device_id;
+    return EntityGuardCard._ruleIdOfDevice(this.hass?.devices?.[deviceId]);
   }
 }
 

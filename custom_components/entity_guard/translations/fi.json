@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Valitse vaatiaksesi lisäehtoja (esim. valvo vain kun kukaan ei ole kotona, vain auringonlaskun jälkeen). Jätä valitsematta valvoaksesi joka kerta, kun laukaisu tapahtuu.",
           "custom_rate_limit": "Silmukkasuojaus estää säännön automaattisesti, jos se laukeaa yli 10 kertaa minuutissa (oletus). Jätä valitsematta käyttääksesi oletusta. Valitse asettaaksesi oman arvon tai poistaaksesi silmukkasuojauksen kokonaan myöhemmällä näytöllä.",
-          "add_debounce": "Valitse ohittaaksesi nopeat edestakaiset muutokset. Sääntö toimii vain, jos laukaisu pysyy samana myöhemmällä näytöllä asettamasi ajan. Jätä valitsematta toimiaksesi jokaisen muutoksen kohdalla.",
+          "add_debounce": "Valitse lisätäksesi jäähdytysajan jokaisen pakotuksen jälkeen: kun sääntö on pakottanut kohteen, se pidättää seuraavat pakotukset kyseiselle kohteelle myöhemmällä näytöllä asettamasi ajan ja tarkistaa kohteen vielä kerran, kun ikkuna päättyy. Se ei viivästytä ensimmäistä pakotusta – käytä siihen viivettä. Jätä valitsematta toimiaksesi jokaisen muutoksen kohdalla.",
           "verify_enabled": "Valitse varmistaaksesi, että kohde todella saavutti halutun tilan pakotuksen jälkeen. Sääntö tarkkailee laitteen omaa tilan muutosta (yleensä sekunnin sisällä) ja jatkaa pakottamista, kunnes kohde saavuttaa tilan, jos laite hyväksyi komennon mutta mikään ei muuttunut; muutaman sekunnin määräaika toimii varmistuksena hiljaiselle laitteelle. Jos kohde ei koskaan palaudu, silmukkasuojaus estää sen automaattisesti, minkä jälkeen yritystä jatketaan. Näytetään vain tilatilan säännöille."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Viiveen on oltava kokonaisluku välillä 0–86400 sekuntia (24 h).",
       "invalid_rate": "Enimmäisvalvontatoimien minuutissa on oltava kokonaisluku välillä 1–600.",
       "target_in_triggers": "Kohdetila ei voi olla myös laukaisutila — se loisi valvontasilmukan.",
-      "forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina tai kohteina.",
+      "forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina, kohteina tai ehtojen tiloina.",
       "incomplete_flag": "Sekä ehtoentiteetti että vaadittu tila on asetettava.",
       "safety_not_acknowledged": "Sinun on vahvistettava turvallisuusriski jatkaaksesi.",
       "name_already_exists": "Tämänniminen sääntö on jo olemassa.",
       "invalid_rgb_color": "RGB-värin on oltava luettelo kolmesta arvosta välillä 0–255.",
       "invalid_color_temp_kelvin": "Värilämpötilan on oltava välillä 2000 K – 6500 K.",
       "empty_source_entity": "Valitse lähde-entiteetti, jota kohde seuraa.",
-      "source_in_targets": "Lähde-entiteetti ei voi olla myös kohde. Valitse toinen lähde.",
-      "attribute_invalid_for_target": "Mikään kohde-entiteettien toimialueista ei tue tätä attribuuttia.",
+      "source_in_targets": "Lähde-entiteetti ei voi olla myös kohde.",
+      "attribute_invalid_for_target": "Mikään valituista kohde-entiteeteistä ei tue attribuuttia, jota Entity Guard voi asettaa. Käytä sen sijaan tilatilan sääntöä.",
+      "stored_attribute_unsupported": "Valitut kohde-entiteetit eivät tue säännön attribuuttia ({attribute}). Valitse jokin niiden tukemista attribuuteista.",
       "source_attribute_required": "Valitse luettava lähdeattribuutti tai aseta 'Lue arvo kohteesta' tilaksi Tila.",
-      "source_has_no_attributes": "Lähde-entiteetillä ei ole luettavia attribuutteja. Kirjoita attribuutin nimi tai palaa takaisin ja lue tila sen sijaan."
+      "source_has_no_attributes": "Lähde-entiteetillä ei ole luettavia attribuutteja. Valitse sen sijaan \"Tila\"."
     },
     "abort": {
       "single_instance_allowed": "Vain yksi Entity Guard -keskitin voidaan määrittää.",
-      "name_already_exists": "Tämänniminen sääntö on jo olemassa.",
       "already_configured": "Tämä sääntö on jo määritetty."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Vahvista, että pakotus onnistui"
         },
         "data_description": {
-          "debounce_enabled": "Valitse ohittaaksesi nopeat edestakaiset muutokset. Sääntö toimii vain, jos laukaisu pysyy samana alla asettamasi viivevakautusikkunan ajan. Jätä valitsematta toimiaksesi jokaisen muutoksen kohdalla.",
+          "debounce_enabled": "Valitse lisätäksesi jäähdytysajan jokaisen pakotuksen jälkeen: kun sääntö on pakottanut kohteen, se pidättää seuraavat pakotukset kyseiselle kohteelle alla asettamasi viivevakautusikkunan ajan ja tarkistaa kohteen vielä kerran, kun ikkuna päättyy. Se ei viivästytä ensimmäistä pakotusta – käytä siihen viivettä. Jätä valitsematta toimiaksesi jokaisen muutoksen kohdalla.",
           "debounce_seconds": "Ikkuna sekunteina. Vähintään 0, enintään 86400 (24 h).",
           "rate_limit_enabled": "Valitse pitääksesi silmukkasuojauksen päällä (suositeltavaa). Poista valinta poistaaksesi sen käytöstä tälle säännölle — karkaavia silmukoita ei pysäytetä automaattisesti.",
           "max_enforcements_per_minute": "Kuinka monta valvontatoimenpidettä minuutissa sallitaan ennen kuin sääntö estää itsensä automaattisesti 15 minuutiksi. Vähintään 1, enintään 600. Ohitetaan, kun silmukkasuojaus on yllä valitsematta.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Kohdetila ei voi olla tyhjä.",
       "invalid_threshold": "Kynnysarvon ja kohdearvon on oltava numeerisia.",
       "invalid_delay": "Viiveen on oltava kokonaisluku välillä 0–86400 sekuntia (24 h).",
-      "invalid_rate": "Enimmäisvalvontatoimien minuutissa on oltava kokonaisluku välillä 1–600.",
       "target_in_triggers": "Kohdetila ei voi olla myös laukaisutila — se loisi valvontasilmukan.",
-      "forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina tai kohteina.",
+      "forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina, kohteina tai ehtojen tiloina.",
       "incomplete_flag": "Sekä ehtoentiteetti että vaadittu tila on asetettava.",
       "safety_not_acknowledged": "Sinun on vahvistettava turvallisuusriski jatkaaksesi.",
       "name_already_exists": "Tämänniminen sääntö on jo olemassa.",
       "invalid_rgb_color": "RGB-värin on oltava luettelo kolmesta arvosta välillä 0–255.",
       "invalid_color_temp_kelvin": "Värilämpötilan on oltava välillä 2000 K – 6500 K.",
       "empty_source_entity": "Valitse lähde-entiteetti, jota kohde seuraa.",
-      "source_in_targets": "Lähde-entiteetti ei voi olla myös kohde. Valitse toinen lähde.",
-      "attribute_invalid_for_target": "Mikään kohde-entiteettien toimialueista ei tue tätä attribuuttia.",
+      "source_in_targets": "Lähde-entiteetti ei voi olla myös kohde.",
+      "attribute_invalid_for_target": "Mikään valituista kohde-entiteeteistä ei tue attribuuttia, jota Entity Guard voi asettaa. Käytä sen sijaan tilatilan sääntöä.",
+      "stored_attribute_unsupported": "Valitut kohde-entiteetit eivät tue säännön attribuuttia ({attribute}). Valitse jokin niiden tukemista attribuuteista.",
       "source_attribute_required": "Valitse luettava lähdeattribuutti tai aseta 'Lue arvo kohteesta' tilaksi Tila.",
-      "source_has_no_attributes": "Lähde-entiteetillä ei ole luettavia attribuutteja. Kirjoita attribuutin nimi tai palaa takaisin ja lue tila sen sijaan."
+      "source_has_no_attributes": "Lähde-entiteetillä ei ole luettavia attribuutteja. Valitse sen sijaan \"Tila\"."
     },
     "abort": {
-      "name_already_exists": "Tämänniminen sääntö on jo olemassa.",
       "hub_no_options": "Entity Guard -keskittimellä ei ole muokattavia asetuksia."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Virhe",
-        "disabled": "Poistettu käytöstä",
-        "master_disabled": "Pääkytkin pois päältä",
-        "suppressed": "Estetty",
-        "enforcing": "Valvotaan",
-        "cooldown": "Jäähdytys",
-        "armed": "Aktivoitu",
-        "conditional": "Odottaa ehtoja",
-        "starting": "Käynnistyy",
-        "pending": "Valvonta alkamassa",
-        "verifying": "Varmistetaan"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Kiinteä tila",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Tila"
+        "name": "Tila",
+        "state": {
+          "error": "Virhe",
+          "disabled": "Poistettu käytöstä",
+          "master_disabled": "Pääkytkin pois päältä",
+          "suppressed": "Estetty",
+          "enforcing": "Valvotaan",
+          "cooldown": "Jäähdytys",
+          "armed": "Aktivoitu",
+          "conditional": "Odottaa ehtoja",
+          "starting": "Käynnistyy",
+          "pending": "Valvonta alkamassa",
+          "verifying": "Varmistetaan"
+        }
       },
       "last_enforced": {
         "name": "Viimeksi valvottu"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Jäähdytystä jäljellä"
       },
+      "cooldown_ends": {
+        "name": "Jäähdytys päättyy"
+      },
       "safety_status": {
-        "name": "Turvallisuustila"
+        "name": "Turvallisuustila",
+        "state": {
+          "acknowledged": "Vahvistettu",
+          "not_acknowledged": "Ei vahvistettu"
+        }
       },
       "suppressed_until": {
         "name": "Estetty asti"
@@ -569,8 +573,8 @@
       "description": "Sääntö \"{rule}\" migroitiin esijulkaisun Seurantatilasta Dynaamiseen tilaan, mutta sillä ei ole lähde-entiteettiä eikä se valvo. Poista se ja luo se uudelleen valitsemalla lähde-entiteetti."
     },
     "target_entity_missing": {
-      "title": "Kohde-entiteetti puuttuu säännöstä \"{rule_name}\"",
-      "description": "Seuraavia kohde-entiteettejä ei ole enää olemassa, mutta niihin viitataan säännössä: {missing_entities}. Sääntö ei voi enää pakottaa niiden tilaa (uudelleennimetty tai poistettu kohde jättää säännön valvomaan olematonta entiteettiä). Ratkaise ongelma päivittämällä tai poistamalla sääntö."
+      "title": "Entiteetti puuttuu säännöstä \"{rule_name}\"",
+      "description": "Seuraavia säännön käyttämiä entiteettejä ei ole enää olemassa: {missing_entities}. Jos kohde tai lähde nimetään uudelleen tai poistetaan, sääntö jää valvomaan olematonta entiteettiä eikä voi enää pakottaa tilaa. Ratkaise ongelma päivittämällä tai poistamalla sääntö."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Sääntö varmisti, että kohde saavutti halutun tilan",
       "unreachable": "Sääntö ei saanut kohdetta saavuttamaan haluttua tilaa",
       "cancelled": "Varmistus raukesi (ehto muuttui)",
-      "suppressed": "Sääntö esti pakotuksen (silmukkasuojaus)"
+      "suppressed": "Sääntö estettiin manuaalisesti (palvelu, kortti tai hätäpysäytys)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: Sääntö esti pakotuksen (silmukkasuojaus)",
-      "description": "Laukeaa, kun sääntö estää pakotuksen suojatakseen silmukalta.",
+      "name": "Entity Guard: Sääntö estettiin manuaalisesti (palvelu, kortti tai hätäpysäytys)",
+      "description": "Laukeaa, kun sääntö estetään manuaalisesti: palvelulla entity_guard.suppress, kortin estopainikkeella tai hätäpysäytyksellä. Valvontasilmukan jälkeinen automaattinen esto laukaisee sen sijaan laukaisimen loop_detected (”Sääntö havaitsi valvontasilmukan”).",
       "fields": {
         "config_entry_id": {
           "name": "Sääntö (jätä tyhjäksi mille tahansa säännölle)",

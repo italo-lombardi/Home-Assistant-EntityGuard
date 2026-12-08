@@ -132,6 +132,14 @@ class EntityGuardStore:
 
         Each supported migration step must be implemented explicitly.
         Add an elif block for each version transition before bumping STORE_VERSION.
+
+        ponytail: NOT reachable on a version bump yet. self._store is a plain HA
+        Store; on an outer-version mismatch its default _async_migrate_func raises
+        NotImplementedError inside Store.async_load (uncaught in async_load above),
+        so setup fails before this method ever sees the data. Before bumping
+        STORE_VERSION, subclass Store and override
+        _async_migrate_func(old_major_version, old_minor_version, old_data) to
+        call this migration (and drop the duplicate inner "version" key).
         """
         _LOGGER.info(
             "Migrating Entity Guard storage from v%d to v%d",
@@ -140,6 +148,8 @@ class EntityGuardStore:
         )
         # No migrations defined yet — STORE_VERSION is still 1.
         # When bumping STORE_VERSION, add: if from_version == N: raw = _migrate_N_to_N1(raw)
+        # AND wire a Store._async_migrate_func first (see the docstring) — a bump
+        # without it bricks setup.
         if from_version >= STORE_VERSION:
             return raw
         raise NotImplementedError(

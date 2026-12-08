@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Zaznacz, aby wymagać dodatkowych warunków (np. wymuszaj tylko gdy nikogo nie ma w domu, tylko po zachodzie słońca). Pozostaw niezaznaczone, aby wymuszać przy każdym wyzwoleniu.",
           "custom_rate_limit": "Ochrona przed pętlami automatycznie wstrzymuje regułę, jeśli zadziała więcej niż 10 razy na minutę (domyślnie). Pozostaw niezaznaczone, aby użyć wartości domyślnej. Zaznacz, aby ustawić własną liczbę lub całkowicie wyłączyć ochronę przed pętlami na kolejnym ekranie.",
-          "add_debounce": "Zaznacz, aby ignorować szybkie zmiany tam i z powrotem. Reguła zadziała tylko, jeśli wyzwalacz pozostanie taki sam przez czas ustawiony na kolejnym ekranie. Pozostaw niezaznaczone, aby reagować na każdą zmianę.",
+          "add_debounce": "Zaznacz, aby po każdym wymuszeniu dodać czas odnowienia: gdy reguła wymusi cel, blokuje kolejne wymuszenia na tym celu przez czas ustawiony na kolejnym ekranie, a po upływie okna jeszcze raz sprawdza cel. Nie opóźnia to pierwszego wymuszenia — do tego służy opóźnienie. Pozostaw niezaznaczone, aby reagować na każdą zmianę.",
           "verify_enabled": "Zaznacz, aby potwierdzić, że cel faktycznie osiągnął żądany stan po wymuszeniu. Reguła nasłuchuje własnej zmiany stanu urządzenia (zwykle w ciągu sekundy) i ponawia wymuszanie, aż stan zostanie osiągnięty, jeśli polecenie zostało przyjęte, ale nic się nie zmieniło; kilkusekundowy termin stanowi zabezpieczenie na wypadek milczącego urządzenia. Cel, który nigdy nie wraca do stanu, zostaje automatycznie wstrzymany przez ochronę przed pętlami, a następnie próba jest ponawiana. Wyświetlane tylko dla reguł w trybie stanu."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Opóźnienie musi być liczbą całkowitą z zakresu od 0 do 86400 sekund (24h).",
       "invalid_rate": "Maks. wymuszeń na minutę musi być liczbą całkowitą z zakresu od 1 do 600.",
       "target_in_triggers": "Stan docelowy nie może być jednocześnie stanem wyzwalającym — utworzyłoby to pętlę wymuszania.",
-      "forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze ani cele.",
+      "forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze, cele ani stany warunków.",
       "incomplete_flag": "Należy ustawić zarówno encję warunku, jak i wymagany stan.",
       "safety_not_acknowledged": "Aby kontynuować, musisz potwierdzić ryzyko związane z bezpieczeństwem.",
       "name_already_exists": "Reguła o tej nazwie już istnieje.",
       "invalid_rgb_color": "Kolor RGB musi być listą trzech wartości z zakresu od 0 do 255.",
       "invalid_color_temp_kelvin": "Temperatura barwowa musi mieścić się w zakresie od 2000 K do 6500 K.",
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
-      "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową. Wybierz inne źródło.",
-      "attribute_invalid_for_target": "Ten atrybut nie jest obsługiwany przez domeny żadnej z encji docelowych.",
+      "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
+      "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
-      "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Wpisz nazwę atrybutu lub wróć i odczytaj zamiast tego stan."
+      "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."
     },
     "abort": {
       "single_instance_allowed": "Można skonfigurować tylko jeden hub Entity Guard.",
-      "name_already_exists": "Reguła o tej nazwie już istnieje.",
       "already_configured": "Ta reguła jest już skonfigurowana."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Sprawdzaj, czy wymuszenie zadziałało"
         },
         "data_description": {
-          "debounce_enabled": "Zaznacz, aby ignorować szybkie zmiany tam i z powrotem. Reguła zadziała tylko, jeśli wyzwalacz pozostanie taki sam przez okno debouncingu ustawione poniżej. Pozostaw niezaznaczone, aby reagować na każdą zmianę.",
+          "debounce_enabled": "Zaznacz, aby po każdym wymuszeniu dodać czas odnowienia: gdy reguła wymusi cel, blokuje kolejne wymuszenia na tym celu przez okno debouncingu ustawione poniżej, a po upływie okna jeszcze raz sprawdza cel. Nie opóźnia to pierwszego wymuszenia — do tego służy opóźnienie. Pozostaw niezaznaczone, aby reagować na każdą zmianę.",
           "debounce_seconds": "Okno w sekundach. Min. 0, maks. 86400 (24h).",
           "rate_limit_enabled": "Zaznacz, aby pozostawić włączoną ochronę przed pętlami (zalecane). Odznacz, aby wyłączyć ją dla tej reguły — niekontrolowane pętle nie będą zatrzymywane automatycznie.",
           "max_enforcements_per_minute": "Ile wymuszeń na minutę jest dozwolonych, zanim reguła automatycznie się wstrzyma na 15 minut. Min. 1, maks. 600. Ignorowane, gdy ochrona przed pętlami jest powyżej odznaczona.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Stan docelowy nie może być pusty.",
       "invalid_threshold": "Próg i wartość docelowa muszą być liczbowe.",
       "invalid_delay": "Opóźnienie musi być liczbą całkowitą z zakresu od 0 do 86400 sekund (24h).",
-      "invalid_rate": "Maks. wymuszeń na minutę musi być liczbą całkowitą z zakresu od 1 do 600.",
       "target_in_triggers": "Stan docelowy nie może być jednocześnie stanem wyzwalającym — utworzyłoby to pętlę wymuszania.",
-      "forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze ani cele.",
+      "forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze, cele ani stany warunków.",
       "incomplete_flag": "Należy ustawić zarówno encję warunku, jak i wymagany stan.",
       "safety_not_acknowledged": "Aby kontynuować, musisz potwierdzić ryzyko związane z bezpieczeństwem.",
       "name_already_exists": "Reguła o tej nazwie już istnieje.",
       "invalid_rgb_color": "Kolor RGB musi być listą trzech wartości z zakresu od 0 do 255.",
       "invalid_color_temp_kelvin": "Temperatura barwowa musi mieścić się w zakresie od 2000 K do 6500 K.",
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
-      "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową. Wybierz inne źródło.",
-      "attribute_invalid_for_target": "Ten atrybut nie jest obsługiwany przez domeny żadnej z encji docelowych.",
+      "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
+      "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
-      "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Wpisz nazwę atrybutu lub wróć i odczytaj zamiast tego stan."
+      "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."
     },
     "abort": {
-      "name_already_exists": "Reguła o tej nazwie już istnieje.",
       "hub_no_options": "Hub Entity Guard nie ma edytowalnych opcji."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Błąd",
-        "disabled": "Wyłączona",
-        "master_disabled": "Master wyłączony",
-        "suppressed": "Wstrzymana",
-        "enforcing": "Wymusza",
-        "cooldown": "Odnowienie",
-        "armed": "Uzbrojona",
-        "conditional": "Oczekuje na warunki",
-        "starting": "Uruchamianie",
-        "pending": "Wkrótce wymusi",
-        "verifying": "Weryfikuje"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Stały stan",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Błąd",
+          "disabled": "Wyłączona",
+          "master_disabled": "Master wyłączony",
+          "suppressed": "Wstrzymana",
+          "enforcing": "Wymusza",
+          "cooldown": "Odnowienie",
+          "armed": "Uzbrojona",
+          "conditional": "Oczekuje na warunki",
+          "starting": "Uruchamianie",
+          "pending": "Wkrótce wymusi",
+          "verifying": "Weryfikuje"
+        }
       },
       "last_enforced": {
         "name": "Ostatnie wymuszenie"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Pozostałe odnowienie"
       },
+      "cooldown_ends": {
+        "name": "Koniec odnowienia"
+      },
       "safety_status": {
-        "name": "Status bezpieczeństwa"
+        "name": "Status bezpieczeństwa",
+        "state": {
+          "acknowledged": "Potwierdzono",
+          "not_acknowledged": "Nie potwierdzono"
+        }
       },
       "suppressed_until": {
         "name": "Wstrzymana do"
@@ -569,8 +573,8 @@
       "description": "Reguła \"{rule}\" została zmigrowana z przedpremierowego trybu podążania do Dynamicznego stanu, ale nie ma encji źródłowej i nie będzie egzekwowana. Usuń ją i utwórz ponownie, wybierając encję źródłową."
     },
     "target_entity_missing": {
-      "title": "Brak encji docelowej w regule „{rule_name}”",
-      "description": "Następujące encje docelowe już nie istnieją, ale są używane w regule: {missing_entities}. Reguła nie może już wymuszać na nich stanu (zmiana nazwy lub usunięcie encji docelowej sprawia, że reguła obserwuje nieistniejącą encję). Zaktualizuj lub usuń regułę, aby rozwiązać ten problem."
+      "title": "Brak encji w regule „{rule_name}”",
+      "description": "Następujące encje używane przez regułę już nie istnieją: {missing_entities}. Zmiana nazwy lub usunięcie encji docelowej albo źródłowej sprawia, że reguła obserwuje nieistniejącą encję i nie może już wymuszać stanu. Zaktualizuj lub usuń regułę, aby rozwiązać ten problem."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Reguła potwierdziła, że cel osiągnął żądany stan",
       "unreachable": "Reguła nie zdołała doprowadzić celu do żądanego stanu",
       "cancelled": "Reguła porzuciła cykl weryfikacji (zmienił się warunek)",
-      "suppressed": "Reguła wstrzymała wymuszanie (ochrona przed pętlami)"
+      "suppressed": "Reguła została wstrzymana ręcznie (usługa, karta lub zatrzymanie awaryjne)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: reguła wstrzymała wymuszanie (ochrona przed pętlami)",
-      "description": "Wyzwalane, gdy reguła wstrzymuje wymuszanie, aby chronić przed pętlą.",
+      "name": "Entity Guard: reguła została wstrzymana ręcznie (usługa, karta lub zatrzymanie awaryjne)",
+      "description": "Wyzwalane, gdy reguła zostanie wstrzymana ręcznie: usługą entity_guard.suppress, przyciskiem wstrzymania na karcie lub zatrzymaniem awaryjnym. Automatyczne wstrzymanie po pętli wymuszania uruchamia zamiast tego wyzwalacz loop_detected („reguła wykryła pętlę wymuszania”).",
       "fields": {
         "config_entry_id": {
           "name": "Reguła (pozostaw puste dla dowolnej reguły)",

@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Začiarknite, ak chcete vyžadovať ďalšie podmienky (napr. vynucovať iba keď nikto nie je doma, iba po západe slnka). Ak nezačiarknete, pravidlo sa vynúti pri každom spustení.",
           "custom_rate_limit": "Ochrana proti slučkám automaticky potlačí pravidlo, ak sa spustí viac ako 10-krát za minútu (predvolené). Ak nezačiarknete, použije sa predvolená hodnota. Začiarknite pre nastavenie vlastného počtu alebo pre úplné vypnutie ochrany proti slučkám na neskoršej obrazovke.",
-          "add_debounce": "Začiarknite pre ignorovanie rýchlych zmien tam a späť. Pravidlo zareaguje iba vtedy, ak spúšťač zostane rovnaký po dobu, ktorú nastavíte na neskoršej obrazovke. Ak nezačiarknete, zareaguje na každú zmenu.",
+          "add_debounce": "Začiarknite pre pridanie doby vychladnutia po každom vynútení: keď pravidlo vynúti cieľ, pozdrží ďalšie vynútenia na tomto cieli po dobu, ktorú nastavíte na neskoršej obrazovke, a po skončení okna cieľ ešte raz skontroluje. Prvé vynútenie to neodkladá — na to použite oneskorenie. Ak nezačiarknete, zareaguje na každú zmenu.",
           "verify_enabled": "Začiarknite pre potvrdenie, že cieľ po vynútení naozaj dosiahol požadovaný stav. Pravidlo sleduje vlastnú zmenu stavu zariadenia (zvyčajne do sekundy) a pokračuje vo vynucovaní, kým sa stav neusadí, ak zariadenie príkaz prijalo, no nič sa nezmenilo; niekoľkosekundový termín slúži len ako záchranná poistka pre mlčanlivé zariadenie. Cieľ, ktorý sa nikdy neobnoví, ochrana proti slučkám automaticky potlačí a potom to skúsi znova. Zobrazuje sa iba pri pravidlách v stavovom režime."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Oneskorenie musí byť celé číslo od 0 do 86400 sekúnd (24 h).",
       "invalid_rate": "Maximálny počet vynútení za minútu musí byť celé číslo od 1 do 600.",
       "target_in_triggers": "Cieľový stav nemôže byť zároveň spúšťacím stavom — vytvorilo by to vynucovaciu slučku.",
-      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače ani ciele.",
+      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače, ciele ani stavy podmienok.",
       "incomplete_flag": "Musí byť nastavená entita podmienky aj požadovaný stav.",
       "safety_not_acknowledged": "Na pokračovanie musíte potvrdiť bezpečnostné riziko.",
       "name_already_exists": "Pravidlo s týmto názvom už existuje.",
       "invalid_rgb_color": "Farba RGB musí byť zoznamom troch hodnôt od 0 do 255.",
       "invalid_color_temp_kelvin": "Teplota farby musí byť od 2000 K do 6500 K.",
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
-      "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom. Vyberte inú zdrojovú entitu.",
-      "attribute_invalid_for_target": "Tento atribút nie je podporovaný žiadnou z domén cieľových entít.",
+      "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
+      "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
-      "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Napíšte názov atribútu alebo sa vráťte späť a namiesto toho čítajte stav."
+      "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."
     },
     "abort": {
       "single_instance_allowed": "Konfigurovať možno iba jeden rozbočovač Entity Guard.",
-      "name_already_exists": "Pravidlo s týmto názvom už existuje.",
       "already_configured": "Toto pravidlo je už nakonfigurované."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Overiť, či vynútenie zabralo"
         },
         "data_description": {
-          "debounce_enabled": "Začiarknite pre ignorovanie rýchlych zmien tam a späť. Pravidlo zareaguje iba vtedy, ak spúšťač zostane rovnaký po dobu okna potlačenia zákmitov nastaveného nižšie. Ak nezačiarknete, zareaguje na každú zmenu.",
+          "debounce_enabled": "Začiarknite pre pridanie doby vychladnutia po každom vynútení: keď pravidlo vynúti cieľ, pozdrží ďalšie vynútenia na tomto cieli po dobu okna potlačenia zákmitov nastaveného nižšie a po skončení okna cieľ ešte raz skontroluje. Prvé vynútenie to neodkladá — na to použite oneskorenie. Ak nezačiarknete, zareaguje na každú zmenu.",
           "debounce_seconds": "Okno v sekundách. Min 0, max 86400 (24 h).",
           "rate_limit_enabled": "Začiarknite pre ponechanie ochrany proti slučkám zapnutej (odporúčané). Zrušte začiarknutie pre jej vypnutie pre toto pravidlo — nekontrolovateľné slučky nebudú automaticky zastavené.",
           "max_enforcements_per_minute": "Koľko vynútení za minútu je povolených predtým, ako sa pravidlo automaticky potlačí na 15 minút. Min 1, max 600. Ignoruje sa, keď je ochrana proti slučkám vyššie nezačiarknutá.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Cieľový stav nemôže byť prázdny.",
       "invalid_threshold": "Prah a cieľová hodnota musia byť číselné.",
       "invalid_delay": "Oneskorenie musí byť celé číslo od 0 do 86400 sekúnd (24 h).",
-      "invalid_rate": "Maximálny počet vynútení za minútu musí byť celé číslo od 1 do 600.",
       "target_in_triggers": "Cieľový stav nemôže byť zároveň spúšťacím stavom — vytvorilo by to vynucovaciu slučku.",
-      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače ani ciele.",
+      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače, ciele ani stavy podmienok.",
       "incomplete_flag": "Musí byť nastavená entita podmienky aj požadovaný stav.",
       "safety_not_acknowledged": "Na pokračovanie musíte potvrdiť bezpečnostné riziko.",
       "name_already_exists": "Pravidlo s týmto názvom už existuje.",
       "invalid_rgb_color": "Farba RGB musí byť zoznamom troch hodnôt od 0 do 255.",
       "invalid_color_temp_kelvin": "Teplota farby musí byť od 2000 K do 6500 K.",
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
-      "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom. Vyberte inú zdrojovú entitu.",
-      "attribute_invalid_for_target": "Tento atribút nie je podporovaný žiadnou z domén cieľových entít.",
+      "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
+      "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
-      "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Napíšte názov atribútu alebo sa vráťte späť a namiesto toho čítajte stav."
+      "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."
     },
     "abort": {
-      "name_already_exists": "Pravidlo s týmto názvom už existuje.",
       "hub_no_options": "Rozbočovač Entity Guard nemá žiadne upraviteľné možnosti."
     }
   },
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Chyba",
-        "disabled": "Zakázané",
-        "master_disabled": "Hlavný vypnutý",
-        "suppressed": "Potlačené",
-        "enforcing": "Vynucuje sa",
-        "cooldown": "Vychladnutie",
-        "armed": "Aktivované",
-        "conditional": "Čaká na podmienky",
-        "starting": "Spúšťa sa",
-        "pending": "Čoskoro vynúti",
-        "verifying": "Overuje sa"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Pevný stav",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Stav"
+        "name": "Stav",
+        "state": {
+          "error": "Chyba",
+          "disabled": "Zakázané",
+          "master_disabled": "Hlavný vypnutý",
+          "suppressed": "Potlačené",
+          "enforcing": "Vynucuje sa",
+          "cooldown": "Vychladnutie",
+          "armed": "Aktivované",
+          "conditional": "Čaká na podmienky",
+          "starting": "Spúšťa sa",
+          "pending": "Čoskoro vynúti",
+          "verifying": "Overuje sa"
+        }
       },
       "last_enforced": {
         "name": "Posledné vynútenie"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Zostávajúce vychladnutie"
       },
+      "cooldown_ends": {
+        "name": "Koniec vychladnutia"
+      },
       "safety_status": {
-        "name": "Bezpečnostný stav"
+        "name": "Bezpečnostný stav",
+        "state": {
+          "acknowledged": "Potvrdené",
+          "not_acknowledged": "Nepotvrdené"
+        }
       },
       "suppressed_until": {
         "name": "Potlačené do"
@@ -569,8 +573,8 @@
       "description": "Pravidlo „{rule}“ bolo migrované z predbežného režimu sledovania na dynamický stav, no nemá žiadnu zdrojovú entitu a nebude vynucovať. Odstráňte ho a vytvorte znova s vybranou zdrojovou entitou."
     },
     "target_entity_missing": {
-      "title": "Chýbajúca cieľová entita v pravidle „{rule_name}“",
-      "description": "Nasledujúce cieľové entity už neexistujú, no pravidlo sa na ne stále odkazuje: {missing_entities}. Pravidlo na nich už nemôže vynucovať stav (premenovaním alebo odstránením cieľa pravidlo sleduje neexistujúcu entitu). Problém vyriešite aktualizáciou alebo odstránením pravidla."
+      "title": "Chýbajúca entita v pravidle „{rule_name}“",
+      "description": "Nasledujúce entity použité v pravidle už neexistujú: {missing_entities}. Ak sa cieľ alebo zdroj premenuje či odstráni, pravidlo ďalej sleduje neexistujúcu entitu a už nemôže vynucovať stav. Problém vyriešite aktualizáciou alebo odstránením pravidla."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Pravidlo overilo, že cieľ dosiahol požadovaný stav",
       "unreachable": "Pravidlo nedokázalo dosiahnuť požadovaný stav cieľa",
       "cancelled": "Pravidlo opustilo overovací cyklus (podmienka sa zmenila)",
-      "suppressed": "Pravidlo potlačilo vynucovanie (ochrana proti slučkám)"
+      "suppressed": "Pravidlo bolo ručne potlačené (služba, karta alebo núdzové zastavenie)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: pravidlo potlačilo vynucovanie (ochrana proti slučkám)",
-      "description": "Spustí sa, keď pravidlo potlačí vynucovanie na ochranu proti slučke.",
+      "name": "Entity Guard: pravidlo bolo ručne potlačené (služba, karta alebo núdzové zastavenie)",
+      "description": "Spustí sa, keď je pravidlo ručne potlačené: službou entity_guard.suppress, tlačidlom potlačenia na karte alebo núdzovým zastavením. Automatické potlačenie po slučke vynucovania namiesto toho spustí spúšťač loop_detected („pravidlo zistilo slučku vynucovania“).",
       "fields": {
         "config_entry_id": {
           "name": "Pravidlo (ponechajte prázdne pre ľubovoľné pravidlo)",
