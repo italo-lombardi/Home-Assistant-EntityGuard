@@ -2366,3 +2366,27 @@ async def test_follow_mover_heading_away_ignoring_command_is_sent_once(
         await harness.settle()
     assert len(harness.calls) == 1
     assert loops == []
+
+
+async def test_follow_stuck_mover_source_flip_is_a_new_demand(harness, freezer):
+    """The once-per-episode guard is keyed by direction too: a cover wedged in
+    `opening` (desired on, nudged once) gets exactly one close_cover when the
+    source flips off mid-episode, then none per tick."""
+    hass = harness.hass
+    _native_service(harness, "cover", "open_cover", "opening")
+    _native_service(harness, "cover", "close_cover", None)  # deaf
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness, freezer, COVER, "closed", verify_enabled=False, **FOLLOW_RULE
+    )
+    await _tick(harness, freezer, 130)
+    hass.states.async_set(COVER, "opening", {"current_position": 50})
+    await harness.settle()
+    assert [c.service for c in harness.calls] == ["open_cover", "open_cover"]
+    await _set(harness, SOURCE, "off")
+    for pos in range(10):
+        await _tick(harness, freezer, 2)
+        hass.states.async_set(COVER, "opening", {"current_position": 51 + pos})
+        await harness.settle()
+    closes = [c for c in harness.calls if c.service == "close_cover"]
+    assert len(closes) == 1

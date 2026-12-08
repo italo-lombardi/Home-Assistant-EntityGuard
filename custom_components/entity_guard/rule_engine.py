@@ -152,7 +152,7 @@ class RuleEngine:
         # position ticks gets ONE nudge per episode, not one per tick (which
         # would trip loop protection). ponytail: one entry per target, never
         # pruned; bounded by the rule's target count.
-        self._stuck_resent: dict[str, datetime] = {}
+        self._stuck_resent: dict[str, tuple[datetime, str]] = {}
         self._startup_complete = False
         self._is_unloaded: bool = False
         # unsupported_domain / unsupported_state repair ids this rule raised; the
@@ -974,7 +974,9 @@ class RuleEngine:
             # Moving away, or stuck past the cap: send once per transit episode
             # (a real state flip starts a new one; attribute-only ticks don't
             # change last_changed), never once per position tick.
-            return self._stuck_resent.get(entity_id) != new_state.last_changed, None
+            # Keyed by direction too: a source flip mid-episode is a new demand.
+            sent = (new_state.last_changed, "on" if desired_on else "off")
+            return self._stuck_resent.get(entity_id) != sent, None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None
 
@@ -1949,9 +1951,11 @@ class RuleEngine:
                 return
 
             domain, service, data = service_call
+            # Recorded before the call: a failed send still uses the episode's
+            # one send (no per-tick retry storm into sticky ERROR).
             live = self._hass.states.get(entity_id)
-            if live is not None and _transit_cap(domain, live.state) is not None:
-                self._stuck_resent[entity_id] = live.last_changed
+            if live is not None and state_override is not None:
+                self._stuck_resent[entity_id] = (live.last_changed, state_override)
             if (
                 forced
                 and not is_corrective
