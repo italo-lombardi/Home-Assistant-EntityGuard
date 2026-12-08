@@ -2223,3 +2223,26 @@ async def test_cooldown_recheck_skipped_while_verify_pending(harness, freezer):
     await _tick(harness, freezer, 2)  # 6 s: verify deadline → one corrective
     assert len(harness.calls) == 2
     assert harness.engine._verify_sent[TARGET] == 2
+
+
+async def test_follow_cover_stuck_opening_past_cap_is_recommanded(harness, freezer):
+    """A follow target still `opening` past its TRANSIT cap (120 s) counts as
+    stuck: the next state event is judged normally and re-commanded."""
+    hass = harness.hass
+    _native_service(harness, "cover", "open_cover", "opening")
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness, freezer, COVER, "closed", verify_enabled=False, **FOLLOW_RULE
+    )
+    assert len(harness.calls) == 1
+    await _tick(harness, freezer, 60)
+    hass.states.async_set(COVER, "opening", {"current_position": 40})
+    await harness.settle()
+    assert len(harness.calls) == 1  # inside the cap: still moving
+    await _tick(harness, freezer, 61)
+    hass.states.async_set(COVER, "opening", {"current_position": 41})
+    await harness.settle()
+    # 121 s in `opening`: stuck → judged normally and re-commanded (the stub
+    # answers `opening` again, so a still-stuck mover keeps being re-sent,
+    # bounded by the rate limit, like any never-reached target).
+    assert len(harness.calls) >= 2
