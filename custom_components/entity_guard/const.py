@@ -199,6 +199,18 @@ TRANSIT_STATES: dict[str, tuple[frozenset[str], int]] = {
     "lawn_mower": (frozenset({"returning"}), 600),
 }
 
+# Direction each TRANSIT state heads in follow (dynamic_state) on/off terms:
+# opening/unlocking head ON (open / unlocked), closing/locking/returning head OFF
+# (closed / locked / docked). A follow target moving toward desired is not a
+# violation. Lockstep with TRANSIT_STATES (tests/test_const.py).
+TRANSIT_HEADING_ON: dict[str, bool] = {
+    "opening": True,
+    "unlocking": True,
+    "closing": False,
+    "locking": False,
+    "returning": False,
+}
+
 # Self-heal ceiling. A verify-enabled target that exhausts VERIFY_MAX_ATTEMPTS
 # re-enters the counted enforcing cycle instead of dead-ending. After this many
 # consecutive full exhaustions with no real recovery, trip loop protection

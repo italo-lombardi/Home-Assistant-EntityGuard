@@ -2111,3 +2111,115 @@ async def test_lawn_mower_returning_has_600s_cap(harness, freezer):
         await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
     assert len(harness.calls) == 1 + VERIFY_MAX_ATTEMPTS
     assert len(harness.events[EVENT_UNREACHABLE]) == 1
+
+
+# ---------------------------------------------------------------------------
+# PR #88 review M1: a FOLLOW target moving toward desired (F-002 native lock /
+# cover / valve / vacuum services x TRANSIT_STATES) is not a violation. Before
+# the fix every transit state event re-sent the command (a moving bolt / door
+# hit again each tick) and a normal garage-door open tripped loop protection.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("verify", [False, True])
+async def test_follow_lock_unlocking_is_not_recommanded(harness, freezer, verify):
+    hass = harness.hass
+    _native_service(harness, "lock", "unlock", "unlocking")
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness, freezer, LOCK, "locked", verify_enabled=verify, **FOLLOW_RULE
+    )
+    assert len(harness.calls) == 1  # grace-end sweep: locked vs on → unlock
+    await _set(harness, LOCK, "unlocking")  # a plain transit event
+    assert len(harness.calls) == 1, "bolt already moving must not be re-commanded"
+    await _set(harness, LOCK, "unlocked")
+    assert len(harness.calls) == 1
+
+
+@pytest.mark.parametrize("verify", [False, True])
+async def test_follow_cover_opening_ticks_never_trip_loop_protection(
+    harness, freezer, verify
+):
+    from custom_components.entity_guard.const import EVENT_LOOP_DETECTED
+
+    hass = harness.hass
+    loops: list[Any] = []
+    hass.bus.async_listen(EVENT_LOOP_DETECTED, callback(lambda e: loops.append(e)))
+    _native_service(harness, "cover", "open_cover", "opening")
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness,
+        freezer,
+        COVER,
+        "closed",
+        verify_enabled=verify,
+        max_enforcements_per_minute=10,
+        **FOLLOW_RULE,
+    )
+    assert len(harness.calls) == 1
+    for pos in range(1, 16):  # 15 position ticks while still opening
+        hass.states.async_set(COVER, "opening", {"current_position": pos * 6})
+        await harness.settle()
+    assert len(harness.calls) == 1
+    assert loops == []
+    assert harness.engine.current_status() != "suppressed"
+    await _set(harness, COVER, "open")
+    assert len(harness.calls) == 1
+
+
+async def test_follow_cover_moving_away_from_desired_is_enforced(harness, freezer):
+    hass = harness.hass
+    _native_service(harness, "cover", "open_cover", None)
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness, freezer, COVER, "open", verify_enabled=False, **FOLLOW_RULE
+    )
+    assert harness.calls == []
+    await _set(harness, COVER, "closing")  # heading OFF while desired ON
+    assert [c.service for c in harness.calls] == ["open_cover"]
+
+
+async def test_follow_vacuum_returning_with_desired_off_is_not_recommanded(
+    harness, freezer
+):
+    hass = harness.hass
+    _native_service(harness, "vacuum", "return_to_base", "returning")
+    hass.states.async_set(SOURCE, "off")
+    await _transit_rule(
+        harness, freezer, VACUUM, "cleaning", verify_enabled=False, **FOLLOW_RULE
+    )
+    assert len(harness.calls) == 1  # cleaning vs off → return_to_base
+    for _ in range(5):
+        await _set(harness, VACUUM, "returning")
+        hass.states.async_set(VACUUM, "returning", {"battery_level": 50})
+        await harness.settle()
+    assert len(harness.calls) == 1
+
+
+async def test_transit_target_compliance_is_null_while_moving(harness, freezer):
+    hass = harness.hass
+    _native_service(harness, "cover", "open_cover", "opening")
+    hass.states.async_set(SOURCE, "on")
+    await _transit_rule(
+        harness, freezer, COVER, "closed", verify_enabled=False, **FOLLOW_RULE
+    )
+    assert harness.engine.target_compliance() == {COVER: None}
+    await _set(harness, COVER, "open")
+    assert harness.engine.target_compliance() == {COVER: True}
+
+
+async def test_cooldown_recheck_skipped_while_verify_pending(harness, freezer):
+    """PR #88 review m1: debounce (3 s) shorter than the verify window (5 s): the
+    cooldown-end re-check must not send an extra command while the verify cycle
+    owns the entity, so the reported attempts stay true."""
+    _native_service(harness, "light", "turn_off", None)  # deaf
+    await _transit_rule(
+        harness, freezer, TARGET, "off", debounce_enabled=True, debounce_seconds=3
+    )
+    await _set(harness, TARGET, "on")
+    assert len(harness.calls) == 1
+    await _tick(harness, freezer, 4)  # cooldown ended at 3 s, verify pending
+    assert len(harness.calls) == 1
+    await _tick(harness, freezer, 2)  # 6 s: verify deadline → one corrective
+    assert len(harness.calls) == 2
+    assert harness.engine._verify_sent[TARGET] == 2

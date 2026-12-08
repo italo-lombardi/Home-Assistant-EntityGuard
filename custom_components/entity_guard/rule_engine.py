@@ -78,6 +78,7 @@ from .const import (
     STATUS_STARTING,
     STATUS_SUPPRESSED,
     STATUS_VERIFYING,
+    TRANSIT_HEADING_ON,
     TRANSIT_STATES,
     VERIFY_DELAY_SECONDS,
     VERIFY_MAX_ATTEMPTS,
@@ -953,6 +954,12 @@ class RuleEngine:
         domain = entity_id.split(".", 1)[0]
         if _never_reached(domain, new_state.state):
             return True, None
+        if _transit_cap(domain, new_state.state) is not None:
+            # Still moving (opening / unlocking / returning, ...): heading toward
+            # desired is not a violation. Re-sending on every transit tick would
+            # hit a moving door / bolt and trip loop protection. Heading away is.
+            # Under verify the transit hold (_target_transit_cap) still applies.
+            return (TRANSIT_HEADING_ON[new_state.state] != desired_on), None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None
 
@@ -1154,7 +1161,12 @@ class RuleEngine:
             # owns the enabled / master / startup-grace / suppression / conditions
             # gates. Only for a current target: a cooldown restored for an entity
             # an options edit removed from the rule must never be commanded.
-            if _eid in self._config.target_entities:
+            # A pending verify cycle owns the entity: its deadline re-judges it,
+            # and an extra command here would skew the reported attempts.
+            if (
+                _eid in self._config.target_entities
+                and _eid not in self._pending_verifications
+            ):
                 self._schedule_eval_task(_eid, self._hass.states.get(_eid))
 
         # HassJob(cancel_on_shutdown): test-harness lingering-timer tolerance; the
@@ -2964,6 +2976,8 @@ class RuleEngine:
                     float(value)
                 except (TypeError, ValueError):
                     return None
+        if self._target_transit_cap(entity_id, st) is not None:
+            return None  # still moving: neither compliant nor violating yet
         triggered, skip_reason = self._trigger_decision(entity_id, st)
         if skip_reason is not None:
             return None

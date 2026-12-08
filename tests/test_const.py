@@ -164,3 +164,14 @@ def test_domain_on_states_subset_of_dropdown_options() -> None:
     for domain, on_states in DOMAIN_ON_STATES.items():
         missing = on_states - set(DOMAIN_STATE_OPTIONS[domain])
         assert not missing, f"{domain}: {sorted(missing)} not in DOMAIN_STATE_OPTIONS"
+
+
+def test_transit_heading_covers_every_transit_state():
+    """Lockstep: every TRANSIT_STATES state has a follow heading (PR #88 M1)."""
+    from custom_components.entity_guard.const import (
+        TRANSIT_HEADING_ON,
+        TRANSIT_STATES,
+    )
+
+    states = {s for st, _cap in TRANSIT_STATES.values() for s in st}
+    assert states == set(TRANSIT_HEADING_ON)
