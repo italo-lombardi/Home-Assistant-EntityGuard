@@ -147,6 +147,12 @@ class RuleEngine:
         # lifecycle: populated at arm, cleared wherever a cycle resolves/drops.
         self._forced_verifications: set[str] = set()
         self._consecutive_exhaustions: dict[str, int] = {}
+        # Follow target stuck past its transit cap: last_changed of the transit
+        # episode we already re-sent, so a long-but-healthy mover reporting
+        # position ticks gets ONE nudge per episode, not one per tick (which
+        # would trip loop protection). ponytail: one entry per target, never
+        # pruned; bounded by the rule's target count.
+        self._stuck_resent: dict[str, datetime] = {}
         self._startup_complete = False
         self._is_unloaded: bool = False
         # unsupported_domain / unsupported_state repair ids this rule raised; the
@@ -963,7 +969,9 @@ class RuleEngine:
             # Under verify the transit hold (_target_transit_cap) still applies.
             if self._moving(entity_id, new_state):
                 return (TRANSIT_HEADING_ON[new_state.state] != desired_on), None
-            return True, None
+            # Stuck: nudge once per transit episode (a real state flip starts a
+            # new one; attribute-only ticks don't change last_changed).
+            return self._stuck_resent.get(entity_id) != new_state.last_changed, None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None
 
@@ -1938,6 +1946,9 @@ class RuleEngine:
                 return
 
             domain, service, data = service_call
+            live = self._hass.states.get(entity_id)
+            if live is not None and _transit_cap(domain, live.state) is not None:
+                self._stuck_resent[entity_id] = live.last_changed
             if (
                 forced
                 and not is_corrective
@@ -2993,6 +3004,10 @@ class RuleEngine:
                     return None
         if self._moving(entity_id, st):
             return None  # still moving: neither compliant nor violating yet
+        if self._config.mode == MODE_DYNAMIC_STATE and _transit_cap(
+            entity_id.split(".", 1)[0], st.state
+        ):
+            return False  # follow mover stuck past its cap (nudged once): ⚠
         triggered, skip_reason = self._trigger_decision(entity_id, st)
         if skip_reason is not None:
             return None

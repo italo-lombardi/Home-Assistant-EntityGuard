@@ -2272,3 +2272,66 @@ async def test_follow_stuck_heading_off_past_cap_is_recommanded(harness, freezer
     hass.states.async_set(VACUUM, "returning", {"battery_level": 39})
     await harness.settle()
     assert len(harness.calls) >= 2  # 610 s in `returning`: stuck → re-commanded
+
+
+@pytest.mark.parametrize("verify", [False, True])
+async def test_follow_slow_mover_past_cap_is_nudged_once_not_per_tick(
+    harness, freezer, verify
+):
+    """A healthy slow blind (200 s `closing`, position tick every 5 s, rate limit
+    10/min) past the 120 s cap gets ONE re-send per transit episode, never a
+    per-tick stream that trips loop protection and suppresses the rule."""
+    from custom_components.entity_guard.const import EVENT_LOOP_DETECTED
+
+    hass = harness.hass
+    loops: list[Any] = []
+    hass.bus.async_listen(EVENT_LOOP_DETECTED, callback(lambda e: loops.append(e)))
+    _native_service(harness, "cover", "close_cover", None)
+    hass.states.async_set(SOURCE, "off")
+    await _transit_rule(
+        harness,
+        freezer,
+        COVER,
+        "open",
+        verify_enabled=verify,
+        max_enforcements_per_minute=10,
+        **FOLLOW_RULE,
+    )
+    assert len(harness.calls) == 1
+    await _set(harness, COVER, "closing")
+    for pos in range(40):  # 200 s of ticks
+        await _tick(harness, freezer, 5)
+        hass.states.async_set(COVER, "closing", {"current_position": 100 - pos})
+        await harness.settle()
+    trigger_sends = [c for c in harness.calls if c.service == "close_cover"]
+    assert loops == []
+    assert harness.engine.current_status() != "suppressed"
+    assert harness.engine.target_compliance() == {COVER: False}  # stuck: ⚠
+    if not verify:
+        assert len(trigger_sends) == 2  # initial + one nudge past the cap
+    await _set(harness, COVER, "closed")
+    assert harness.engine.target_compliance() == {COVER: True}
+
+
+async def test_follow_stuck_mover_reflip_starts_new_episode(harness, freezer):
+    hass = harness.hass
+    _native_service(harness, "cover", "close_cover", None)
+    hass.states.async_set(SOURCE, "off")
+    await _transit_rule(
+        harness, freezer, COVER, "open", verify_enabled=False, **FOLLOW_RULE
+    )
+    await _set(harness, COVER, "closing")
+    await _tick(harness, freezer, 130)
+    hass.states.async_set(COVER, "closing", {"current_position": 50})
+    await harness.settle()
+    assert len(harness.calls) == 2  # first nudge
+    hass.states.async_set(COVER, "closing", {"current_position": 49})
+    await harness.settle()
+    assert len(harness.calls) == 2  # same episode: no second nudge
+    await _set(harness, COVER, "stopped")  # real flip ends the episode
+    await _set(harness, COVER, "closing")
+    await _tick(harness, freezer, 130)
+    hass.states.async_set(COVER, "closing", {"current_position": 30})
+    await harness.settle()
+    assert harness.calls[-1].service == "close_cover"
+    assert len([c for c in harness.calls if c.service == "close_cover"]) >= 3
