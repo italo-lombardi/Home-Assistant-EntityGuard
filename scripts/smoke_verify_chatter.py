@@ -145,6 +145,16 @@ def main() -> int:
         # --- Leg B: rate limit 10/min → loop_detected(rate_limit) --------------
         set_rate_limit_via_options(token, entry_id, 10)
         sv.status_sensor_for(token, slug)
+        # Leg A's enforcements are still inside the persisted 60 s rate window,
+        # so the grace-end sweep would trip the 10/min limit at once (armed for a
+        # few ms, then suppressed). Clear History empties the window: leg B then
+        # measures its own chatter. Reload is done, grace is still running.
+        sf.api(
+            token,
+            "POST",
+            "/api/services/entity_guard/clear_history",
+            {"rule_id": name},
+        )
         sf.check(
             "rule left startup grace (armed, leg B)",
             sf.wait_for_armed(token, "fixed_state", [TARGET]),
