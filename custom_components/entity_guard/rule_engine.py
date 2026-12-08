@@ -967,10 +967,13 @@ class RuleEngine:
             # Past the cap (last_changed ignores attribute-only ticks) the mover
             # is stuck and never reached in EITHER direction → re-commanded.
             # Under verify the transit hold (_target_transit_cap) still applies.
-            if self._moving(entity_id, new_state):
-                return (TRANSIT_HEADING_ON[new_state.state] != desired_on), None
-            # Stuck: nudge once per transit episode (a real state flip starts a
-            # new one; attribute-only ticks don't change last_changed).
+            if self._moving(entity_id, new_state) and (
+                TRANSIT_HEADING_ON[new_state.state] == desired_on
+            ):
+                return False, None
+            # Moving away, or stuck past the cap: send once per transit episode
+            # (a real state flip starts a new one; attribute-only ticks don't
+            # change last_changed), never once per position tick.
             return self._stuck_resent.get(entity_id) != new_state.last_changed, None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None

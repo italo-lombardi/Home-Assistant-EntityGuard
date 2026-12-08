@@ -2335,3 +2335,34 @@ async def test_follow_stuck_mover_reflip_starts_new_episode(harness, freezer):
     await harness.settle()
     assert harness.calls[-1].service == "close_cover"
     assert len([c for c in harness.calls if c.service == "close_cover"]) >= 3
+
+
+async def test_follow_mover_heading_away_ignoring_command_is_sent_once(
+    harness, freezer
+):
+    """Desired closed, a gate keeps `opening` (local override ignores close) with
+    position ticks: one close per transit episode, not one per tick."""
+    from custom_components.entity_guard.const import EVENT_LOOP_DETECTED
+
+    hass = harness.hass
+    loops: list[Any] = []
+    hass.bus.async_listen(EVENT_LOOP_DETECTED, callback(lambda e: loops.append(e)))
+    _native_service(harness, "cover", "close_cover", None)  # ignored
+    hass.states.async_set(SOURCE, "off")
+    await _transit_rule(
+        harness,
+        freezer,
+        COVER,
+        "closed",
+        verify_enabled=False,
+        max_enforcements_per_minute=10,
+        **FOLLOW_RULE,
+    )
+    assert harness.calls == []
+    await _set(harness, COVER, "opening")
+    for pos in range(20):
+        await _tick(harness, freezer, 2)
+        hass.states.async_set(COVER, "opening", {"current_position": pos * 5})
+        await harness.settle()
+    assert len(harness.calls) == 1
+    assert loops == []
