@@ -954,10 +954,7 @@ class RuleEngine:
         domain = entity_id.split(".", 1)[0]
         if _never_reached(domain, new_state.state):
             return True, None
-        cap = _transit_cap(domain, new_state.state)
-        if cap is not None and (
-            dt_util.utcnow() - new_state.last_changed < timedelta(seconds=cap)
-        ):
+        if self._moving(entity_id, new_state):
             # Still moving (opening / unlocking / returning, ...): heading toward
             # desired is not a violation. Re-sending on every transit tick would
             # hit a moving door / bolt and trip loop protection. Heading away is.
@@ -1371,6 +1368,17 @@ class RuleEngine:
             return False
         triggered, _skip = self._trigger_decision(entity_id, current)
         return not triggered
+
+    def _moving(self, entity_id: str, state: Any) -> bool:
+        """True while `state` is a TRANSIT state entered less than its cap ago.
+
+        last_changed ignores attribute-only ticks, so past the cap the mover is
+        stuck and judged normally (trigger decision + compliance agree).
+        """
+        cap = self._target_transit_cap(entity_id, state)
+        return cap is not None and (
+            dt_util.utcnow() - state.last_changed < timedelta(seconds=cap)
+        )
 
     def _target_transit_cap(self, entity_id: str, state: Any) -> int | None:
         """Transit cap (s) when `state` is a mid-move TRANSIT state, else None.
@@ -2981,7 +2989,7 @@ class RuleEngine:
                     float(value)
                 except (TypeError, ValueError):
                     return None
-        if self._target_transit_cap(entity_id, st) is not None:
+        if self._moving(entity_id, st):
             return None  # still moving: neither compliant nor violating yet
         triggered, skip_reason = self._trigger_decision(entity_id, st)
         if skip_reason is not None:

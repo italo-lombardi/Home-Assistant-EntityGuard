@@ -2239,7 +2239,10 @@ async def test_follow_cover_stuck_opening_past_cap_is_recommanded(harness, freez
     hass.states.async_set(COVER, "opening", {"current_position": 40})
     await harness.settle()
     assert len(harness.calls) == 1  # inside the cap: still moving
+    assert harness.engine.target_compliance() == {COVER: None}
     await _tick(harness, freezer, 61)
+    # Past the cap compliance agrees with the trigger decision: stuck → ⚠.
+    assert harness.engine.target_compliance() == {COVER: False}
     hass.states.async_set(COVER, "opening", {"current_position": 41})
     await harness.settle()
     # 121 s in `opening`: stuck → judged normally and re-commanded (the stub
