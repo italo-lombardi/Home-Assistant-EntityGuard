@@ -368,6 +368,33 @@ async def test_dynamic_rgb_off_light_is_null(hass: HomeAssistant, unload):
     assert _compliance(hass, status) == {"light.strip": False}
 
 
+async def test_dynamic_rgb_on_light_missing_attribute_is_null(
+    hass: HomeAssistant, unload
+):
+    """Q4: an ON light that publishes no rgb_color (e.g. it is in colour-temp mode)
+    can't be judged → null, not a false ⚠. Only the value-is-None guard covers
+    this: a colour attribute skips the numeric check, and the trigger decision
+    alone would call the missing colour non-compliant."""
+    await _set(hass, "input_text.colour", "on", rgb_color=[255, 0, 0])
+    await _set(hass, "light.strip", "on")  # on, but no rgb_color attribute
+    _, status = await _setup_rule(
+        hass,
+        target_entities=["light.strip"],
+        mode="dynamic_attribute",
+        attribute="rgb_color",
+        source_entity="input_text.colour",
+        source_value_from="attribute",
+        source_attribute="rgb_color",
+    )
+    assert _compliance(hass, status) == {"light.strip": None}
+
+    # Once it publishes the colour it is judged again.
+    await _set(hass, "light.strip", "on", rgb_color=[0, 255, 0])
+    assert _compliance(hass, status) == {"light.strip": False}
+    await _set(hass, "light.strip", "on", rgb_color=[255, 0, 0])
+    assert _compliance(hass, status) == {"light.strip": True}
+
+
 async def test_source_is_target_skip_is_null(hass: HomeAssistant, unload):
     """A decision skip reason (dynamic source listed as its own target →
     source_is_target) is 'not judged' → null, never ✓."""

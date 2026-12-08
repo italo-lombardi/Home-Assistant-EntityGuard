@@ -41,6 +41,7 @@ from custom_components.entity_guard.const import (
     MODE_DYNAMIC_STATE,
     MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
+    SOURCE_VALUE_FROM_ATTRIBUTE,
     SOURCE_VALUE_FROM_STATE,
 )
 
@@ -485,3 +486,69 @@ async def test_edit_entities_removed_safety_domain_is_pruned_and_reasked(
         res["flow_id"], {CONF_TARGET_ENTITIES: ["cover.garage", "lock.front"]}
     )
     assert res["step_id"] == "edit_safety"
+
+
+async def test_failed_redirect_submit_does_not_repeat_base_error(hass: HomeAssistant):
+    # The "stored attribute unsupported" base error explains the redirect on the
+    # FIRST render only. A submit that fails for another reason must show that
+    # reason, not replay the base error (which would also hide the field error).
+    hass.states.async_set("switch.plug", "on")  # a source with no attributes
+    e = _follow_entry(
+        hass, "BriToFanRetry", MODE_DYNAMIC_ATTRIBUTE, **{CONF_ATTRIBUTE: "brightness"}
+    )
+    res = await _open(hass, e, "edit_entities")
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_TARGET_ENTITIES: ["fan.desk"]}
+    )
+    assert res["step_id"] == "edit_dynamic_attribute_params"
+    assert res["errors"] == {"base": "stored_attribute_unsupported"}
+
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"],
+        {
+            CONF_SOURCE_ENTITY: "switch.plug",
+            CONF_ATTRIBUTE: "percentage",
+            CONF_DELAY_SECONDS: 0,
+            CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_ATTRIBUTE,
+        },
+    )
+    assert res["step_id"] == "edit_dynamic_attribute_params"
+    assert res["errors"] == {CONF_SOURCE_VALUE_FROM: "source_has_no_attributes"}
+    assert e.options == {}
+
+
+async def test_edit_entities_fixed_attribute_redirect_clamps_prefill_to_range(
+    hass: HomeAssistant,
+):
+    # brightness 128 (0-255) is not a fan percentage (0-100): the redirect
+    # pre-fill is clamped into the new attribute's range, and the untouched
+    # form saves the in-range values.
+    e = _entry(
+        hass,
+        "FixedBriToFanRange",
+        **{
+            CONF_TARGET_ENTITIES: ["light.bedroom"],
+            CONF_MODE: MODE_FIXED_ATTRIBUTE,
+            CONF_ATTRIBUTE: "brightness",
+            "operator": "lt",
+            "threshold": 200.0,
+            "target_value": 128.0,
+            CONF_DELAY_SECONDS: 0,
+        },
+    )
+    res = await _open(hass, e, "edit_entities")
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_TARGET_ENTITIES: ["fan.desk"]}
+    )
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_ATTRIBUTE: "percentage"}
+    )
+    assert res["step_id"] == "edit_attribute_params"
+    defaults = {k.schema: k.default() for k in res["data_schema"].schema}
+    assert defaults["threshold"] == 100
+    assert defaults["target_value"] == 100
+    res = await hass.config_entries.options.async_configure(res["flow_id"], {})
+    assert res["type"] is FlowResultType.CREATE_ENTRY
+    assert e.options[CONF_ATTRIBUTE] == "percentage"
+    assert e.options["threshold"] == 100
+    assert e.options["target_value"] == 100

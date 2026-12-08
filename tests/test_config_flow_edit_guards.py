@@ -254,7 +254,8 @@ async def test_edit_condition_forbidden_state_rejected(
 
 @pytest.mark.parametrize(
     ("attr", "value", "target_default"),
-    [("rgb_color", [255, 0, 0], 0), ("color_temp_kelvin", 3000, 3000)],
+    # A kelvin 3000 target is a real number, but not a brightness: clamped to 255.
+    [("rgb_color", [255, 0, 0], 0), ("color_temp_kelvin", 3000, 255)],
 )
 async def test_edit_color_rule_to_brightness_prefills_numbers(
     hass: HomeAssistant, no_setup, attr: str, value: Any, target_default: Any
@@ -290,7 +291,18 @@ async def test_edit_color_rule_to_brightness_prefills_numbers(
 
 
 @pytest.mark.parametrize(
-    ("value", "expected"), [(128.0, 2000), (128, 2000), (9000, 6500), (3000, 3000)]
+    ("value", "expected"),
+    [
+        (128.0, 2000),
+        (128, 2000),
+        (9000, 6500),
+        (3000, 3000),
+        # A non-finite stored number (hand-crafted API call) must not crash the
+        # form: int(nan) raises ValueError, int(inf) OverflowError. Falls back to 2700.
+        (float("nan"), 2700),
+        (float("inf"), 2700),
+        (float("-inf"), 2700),
+    ],
 )
 async def test_edit_numeric_rule_to_kelvin_prefill_clamped(
     hass: HomeAssistant, no_setup, value: Any, expected: int

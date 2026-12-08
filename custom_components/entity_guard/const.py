@@ -188,8 +188,8 @@ VERIFY_MAX_ATTEMPTS = 2
 # Verify-only TRANSIT states: a target still MOVING toward its end state. Under
 # verify it is neither reached (no VERIFIED / fast-confirm) nor a retry trigger
 # (no corrective at the deadline): the cycle waits for the end state, for at most
-# the cap (seconds from the cycle's command). Past the cap it counts as stuck →
-# normal correctives → unreachable. Read only via rule_engine._transit_cap; the
+# the cap (seconds from the cycle's arm, i.e. after the command returns). Past
+# the cap it counts as stuck → normal correctives → unreachable. Read only via rule_engine._transit_cap; the
 # non-verify trigger decision ignores this table. Shape: {domain: (states, cap)}.
 TRANSIT_STATES: dict[str, tuple[frozenset[str], int]] = {
     "cover": (frozenset({"opening", "closing"}), 120),

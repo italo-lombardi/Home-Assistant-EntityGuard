@@ -945,6 +945,7 @@ async def test_suppress_during_corrective_cancels_in_tick(harness):
 
     assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["suppressed"]
     assert TARGET not in harness.engine._pending_verifications
+    assert TARGET not in harness.engine._verify_sent  # post-corrective drop pops it
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
     assert len(harness.calls) == 2
     assert len(harness.events[EVENT_CANCELLED]) == 1
@@ -973,6 +974,7 @@ async def test_exception_during_corrective_leaves_no_stuck_marker(harness):
     assert len(harness.calls) == 2
     assert TARGET not in harness.engine._pending_verifications
     assert TARGET not in harness.engine._verify_attempts
+    assert TARGET not in harness.engine._verify_sent
     assert harness.engine.current_status() not in ("enforcing", "verifying")
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
     assert harness.events[EVENT_VERIFIED] == []
@@ -1603,6 +1605,7 @@ async def test_forced_command_failure_after_supersede_reports_only_skipped(harne
     assert harness.events[EVENT_UNREACHABLE] == []
     assert harness.events[EVENT_CANCELLED] == []
     assert TARGET not in harness.engine._pending_verifications
+    assert TARGET not in harness.engine._verify_sent  # superseded count popped
     assert len(harness.calls) == 2  # automatic enforce + the failed press only
 
 
@@ -1681,6 +1684,57 @@ async def test_forced_no_service_mapping_skip_on_disabled_rule_never_paints_arme
     assert harness.engine.current_status() == "disabled"
 
 
+async def test_forced_color_skip_on_disabled_rule_never_paints_armed(harness):
+    """nit5 sibling: the colour-attribute skip (light off → light_off) on a
+    forced enforce of a disabled rule repaints via _derive_idle_status."""
+    hass = harness.hass
+    hass.states.async_set(TARGET, "off")
+    await harness.setup(
+        mode="fixed_attribute",
+        trigger_states=[],
+        target_state=None,
+        attribute="rgb_color",
+        target_value=[255, 0, 0],
+        verify_enabled=False,
+    )
+    await harness.end_grace()
+    await _disable_rule(harness)
+    seen = _status_recorder(harness)
+
+    await harness.press_test_enforce()
+
+    assert harness.calls == []
+    assert "armed" not in seen, seen
+    assert harness.engine.current_status() == "disabled"
+
+
+async def test_forced_source_value_unavailable_skip_on_disabled_rule_never_paints_armed(
+    harness,
+):
+    """nit5 sibling: dynamic_attribute with an offline source → skip
+    source_value_unavailable on a forced enforce of a disabled rule."""
+    hass = harness.hass
+    hass.states.async_set("input_number.src", "unavailable")
+    hass.states.async_set(TARGET, "on", {"brightness": 10})
+    await harness.setup(
+        mode="dynamic_attribute",
+        source_entity="input_number.src",
+        trigger_states=[],
+        target_state=None,
+        attribute="brightness",
+        verify_enabled=False,
+    )
+    await harness.end_grace()
+    await _disable_rule(harness)
+    seen = _status_recorder(harness)
+
+    await harness.press_test_enforce()
+
+    assert harness.calls == []
+    assert "armed" not in seen, seen
+    assert harness.engine.current_status() == "disabled"
+
+
 # ---------------------------------------------------------------------------
 # TRANSIT (Italo option a) — under verify, a target still MOVING (cover/valve
 # opening/closing, lock locking/unlocking, vacuum/lawn_mower returning) is
@@ -1694,6 +1748,8 @@ async def test_forced_no_service_mapping_skip_on_disabled_rule_never_paints_arme
 COVER = "cover.garage"
 LOCK = "lock.front"
 VACUUM = "vacuum.robo"
+VALVE = "valve.water"
+MOWER = "lawn_mower.m"
 
 
 def _native_service(harness, domain: str, service: str, sets: str | None) -> None:
@@ -1907,3 +1963,151 @@ async def test_follow_lock_target_jammed_is_never_reached(harness, freezer):
     for _ in range(3):
         await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
     assert harness.events[EVENT_VERIFIED] == []
+
+
+# ---------------------------------------------------------------------------
+# TRANSIT hardening (-51 round-4 review): drop reasons win mid-transit, unload
+# mid-transit leaves nothing behind, hold re-arms never double the timer,
+# reverse direction, valve / unlocking / lawn_mower rows of TRANSIT_STATES.
+# ---------------------------------------------------------------------------
+
+
+async def _in_transit_cover(harness, freezer) -> None:
+    _native_service(harness, "cover", "open_cover", "opening")
+    await _transit_rule(
+        harness, freezer, COVER, "open", trigger_states=["closed"], target_state="open"
+    )
+    await _set(harness, COVER, "closed")
+    assert COVER in harness.engine._pending_verifications
+    await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert COVER in harness.engine._pending_verifications  # held, not retried
+
+
+def _cover_cycle_clean(harness) -> None:
+    e = harness.engine
+    assert COVER not in e._pending_verifications
+    assert COVER not in e._verify_sent
+    assert COVER not in e._verify_attempts
+    assert COVER not in e._forced_verifications
+
+
+async def test_disable_mid_transit_cancels_disabled(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    await _disable_rule(harness)
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["disabled"]
+    _cover_cycle_clean(harness)
+    await _tick(harness, freezer, 200)
+    assert len(harness.calls) == 1 and harness.events[EVENT_VERIFIED] == []
+
+
+async def test_master_off_mid_transit_cancels_master_off(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    await harness.master(False)
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["master_off"]
+    _cover_cycle_clean(harness)
+
+
+async def test_suppress_mid_transit_cancels_suppressed(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    await _suppress(harness)
+    await _tick(harness, freezer, VERIFY_DELAY_SECONDS + 1)
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["suppressed"]
+    _cover_cycle_clean(harness)
+    assert len(harness.calls) == 1
+
+
+async def test_offline_mid_transit_cancels_target_offline(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    await _set(harness, COVER, "unavailable")
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["target_offline"]
+    _cover_cycle_clean(harness)
+
+
+async def test_unload_mid_transit_leaves_nothing(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    eng = harness.engine
+    await harness.hass.config_entries.async_unload(harness.rule_entry.entry_id)
+    await harness.hass.async_block_till_done()
+    assert eng._pending_verifications == {} and eng._verify_sent == {}
+    assert eng._verify_attempts == {}
+    await _tick(harness, freezer, 300)
+    assert harness.events[EVENT_CANCELLED] == []
+    assert harness.events[EVENT_VERIFIED] == []
+
+
+async def test_transit_hold_rearms_keep_one_timer_then_verify(harness, freezer):
+    await _in_transit_cover(harness, freezer)
+    for _ in range(10):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert len(harness.engine._pending_verifications) == 1
+    await _set(harness, COVER, "open")
+    assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [1]
+    _cover_cycle_clean(harness)
+    await _tick(harness, freezer, 300)
+    assert len(harness.events[EVENT_VERIFIED]) == 1 and len(harness.calls) == 1
+
+
+async def test_reverse_direction_closing_while_desired_open_holds(harness, freezer):
+    _native_service(harness, "cover", "open_cover", "closing")  # moves WRONG way
+    await _transit_rule(
+        harness, freezer, COVER, "open", trigger_states=["closed"], target_state="open"
+    )
+    await _set(harness, COVER, "closed")
+    for _ in range(5):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert harness.events[EVENT_VERIFIED] == [] and len(harness.calls) == 1
+    await _set(harness, COVER, "open")
+    assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [1]
+
+
+async def test_valve_opening_holds_then_verifies(harness, freezer):
+    _native_service(harness, "valve", "open_valve", "opening")
+    await _transit_rule(
+        harness, freezer, VALVE, "open", trigger_states=["closed"], target_state="open"
+    )
+    await _set(harness, VALVE, "closed")
+    for _ in range(5):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert harness.events[EVENT_VERIFIED] == [] and len(harness.calls) == 1
+    await _set(harness, VALVE, "open")
+    assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [1]
+
+
+async def test_lock_unlocking_ack_is_not_fast_confirmed(harness, freezer):
+    _native_service(harness, "lock", "unlock", "unlocking")
+    await _transit_rule(
+        harness,
+        freezer,
+        LOCK,
+        "unlocked",
+        trigger_states=["locked"],
+        target_state="unlocked",
+    )
+    await _set(harness, LOCK, "locked")
+    for _ in range(5):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert harness.events[EVENT_VERIFIED] == [] and len(harness.calls) == 1
+    await _set(harness, LOCK, "unlocked")
+    assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [1]
+
+
+async def test_lawn_mower_returning_has_600s_cap(harness, freezer):
+    from custom_components.entity_guard.const import VERIFY_MAX_ATTEMPTS
+
+    _native_service(harness, "lawn_mower", "dock", "returning")
+    await _transit_rule(
+        harness,
+        freezer,
+        MOWER,
+        "docked",
+        trigger_states=["mowing"],
+        target_state="docked",
+    )
+    await _set(harness, MOWER, "mowing")
+    for _ in range(300 // VERIFY_DELAY_SECONDS):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert len(harness.calls) == 1 and harness.events[EVENT_UNREACHABLE] == []
+    for _ in range(300 // VERIFY_DELAY_SECONDS + VERIFY_MAX_ATTEMPTS + 2):
+        await _tick(harness, freezer, VERIFY_DELAY_SECONDS)
+    assert len(harness.calls) == 1 + VERIFY_MAX_ATTEMPTS
+    assert len(harness.events[EVENT_UNREACHABLE]) == 1

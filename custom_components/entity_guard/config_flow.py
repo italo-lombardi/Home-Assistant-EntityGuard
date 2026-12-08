@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from typing import Any
 
@@ -18,8 +19,11 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
+    ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
+    ATTR_VOLUME_LEVEL,
     ATTRIBUTE_DISPLAY_NAMES,
     ATTRIBUTES_BY_DOMAIN,
     COLOR_ATTRIBUTES,
@@ -287,6 +291,25 @@ def _number_selector() -> selector.NumberSelector:
     )
 
 
+# Settable range per numeric attribute. A pre-fill carried over from another
+# attribute (brightness 128 -> fan percentage) is clamped into it, like kelvin.
+# temperature is absent on purpose: its range depends on the device.
+_ATTRIBUTE_RANGES: dict[str, tuple[float, float]] = {
+    ATTR_BRIGHTNESS: (0, 255),
+    ATTR_PERCENTAGE: (0, 100),
+    ATTR_VOLUME_LEVEL: (0, 1),
+}
+
+
+def _finite_number(value: Any) -> bool:
+    """True for a real, finite int/float (not bool, NaN or inf)."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
 def _rgb_color_selector() -> selector.ColorRGBSelector:
     return selector.ColorRGBSelector()
 
@@ -424,8 +447,7 @@ def _attribute_schema(
                 MIN_COLOR_TEMP_KELVIN,
                 min(MAX_COLOR_TEMP_KELVIN, int(target_value_default)),
             )
-            if isinstance(target_value_default, (int, float))
-            and not isinstance(target_value_default, bool)
+            if _finite_number(target_value_default)
             else 2700
         )
         schema[vol.Required(CONF_TARGET_VALUE, default=kelvin_default)] = (
@@ -444,9 +466,12 @@ def _attribute_schema(
         )
 
         # A color rule switched to a numeric attribute stores threshold None and a
-        # list/int target: only real numbers pre-fill, else 0 (F-042).
+        # list/int target: only real numbers pre-fill, else 0 (F-042). A number
+        # from another attribute is clamped into this attribute's range.
+        low, high = _ATTRIBUTE_RANGES.get(current_attr or "", (-math.inf, math.inf))
+
         def _num(v: Any) -> Any:
-            return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+            return max(low, min(high, v)) if _finite_number(v) else 0
 
         schema[vol.Required(CONF_THRESHOLD, default=_num(threshold_default))] = (
             _number_selector()
