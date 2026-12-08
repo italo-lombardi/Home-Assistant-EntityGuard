@@ -341,7 +341,7 @@
       "message": "Nessuna regola Entity Guard trovata corrispondente a '{rule_id}'."
     },
     "rule_name_ambiguous": {
-      "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'entry_id della regola."
+      "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'UUID della regola (lo stato del suo sensore «ID regola»)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Elenca regole",
-      "description": "Restituisce la configurazione e lo stato attuale di ogni regola Entity Guard."
+      "description": "Restituisce un riepilogo dello stato di ogni regola Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Cancella cronologia regola",

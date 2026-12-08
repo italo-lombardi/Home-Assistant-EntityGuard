@@ -341,7 +341,7 @@
       "message": "No s'ha trobat cap regla d'Entity Guard que coincideixi amb {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Hi ha diverses regles d'Entity Guard anomenades {rule_id}; feu servir l'entry_id de la regla."
+      "message": "Hi ha diverses regles d'Entity Guard anomenades {rule_id}; feu servir l'UUID de la regla (l'estat del seu sensor «ID de la regla»)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Llista les regles",
-      "description": "Retorna la configuració i l'estat actual de cada regla d'Entity Guard."
+      "description": "Retorna un resum de l'estat de cada regla d'Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Neteja l'historial de la regla",

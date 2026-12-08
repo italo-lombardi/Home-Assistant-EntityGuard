@@ -341,7 +341,7 @@
       "message": "Nerasta jokios Entity Guard taisyklės, atitinkančios {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės entry_id."
+      "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės UUID (jos jutiklio „Taisyklės ID“ būseną)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Išvardyti taisykles",
-      "description": "Grąžinti kiekvienos Entity Guard taisyklės konfigūraciją ir dabartinę būseną."
+      "description": "Grąžinti kiekvienos Entity Guard taisyklės būsenos suvestinę (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Išvalyti taisyklės istoriją",

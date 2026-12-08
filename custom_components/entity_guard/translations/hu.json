@@ -341,7 +341,7 @@
       "message": "Nem található {rule_id} azonosítóhoz illeszkedő Entity Guard szabály."
     },
     "rule_name_ambiguous": {
-      "message": "Több Entity Guard szabály is a(z) {rule_id} nevet viseli; használja helyette a szabály entry_id azonosítóját."
+      "message": "Több Entity Guard szabály is a(z) {rule_id} nevet viseli; használja helyette a szabály UUID-ját (a hozzá tartozó Szabály azonosító érzékelő állapotát)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Szabályok listázása",
-      "description": "Adja vissza minden Entity Guard szabály konfigurációját és jelenlegi állapotát."
+      "description": "Adja vissza minden Entity Guard szabály állapotösszegzését (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Szabály előzményeinek törlése",

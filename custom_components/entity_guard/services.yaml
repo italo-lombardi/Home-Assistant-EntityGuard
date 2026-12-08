@@ -32,7 +32,7 @@ unsuppress:
 
 list_rules:
   name: List rules
-  description: Return the configuration and current status of every Entity Guard rule.
+  description: Return a status summary of every Entity Guard rule (rule_id, name, target_entities, mode, status, enabled, suppressed_until).
 
 clear_history:
   name: Clear rule history

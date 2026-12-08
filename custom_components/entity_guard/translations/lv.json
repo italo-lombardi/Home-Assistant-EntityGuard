@@ -341,7 +341,7 @@
       "message": "Nav atrasts neviens Entity Guard noteikums, kas atbilstu {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Vairākiem Entity Guard noteikumiem ir nosaukums {rule_id}; tā vietā izmantojiet noteikuma entry_id."
+      "message": "Vairākiem Entity Guard noteikumiem ir nosaukums {rule_id}; tā vietā izmantojiet noteikuma UUID (tā sensora “Noteikuma ID” stāvokli)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Uzskaitīt noteikumus",
-      "description": "Atgriezt katra Entity Guard noteikuma konfigurāciju un pašreizējo statusu."
+      "description": "Atgriezt katra Entity Guard noteikuma statusa kopsavilkumu (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Notīrīt noteikuma vēsturi",

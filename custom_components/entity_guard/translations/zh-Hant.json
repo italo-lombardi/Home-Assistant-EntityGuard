@@ -341,7 +341,7 @@
       "message": "找不到符合 {rule_id} 的 Entity Guard 規則。"
     },
     "rule_name_ambiguous": {
-      "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 entry_id。"
+      "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 UUID（即其「規則 ID」感測器的狀態）。"
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "列出規則",
-      "description": "傳回每個 Entity Guard 規則的設定與目前狀態。"
+      "description": "傳回每個 Entity Guard 規則的狀態摘要（rule_id, name, target_entities, mode, status, enabled, suppressed_until）。"
     },
     "clear_history": {
       "name": "清除規則歷史",

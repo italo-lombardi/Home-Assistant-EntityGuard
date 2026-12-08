@@ -341,7 +341,7 @@
       "message": "Não foi encontrada nenhuma regra Entity Guard correspondente a '{rule_id}'."
     },
     "rule_name_ambiguous": {
-      "message": "Há várias regras do Entity Guard com o nome {rule_id}; use o entry_id da regra em vez disso."
+      "message": "Há várias regras do Entity Guard com o nome {rule_id}; use antes o UUID da regra (o estado do respetivo sensor «ID da regra»)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Listar regras",
-      "description": "Devolve a configuração e o estado atual de todas as regras do Entity Guard."
+      "description": "Devolve um resumo do estado de todas as regras do Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Limpar histórico da regra",

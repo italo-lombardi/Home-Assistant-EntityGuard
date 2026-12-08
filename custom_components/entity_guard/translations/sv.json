@@ -341,7 +341,7 @@
       "message": "Ingen Entity Guard-regel som matchar '{rule_id}' hittades."
     },
     "rule_name_ambiguous": {
-      "message": "Flera Entity Guard-regler heter {rule_id}; använd regelns entry_id i stället."
+      "message": "Flera Entity Guard-regler heter {rule_id}; använd regelns UUID i stället (tillståndet för dess Regel-ID-sensor)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Lista regler",
-      "description": "Returnera konfiguration och aktuell status för varje Entity Guard-regel."
+      "description": "Returnera en statusöversikt för varje Entity Guard-regel (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Rensa regelhistorik",

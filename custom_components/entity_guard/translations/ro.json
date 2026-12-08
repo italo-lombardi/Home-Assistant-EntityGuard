@@ -341,7 +341,7 @@
       "message": "Nu a fost găsită nicio regulă Entity Guard care să corespundă cu {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb entry_id-ul regulii."
+      "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb UUID-ul regulii (starea senzorului său „ID regulă”)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Listează regulile",
-      "description": "Returnează configurarea și starea curentă a fiecărei reguli Entity Guard."
+      "description": "Returnează un rezumat al stării fiecărei reguli Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Șterge istoricul regulii",

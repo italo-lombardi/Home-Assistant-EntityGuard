@@ -341,7 +341,7 @@
       "message": "Не е намерено правило на Entity Guard, съответстващо на {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Няколко правила на Entity Guard носят името {rule_id}; използвайте entry_id на правилото вместо това."
+      "message": "Няколко правила на Entity Guard носят името {rule_id}; използвайте вместо това UUID на правилото (състоянието на неговия датчик „Идентификатор на правилото“)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Списък с правила",
-      "description": "Връща конфигурацията и текущия статус на всяко правило на Entity Guard."
+      "description": "Връща обобщение на статуса на всяко правило на Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Изчистване на историята на правило",

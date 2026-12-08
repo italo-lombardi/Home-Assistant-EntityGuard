@@ -86,7 +86,7 @@ def _resolve_engine(hass: HomeAssistant, rule_id: str) -> Any:
     if len(name_matches) > 1:
         raise ServiceValidationError(
             f"Multiple Entity Guard rules are named '{rule_id}'; "
-            "use the rule's entry_id instead",
+            "use the rule's UUID instead (the state of its Rule ID sensor)",
             translation_domain=DOMAIN,
             translation_key="rule_name_ambiguous",
             translation_placeholders={"rule_id": rule_id},

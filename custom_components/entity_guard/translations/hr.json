@@ -341,7 +341,7 @@
       "message": "Nije pronađeno nijedno Entity Guard pravilo koje odgovara {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite entry_id pravila."
+      "message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite UUID pravila (stanje njegova senzora „ID pravila”)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Popiši pravila",
-      "description": "Vraća konfiguraciju i trenutačni status svakog Entity Guard pravila."
+      "description": "Vraća sažetak statusa svakog Entity Guard pravila (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Očisti povijest pravila",

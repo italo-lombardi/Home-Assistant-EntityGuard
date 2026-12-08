@@ -341,7 +341,7 @@
       "message": "Nenašlo sa žiadne pravidlo Entity Guard zodpovedajúce {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Viaceré pravidlá Entity Guard majú názov {rule_id}; použite radšej entry_id pravidla."
+      "message": "Viaceré pravidlá Entity Guard majú názov {rule_id}; použite radšej UUID pravidla (stav jeho senzora „ID pravidla“)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Zoznam pravidiel",
-      "description": "Vráti konfiguráciu a aktuálny stav každého pravidla Entity Guard."
+      "description": "Vráti súhrn stavu každého pravidla Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Vymazať históriu pravidla",

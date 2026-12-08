@@ -341,7 +341,7 @@
       "message": "Ei löytynyt Entity Guard -sääntöä, joka vastaa arvoa {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Useilla Entity Guard -säännöillä on nimi {rule_id}; käytä sen sijaan säännön entry_id-tunnistetta."
+      "message": "Useilla Entity Guard -säännöillä on nimi {rule_id}; käytä sen sijaan säännön UUID-tunnusta (sen Säännön tunnus -anturin tila)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Luettele säännöt",
-      "description": "Palauta jokaisen Entity Guard -säännön määritys ja nykyinen tila."
+      "description": "Palauta tilayhteenveto jokaisesta Entity Guard -säännöstä (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Tyhjennä säännön historia",

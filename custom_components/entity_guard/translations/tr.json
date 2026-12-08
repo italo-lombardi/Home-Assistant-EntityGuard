@@ -341,7 +341,7 @@
       "message": "{rule_id} ile eşleşen Entity Guard kuralı bulunamadı."
     },
     "rule_name_ambiguous": {
-      "message": "Birden fazla Entity Guard kuralı {rule_id} adını taşıyor; bunun yerine kuralın entry_id değerini kullanın."
+      "message": "Birden fazla Entity Guard kuralı {rule_id} adını taşıyor; bunun yerine kuralın UUID'sini (Kural kimliği sensörünün durumu) kullanın."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Kuralları listele",
-      "description": "Her Entity Guard kuralının yapılandırmasını ve geçerli durumunu döndürün."
+      "description": "Her Entity Guard kuralının durum özetini döndürün (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Kural geçmişini temizle",

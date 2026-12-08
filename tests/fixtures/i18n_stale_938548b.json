@@ -12,7 +12,9 @@
     "issues.target_entity_missing.title": "Target entity missing in rule \"{rule_name}\"",
     "issues.target_entity_missing.description": "The following target entity/entities no longer exist but are referenced in the rule: {missing_entities}. The rule can no longer enforce on them (a renamed or removed target leaves the rule watching a dead entity). Update or remove the rule to resolve this issue.",
     "config.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
-    "options.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets."
+    "options.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
+    "services.list_rules.description": "Return the configuration and current status of every Entity Guard rule.",
+    "exceptions.rule_name_ambiguous.message": "Multiple Entity Guard rules are named {rule_id}; use the rule's entry_id instead."
   },
   "bg.json": {
     "device_automation.trigger_type.suppressed": "Правилото потисна прилагането (защита срещу зацикляне)",
@@ -27,7 +29,9 @@
     "issues.target_entity_missing.title": "Липсва целеви обект в правило „{rule_name}“",
     "issues.target_entity_missing.description": "Следните целеви обекти вече не съществуват, но все още се използват от правилото: {missing_entities}. Правилото вече не може да прилага състояние върху тях (преименуван или премахнат целеви обект оставя правилото да следи несъществуващ обект). Актуализирайте или премахнете правилото, за да отстраните този проблем.",
     "config.error.forbidden_state": "Състоянията „unavailable“, „unknown“ и „none“ не могат да се използват като задействащи или целеви.",
-    "options.error.forbidden_state": "Състоянията „unavailable“, „unknown“ и „none“ не могат да се използват като задействащи или целеви."
+    "options.error.forbidden_state": "Състоянията „unavailable“, „unknown“ и „none“ не могат да се използват като задействащи или целеви.",
+    "services.list_rules.description": "Връща конфигурацията и текущия статус на всяко правило на Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Няколко правила на Entity Guard носят името {rule_id}; използвайте entry_id на правилото вместо това."
   },
   "ca.json": {
     "device_automation.trigger_type.suppressed": "La regla ha suprimit l'aplicació (protecció contra bucles)",
@@ -42,7 +46,9 @@
     "issues.target_entity_missing.title": "L'entitat objectiu no existeix a la regla \"{rule_name}\"",
     "issues.target_entity_missing.description": "Les entitats objectiu següents ja no existeixen, però la regla encara hi fa referència: {missing_entities}. La regla ja no pot aplicar-hi l'estat (una entitat objectiu reanomenada o eliminada fa que la regla vigili una entitat inexistent). Actualitzeu o elimineu la regla per resoldre aquest problema.",
     "config.error.forbidden_state": "Els estats «unavailable», «unknown» i «none» no es poden usar com a activadors ni objectius.",
-    "options.error.forbidden_state": "Els estats «unavailable», «unknown» i «none» no es poden usar com a activadors ni objectius."
+    "options.error.forbidden_state": "Els estats «unavailable», «unknown» i «none» no es poden usar com a activadors ni objectius.",
+    "services.list_rules.description": "Retorna la configuració i l'estat actual de cada regla d'Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Hi ha diverses regles d'Entity Guard anomenades {rule_id}; feu servir l'entry_id de la regla."
   },
   "cs.json": {
     "device_automation.trigger_type.suppressed": "Pravidlo potlačilo vynucení (ochrana proti smyčkám)",
@@ -57,7 +63,9 @@
     "issues.target_entity_missing.title": "Chybějící cílová entita v pravidle „{rule_name}“",
     "issues.target_entity_missing.description": "Následující cílová entita/entity již neexistují, ale jsou v pravidle použity: {missing_entities}. Pravidlo na nich již nemůže vynucovat stav (přejmenovaná nebo odstraněná cílová entita způsobí, že pravidlo nadále sleduje neexistující entitu). Vyřešte tento problém aktualizací nebo odstraněním pravidla.",
     "config.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče ani cíle.",
-    "options.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče ani cíle."
+    "options.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče ani cíle.",
+    "services.list_rules.description": "Vrátí konfiguraci a aktuální stav každého pravidla Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Více pravidel Entity Guard má název {rule_id}; použijte místo toho entry_id pravidla."
   },
   "da.json": {
     "device_automation.trigger_type.suppressed": "Reglen undertrykte håndhævelse (løkkebeskyttelse)",
@@ -72,7 +80,9 @@
     "issues.target_entity_missing.title": "Målenhed mangler i reglen \"{rule_name}\"",
     "issues.target_entity_missing.description": "Følgende målenhed(er) findes ikke længere, men der henvises til dem i reglen: {missing_entities}. Reglen kan ikke længere håndhæve tilstanden på dem (en omdøbt eller fjernet målenhed gør, at reglen overvåger en død enhed). Opdater eller fjern reglen for at løse problemet.",
     "config.error.forbidden_state": "Tilstandene 'unavailable', 'unknown' og 'none' kan ikke bruges som udløsere eller mål.",
-    "options.error.forbidden_state": "Tilstandene 'unavailable', 'unknown' og 'none' kan ikke bruges som udløsere eller mål."
+    "options.error.forbidden_state": "Tilstandene 'unavailable', 'unknown' og 'none' kan ikke bruges som udløsere eller mål.",
+    "services.list_rules.description": "Returner konfigurationen og den aktuelle status for hver Entity Guard-regel.",
+    "exceptions.rule_name_ambiguous.message": "Der findes flere Entity Guard-regler med navnet {rule_id}; brug reglens entry_id i stedet."
   },
   "de.json": {
     "device_automation.trigger_type.suppressed": "Regel hat die Durchsetzung unterdrückt (Schleifenschutz)",
@@ -87,7 +97,9 @@
     "issues.target_entity_missing.title": "Zielentität fehlt in Regel \"{rule_name}\"",
     "issues.target_entity_missing.description": "Die folgende(n) Zielentität(en) existiert/existieren nicht mehr, wird/werden aber in der Regel referenziert: {missing_entities}. Die Regel kann die Zustände dieser Entitäten nicht mehr erzwingen (ein umbenanntes oder entferntes Ziel führt dazu, dass die Regel eine nicht mehr vorhandene Entität überwacht). Aktualisiere oder entferne die Regel, um dieses Problem zu beheben.",
     "config.error.forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser oder Ziel verwendet werden.",
-    "options.error.forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser oder Ziel verwendet werden."
+    "options.error.forbidden_state": "Die Status „unavailable“, „unknown“ und „none“ können nicht als Auslöser oder Ziel verwendet werden.",
+    "services.list_rules.description": "Konfiguration und aktuellen Status jeder Entity Guard-Regel zurückgeben.",
+    "exceptions.rule_name_ambiguous.message": "Mehrere Entity-Guard-Regeln tragen den Namen {rule_id}; verwenden Sie stattdessen die entry_id der Regel."
   },
   "el.json": {
     "device_automation.trigger_type.suppressed": "Ο κανόνας ανέστειλε την επιβολή (προστασία βρόχου)",
@@ -102,7 +114,9 @@
     "issues.target_entity_missing.title": "Λείπει οντότητα-στόχος στον κανόνα «{rule_name}»",
     "issues.target_entity_missing.description": "Οι ακόλουθες οντότητες-στόχοι δεν υπάρχουν πλέον, αλλά εξακολουθούν να αναφέρονται στον κανόνα: {missing_entities}. Ο κανόνας δεν μπορεί πλέον να επιβάλει κατάσταση σε αυτές (μια μετονομασμένη ή διαγραμμένη οντότητα-στόχος έχει ως αποτέλεσμα ο κανόνας να παρακολουθεί μια ανύπαρκτη οντότητα). Ενημερώστε ή αφαιρέστε τον κανόνα για να επιλύσετε αυτό το ζήτημα.",
     "config.error.forbidden_state": "Οι καταστάσεις 'unavailable', 'unknown' και 'none' δεν μπορούν να χρησιμοποιηθούν ως ενεργοποιήσεις ή στόχοι.",
-    "options.error.forbidden_state": "Οι καταστάσεις 'unavailable', 'unknown' και 'none' δεν μπορούν να χρησιμοποιηθούν ως ενεργοποιήσεις ή στόχοι."
+    "options.error.forbidden_state": "Οι καταστάσεις 'unavailable', 'unknown' και 'none' δεν μπορούν να χρησιμοποιηθούν ως ενεργοποιήσεις ή στόχοι.",
+    "services.list_rules.description": "Επιστροφή της ρύθμισης και της τρέχουσας κατάστασης κάθε κανόνα Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Πολλοί κανόνες του Entity Guard ονομάζονται {rule_id}· χρησιμοποιήστε αντ' αυτού το entry_id του κανόνα."
   },
   "en.json": {
     "device_automation.trigger_type.suppressed": "Rule suppressed enforcement (loop protection)",
@@ -117,7 +131,9 @@
     "issues.target_entity_missing.title": "Target entity missing in rule \"{rule_name}\"",
     "issues.target_entity_missing.description": "The following target entity/entities no longer exist but are referenced in the rule: {missing_entities}. The rule can no longer enforce on them (a renamed or removed target leaves the rule watching a dead entity). Update or remove the rule to resolve this issue.",
     "config.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
-    "options.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets."
+    "options.error.forbidden_state": "States 'unavailable', 'unknown', and 'none' cannot be used as triggers or targets.",
+    "services.list_rules.description": "Return the configuration and current status of every Entity Guard rule.",
+    "exceptions.rule_name_ambiguous.message": "Multiple Entity Guard rules are named {rule_id}; use the rule's entry_id instead."
   },
   "es.json": {
     "device_automation.trigger_type.suppressed": "La regla suprimió la actuación (protección contra bucles)",
@@ -132,7 +148,9 @@
     "issues.target_entity_missing.title": "Falta la entidad de destino en la regla \"{rule_name}\"",
     "issues.target_entity_missing.description": "La siguiente entidad o entidades de destino ya no existen, pero la regla aún hace referencia a ellas: {missing_entities}. La regla ya no puede aplicar el estado a ellas (una entidad de destino renombrada o eliminada hace que la regla vigile una entidad inexistente). Actualiza o elimina la regla para resolver este problema.",
     "config.error.forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores u objetivos.",
-    "options.error.forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores u objetivos."
+    "options.error.forbidden_state": "Los estados 'unavailable', 'unknown' y 'none' no pueden usarse como disparadores u objetivos.",
+    "services.list_rules.description": "Devuelve la configuración y el estado actual de cada regla de Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Hay varias reglas de Entity Guard con el nombre {rule_id}; usa el entry_id de la regla en su lugar."
   },
   "fi.json": {
     "device_automation.trigger_type.suppressed": "Sääntö esti pakotuksen (silmukkasuojaus)",
@@ -147,7 +165,9 @@
     "issues.target_entity_missing.title": "Kohde-entiteetti puuttuu säännöstä \"{rule_name}\"",
     "issues.target_entity_missing.description": "Seuraavia kohde-entiteettejä ei ole enää olemassa, mutta niihin viitataan säännössä: {missing_entities}. Sääntö ei voi enää pakottaa niiden tilaa (uudelleennimetty tai poistettu kohde jättää säännön valvomaan olematonta entiteettiä). Ratkaise ongelma päivittämällä tai poistamalla sääntö.",
     "config.error.forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina tai kohteina.",
-    "options.error.forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina tai kohteina."
+    "options.error.forbidden_state": "Tiloja 'unavailable', 'unknown' ja 'none' ei voi käyttää laukaisuina tai kohteina.",
+    "services.list_rules.description": "Palauta jokaisen Entity Guard -säännön määritys ja nykyinen tila.",
+    "exceptions.rule_name_ambiguous.message": "Useilla Entity Guard -säännöillä on nimi {rule_id}; käytä sen sijaan säännön entry_id-tunnistetta."
   },
   "fr.json": {
     "device_automation.trigger_type.suppressed": "La règle a suspendu l'application (protection anti-boucle)",
@@ -162,7 +182,9 @@
     "issues.target_entity_missing.title": "Entité cible manquante dans la règle « {rule_name} »",
     "issues.target_entity_missing.description": "Les entités cibles suivantes n'existent plus mais sont référencées dans la règle : {missing_entities}. La règle ne peut plus leur appliquer son état (une cible renommée ou supprimée laisse la règle surveiller une entité inexistante). Modifiez ou supprimez la règle pour résoudre ce problème.",
     "config.error.forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs ou cibles.",
-    "options.error.forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs ou cibles."
+    "options.error.forbidden_state": "Les états « unavailable », « unknown » et « none » ne peuvent pas être utilisés comme déclencheurs ou cibles.",
+    "services.list_rules.description": "Renvoie la configuration et l'état actuel de chaque règle Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Plusieurs règles Entity Guard portent le nom {rule_id} ; utilisez plutôt l'entry_id de la règle."
   },
   "hr.json": {
     "device_automation.trigger_type.suppressed": "Pravilo je potisnulo provedbu (zaštita od petlji)",
@@ -177,7 +199,9 @@
     "issues.target_entity_missing.title": "Ciljni entitet nedostaje u pravilu „{rule_name}”",
     "issues.target_entity_missing.description": "Sljedeći ciljni entiteti navedeni u pravilu više ne postoje: {missing_entities}. Pravilo više ne može održavati njihovo stanje (preimenovani ili uklonjeni ciljni entitet ostavlja pravilo da nadzire nepostojeći entitet). Ažurirajte ili uklonite pravilo za rješavanje ovog problema.",
     "config.error.forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači ni kao ciljevi.",
-    "options.error.forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači ni kao ciljevi."
+    "options.error.forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači ni kao ciljevi.",
+    "services.list_rules.description": "Vraća konfiguraciju i trenutačni status svakog Entity Guard pravila.",
+    "exceptions.rule_name_ambiguous.message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite entry_id pravila."
   },
   "hu.json": {
     "device_automation.trigger_type.suppressed": "A szabály elnyomta a kényszerítést (hurokvédelem)",
@@ -192,7 +216,9 @@
     "issues.target_entity_missing.title": "A(z) „{rule_name}” szabály célentitása hiányzik",
     "issues.target_entity_missing.description": "A következő célentitás(ok) már nem léteznek, de a szabály még hivatkozik rájuk: {missing_entities}. A szabály többé nem tudja rajtuk érvényesíteni az állapotot (egy átnevezett vagy eltávolított cél miatt a szabály egy nem létező entitást figyel). A probléma megoldásához frissítse vagy törölje a szabályt.",
     "config.error.forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként vagy célként.",
-    "options.error.forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként vagy célként."
+    "options.error.forbidden_state": "Az 'unavailable', 'unknown' és 'none' állapotok nem használhatók triggerként vagy célként.",
+    "services.list_rules.description": "Adja vissza minden Entity Guard szabály konfigurációját és jelenlegi állapotát.",
+    "exceptions.rule_name_ambiguous.message": "Több Entity Guard szabály is a(z) {rule_id} nevet viseli; használja helyette a szabály entry_id azonosítóját."
   },
   "it.json": {
     "device_automation.trigger_type.suppressed": "La regola ha sospeso l'applicazione (protezione anti-loop)",
@@ -207,7 +233,9 @@
     "issues.target_entity_missing.title": "Entità di destinazione mancanti nella regola \"{rule_name}\"",
     "issues.target_entity_missing.description": "Le seguenti entità di destinazione non esistono più ma sono referenziate nella regola: {missing_entities}. La regola non può più applicare lo stato su di esse (una destinazione rinominata o rimossa lascia la regola in ascolto di un'entità inesistente). Aggiorna o rimuovi la regola per risolvere il problema.",
     "config.error.forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger o destinazioni.",
-    "options.error.forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger o destinazioni."
+    "options.error.forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger o destinazioni.",
+    "services.list_rules.description": "Restituisce la configurazione e lo stato attuale di ogni regola Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'entry_id della regola."
   },
   "ja.json": {
     "device_automation.trigger_type.suppressed": "ルールがループ保護により強制を抑制したとき",
@@ -222,7 +250,9 @@
     "issues.target_entity_missing.title": "ルール「{rule_name}」の対象エンティティが存在しません",
     "issues.target_entity_missing.description": "次の対象エンティティは存在しませんが、ルールで参照されています: {missing_entities}。ルールはこれらに対して状態を強制できなくなりました (対象の名称変更または削除により、ルールが存在しないエンティティを監視したままになります)。この問題を解決するには、ルールを更新または削除してください。",
     "config.error.forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガーまたはターゲットとして使用できません。",
-    "options.error.forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガーまたはターゲットとして使用できません。"
+    "options.error.forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガーまたはターゲットとして使用できません。",
+    "services.list_rules.description": "すべての Entity Guard ルールの設定と現在のステータスを返します。",
+    "exceptions.rule_name_ambiguous.message": "{rule_id} という名前の Entity Guard ルールが複数あります。ルールの entry_id を使用してください。"
   },
   "ko.json": {
     "device_automation.trigger_type.suppressed": "규칙이 적용을 억제함(루프 보호)",
@@ -237,7 +267,9 @@
     "issues.target_entity_missing.title": "규칙 \"{rule_name}\"에서 대상 엔티티 누락",
     "issues.target_entity_missing.description": "다음 대상 엔티티가 더 이상 존재하지 않지만 규칙에서 참조되고 있습니다: {missing_entities}. 규칙이 더 이상 해당 엔티티에 상태를 적용할 수 없습니다(대상의 이름이 변경되거나 대상이 삭제되면 규칙이 존재하지 않는 엔티티를 감시하게 됩니다). 이 문제를 해결하려면 규칙을 업데이트하거나 삭제하세요.",
     "config.error.forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거나 대상으로 사용할 수 없습니다.",
-    "options.error.forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거나 대상으로 사용할 수 없습니다."
+    "options.error.forbidden_state": "'unavailable', 'unknown', 'none' 상태는 트리거나 대상으로 사용할 수 없습니다.",
+    "services.list_rules.description": "모든 Entity Guard 규칙의 구성과 현재 상태를 반환합니다.",
+    "exceptions.rule_name_ambiguous.message": "{rule_id}(이)라는 이름의 Entity Guard 규칙이 여러 개 있습니다. 대신 규칙의 entry_id를 사용하세요."
   },
   "lt.json": {
     "device_automation.trigger_type.suppressed": "Taisyklė sustabdė taikymą (ciklo apsauga)",
@@ -252,7 +284,9 @@
     "issues.target_entity_missing.title": "Trūksta tikslinės esybės taisyklėje „{rule_name}“",
     "issues.target_entity_missing.description": "Šių tikslinių esybių nebėra, tačiau į jas nurodoma taisyklėje: {missing_entities}. Taisyklė nebegali joms taikyti (pervadinta arba pašalinta tikslinė esybė palieka taisyklę stebėti neegzistuojančią esybę). Atnaujinkite arba pašalinkite taisyklę, kad išspręstumėte šią problemą.",
     "config.error.forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo ar tikslinės būsenos.",
-    "options.error.forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo ar tikslinės būsenos."
+    "options.error.forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo ar tikslinės būsenos.",
+    "services.list_rules.description": "Grąžinti kiekvienos Entity Guard taisyklės konfigūraciją ir dabartinę būseną.",
+    "exceptions.rule_name_ambiguous.message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės entry_id."
   },
   "lv.json": {
     "device_automation.trigger_type.suppressed": "Noteikums apturēja piemērošanu (cilpu aizsardzība)",
@@ -267,7 +301,9 @@
     "issues.target_entity_missing.title": "Trūkst mērķa entītijas kārtulā \"{rule_name}\"",
     "issues.target_entity_missing.description": "Šādas mērķa entītijas vairs neeksistē, bet uz tām ir atsauce kārtulā: {missing_entities}. Kārtula vairs nevar tām uzturēt stāvokli (pārdēvēts vai noņemts mērķis liek kārtulai novērot neesošu entītiju). Atjauniniet vai noņemiet kārtulu, lai atrisinātu šo problēmu.",
     "config.error.forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus vai mērķus.",
-    "options.error.forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus vai mērķus."
+    "options.error.forbidden_state": "Stāvokļus 'unavailable', 'unknown' un 'none' nevar izmantot kā aktivizētājus vai mērķus.",
+    "services.list_rules.description": "Atgriezt katra Entity Guard noteikuma konfigurāciju un pašreizējo statusu.",
+    "exceptions.rule_name_ambiguous.message": "Vairākiem Entity Guard noteikumiem ir nosaukums {rule_id}; tā vietā izmantojiet noteikuma entry_id."
   },
   "nb.json": {
     "device_automation.trigger_type.suppressed": "Regel undertrykte håndheving (løkkevern)",
@@ -282,7 +318,9 @@
     "issues.target_entity_missing.title": "Målenhet mangler i regelen «{rule_name}»",
     "issues.target_entity_missing.description": "Følgende målenhet(er) finnes ikke lenger, men blir referert til i regelen: {missing_entities}. Regelen kan ikke lenger håndheve tilstand på dem (når et mål får nytt navn eller fjernes, fortsetter regelen å overvåke en enhet som ikke lenger finnes). Oppdater eller fjern regelen for å løse dette problemet.",
     "config.error.forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere eller mål.",
-    "options.error.forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere eller mål."
+    "options.error.forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere eller mål.",
+    "services.list_rules.description": "Returner konfigurasjon og gjeldende status for hver Entity Guard-regel.",
+    "exceptions.rule_name_ambiguous.message": "Flere Entity Guard-regler heter {rule_id}; bruk regelens entry_id i stedet."
   },
   "nl.json": {
     "device_automation.trigger_type.suppressed": "Regel heeft afdwinging onderdrukt (lusbeveiliging)",
@@ -297,7 +335,9 @@
     "issues.target_entity_missing.title": "Doelentiteit ontbreekt in regel \"{rule_name}\"",
     "issues.target_entity_missing.description": "De volgende doelentiteit(en) bestaan niet meer, maar worden nog gebruikt in de regel: {missing_entities}. De regel kan er geen toestand meer op afdwingen (een hernoemde of verwijderde doelentiteit laat de regel een niet-bestaande entiteit bewaken). Werk de regel bij of verwijder deze om dit probleem op te lossen.",
     "config.error.forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger of doel worden gebruikt.",
-    "options.error.forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger of doel worden gebruikt."
+    "options.error.forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger of doel worden gebruikt.",
+    "services.list_rules.description": "Geeft de configuratie en huidige status van elke Entity Guard-regel terug.",
+    "exceptions.rule_name_ambiguous.message": "Meerdere Entity Guard-regels heten {rule_id}; gebruik in plaats daarvan de entry_id van de regel."
   },
   "pl.json": {
     "device_automation.trigger_type.suppressed": "Reguła wstrzymała wymuszanie (ochrona przed pętlami)",
@@ -312,7 +352,9 @@
     "issues.target_entity_missing.title": "Brak encji docelowej w regule „{rule_name}”",
     "issues.target_entity_missing.description": "Następujące encje docelowe już nie istnieją, ale są używane w regule: {missing_entities}. Reguła nie może już wymuszać na nich stanu (zmiana nazwy lub usunięcie encji docelowej sprawia, że reguła obserwuje nieistniejącą encję). Zaktualizuj lub usuń regułę, aby rozwiązać ten problem.",
     "config.error.forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze ani cele.",
-    "options.error.forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze ani cele."
+    "options.error.forbidden_state": "Stany „unavailable”, „unknown” i „none” nie mogą być używane jako wyzwalacze ani cele.",
+    "services.list_rules.description": "Zwraca konfigurację i bieżący status każdej reguły Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Istnieje wiele reguł Entity Guard o nazwie {rule_id}; użyj zamiast tego entry_id reguły."
   },
   "pt.json": {
     "device_automation.trigger_type.suppressed": "Regra suprimiu a aplicação (proteção contra ciclos)",
@@ -327,7 +369,9 @@
     "issues.target_entity_missing.title": "Entidade de destino ausente na regra \"{rule_name}\"",
     "issues.target_entity_missing.description": "A(s) seguinte(s) entidade(s) de destino já não existe(m), mas continua(m) a ser referenciada(s) na regra: {missing_entities}. A regra já não consegue aplicar o estado a essa(s) entidade(s) (um destino renomeado ou removido deixa a regra a vigiar uma entidade inexistente). Atualize ou remova a regra para resolver este problema.",
     "config.error.forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos ou alvos.",
-    "options.error.forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos ou alvos."
+    "options.error.forbidden_state": "Os estados 'unavailable', 'unknown' e 'none' não podem ser usados como gatilhos ou alvos.",
+    "services.list_rules.description": "Devolve a configuração e o estado atual de todas as regras do Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Há várias regras do Entity Guard com o nome {rule_id}; use o entry_id da regra em vez disso."
   },
   "ro.json": {
     "device_automation.trigger_type.suppressed": "Regula a suprimat impunerea (protecție împotriva buclelor)",
@@ -342,7 +386,9 @@
     "issues.target_entity_missing.title": "Entitate țintă lipsă în regula „{rule_name}”",
     "issues.target_entity_missing.description": "Următoarea entitate țintă/următoarele entități țintă nu mai există, dar sunt menționate în regulă: {missing_entities}. Regula nu mai poate aplica starea pentru acestea (o țintă redenumită sau eliminată lasă regula să monitorizeze o entitate care nu mai există). Actualizați sau eliminați regula pentru a rezolva această problemă.",
     "config.error.forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare sau ținte.",
-    "options.error.forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare sau ținte."
+    "options.error.forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare sau ținte.",
+    "services.list_rules.description": "Returnează configurarea și starea curentă a fiecărei reguli Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb entry_id-ul regulii."
   },
   "ru.json": {
     "device_automation.trigger_type.suppressed": "Правило подавило применение (защита от зацикливания)",
@@ -357,7 +403,9 @@
     "issues.target_entity_missing.title": "Целевой объект отсутствует в правиле «{rule_name}»",
     "issues.target_entity_missing.description": "Следующие целевые объекты больше не существуют, но правило по-прежнему ссылается на них: {missing_entities}. Правило не может задавать их состояние (после переименования или удаления объекта правило продолжает отслеживать несуществующий объект). Чтобы устранить проблему, измените или удалите правило.",
     "config.error.forbidden_state": "Состояния «unavailable», «unknown» и «none» нельзя использовать как триггерные или целевые.",
-    "options.error.forbidden_state": "Состояния «unavailable», «unknown» и «none» нельзя использовать как триггерные или целевые."
+    "options.error.forbidden_state": "Состояния «unavailable», «unknown» и «none» нельзя использовать как триггерные или целевые.",
+    "services.list_rules.description": "Вернуть конфигурацию и текущий статус каждого правила Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Несколько правил Entity Guard носят имя {rule_id}; используйте вместо этого entry_id правила."
   },
   "sk.json": {
     "device_automation.trigger_type.suppressed": "Pravidlo potlačilo vynucovanie (ochrana proti slučkám)",
@@ -372,7 +420,9 @@
     "issues.target_entity_missing.title": "Chýbajúca cieľová entita v pravidle „{rule_name}“",
     "issues.target_entity_missing.description": "Nasledujúce cieľové entity už neexistujú, no pravidlo sa na ne stále odkazuje: {missing_entities}. Pravidlo na nich už nemôže vynucovať stav (premenovaním alebo odstránením cieľa pravidlo sleduje neexistujúcu entitu). Problém vyriešite aktualizáciou alebo odstránením pravidla.",
     "config.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače ani ciele.",
-    "options.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače ani ciele."
+    "options.error.forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nemožno použiť ako spúšťače ani ciele.",
+    "services.list_rules.description": "Vráti konfiguráciu a aktuálny stav každého pravidla Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Viaceré pravidlá Entity Guard majú názov {rule_id}; použite radšej entry_id pravidla."
   },
   "sv.json": {
     "device_automation.trigger_type.suppressed": "Regel stoppade tillämpningen (loopskydd)",
@@ -387,7 +437,9 @@
     "issues.target_entity_missing.title": "Målentitet saknas i regeln \"{rule_name}\"",
     "issues.target_entity_missing.description": "Följande målentitet(er) finns inte längre men refereras i regeln: {missing_entities}. Regeln kan inte längre upprätthålla tillståndet på dem (en omdöpt eller borttagen målentitet gör att regeln övervakar en entitet som inte längre finns). Uppdatera eller ta bort regeln för att åtgärda problemet.",
     "config.error.forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare eller mål.",
-    "options.error.forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare eller mål."
+    "options.error.forbidden_state": "Tillstånden 'unavailable', 'unknown' och 'none' kan inte användas som utlösare eller mål.",
+    "services.list_rules.description": "Returnera konfiguration och aktuell status för varje Entity Guard-regel.",
+    "exceptions.rule_name_ambiguous.message": "Flera Entity Guard-regler heter {rule_id}; använd regelns entry_id i stället."
   },
   "tr.json": {
     "device_automation.trigger_type.suppressed": "Kural uygulamayı bastırdı (döngü koruması)",
@@ -402,7 +454,9 @@
     "issues.target_entity_missing.title": "\"{rule_name}\" kuralındaki hedef varlık eksik",
     "issues.target_entity_missing.description": "Aşağıdaki hedef varlıklar artık mevcut değil ancak kuralda başvuruluyor: {missing_entities}. Kural artık bu varlıklarda durumu zorunlu tutamıyor (yeniden adlandırılan veya kaldırılan bir hedef, kuralın geçersiz bir varlığı izlemesine yol açar). Bu sorunu gidermek için kuralı güncelleyin veya kaldırın.",
     "config.error.forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici veya hedef olarak kullanılamaz.",
-    "options.error.forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici veya hedef olarak kullanılamaz."
+    "options.error.forbidden_state": "'unavailable', 'unknown' ve 'none' durumları tetikleyici veya hedef olarak kullanılamaz.",
+    "services.list_rules.description": "Her Entity Guard kuralının yapılandırmasını ve geçerli durumunu döndürün.",
+    "exceptions.rule_name_ambiguous.message": "Birden fazla Entity Guard kuralı {rule_id} adını taşıyor; bunun yerine kuralın entry_id değerini kullanın."
   },
   "uk.json": {
     "device_automation.trigger_type.suppressed": "Правило пригнітило застосування (захист від циклів)",
@@ -417,7 +471,9 @@
     "issues.target_entity_missing.title": "Відсутня цільова сутність у правилі «{rule_name}»",
     "issues.target_entity_missing.description": "Наведені цільові сутності більше не існують, але на них є посилання в правилі: {missing_entities}. Правило більше не може примусово застосовувати до них потрібний стан (перейменована або видалена цільова сутність залишає правило стежити за неіснуючою сутністю). Оновіть або видаліть правило, щоб вирішити цю проблему.",
     "config.error.forbidden_state": "Стани 'unavailable', 'unknown' та 'none' не можна використовувати як тригери або цілі.",
-    "options.error.forbidden_state": "Стани 'unavailable', 'unknown' та 'none' не можна використовувати як тригери або цілі."
+    "options.error.forbidden_state": "Стани 'unavailable', 'unknown' та 'none' не можна використовувати як тригери або цілі.",
+    "services.list_rules.description": "Повернути конфігурацію та поточний статус кожного правила Entity Guard.",
+    "exceptions.rule_name_ambiguous.message": "Декілька правил Entity Guard мають назву {rule_id}; використайте натомість entry_id правила."
   },
   "zh-Hans.json": {
     "device_automation.trigger_type.suppressed": "规则已抑制强制执行（循环保护）",
@@ -432,7 +488,9 @@
     "issues.target_entity_missing.title": "规则“{rule_name}”中的目标实体缺失",
     "issues.target_entity_missing.description": "以下目标实体已不存在，但仍被该规则引用：{missing_entities}。规则无法再对其强制执行状态（目标被重命名或删除后，规则会一直监视一个已失效的实体）。请更新或删除该规则以解决此问题。",
     "config.error.forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态或目标状态。",
-    "options.error.forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态或目标状态。"
+    "options.error.forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态或目标状态。",
+    "services.list_rules.description": "返回每个 Entity Guard 规则的配置和当前状态。",
+    "exceptions.rule_name_ambiguous.message": "存在多个名为 {rule_id} 的 Entity Guard 规则；请改用该规则的 entry_id。"
   },
   "zh-Hant.json": {
     "device_automation.trigger_type.suppressed": "規則已抑制強制執行（迴圈保護）",
@@ -447,6 +505,8 @@
     "issues.target_entity_missing.title": "規則「{rule_name}」參照的目標實體已不存在",
     "issues.target_entity_missing.description": "下列目標實體已不存在，但規則仍在參照它們：{missing_entities}。規則已無法對這些實體強制套用狀態（目標遭重新命名或移除後，規則會持續監控一個失效的實體）。請更新或移除該規則以解決此問題。",
     "config.error.forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發或目標。",
-    "options.error.forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發或目標。"
+    "options.error.forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發或目標。",
+    "services.list_rules.description": "傳回每個 Entity Guard 規則的設定與目前狀態。",
+    "exceptions.rule_name_ambiguous.message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 entry_id。"
   }
 }

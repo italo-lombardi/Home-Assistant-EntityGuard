@@ -341,7 +341,7 @@
       "message": "{rule_id} に一致する Entity Guard ルールが見つかりません。"
     },
     "rule_name_ambiguous": {
-      "message": "{rule_id} という名前の Entity Guard ルールが複数あります。ルールの entry_id を使用してください。"
+      "message": "{rule_id} という名前の Entity Guard ルールが複数あります。代わりにルールの UUID（その「ルール ID」センサーの状態）を使用してください。"
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "ルール一覧",
-      "description": "すべての Entity Guard ルールの設定と現在のステータスを返します。"
+      "description": "すべての Entity Guard ルールのステータス概要を返します（rule_id, name, target_entities, mode, status, enabled, suppressed_until）。"
     },
     "clear_history": {
       "name": "ルール履歴をクリア",

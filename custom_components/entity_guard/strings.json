@@ -341,7 +341,7 @@
       "message": "No Entity Guard rule found matching {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Multiple Entity Guard rules are named {rule_id}; use the rule's entry_id instead."
+      "message": "Multiple Entity Guard rules are named {rule_id}; use the rule's UUID instead (the state of its Rule ID sensor)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "List rules",
-      "description": "Return the configuration and current status of every Entity Guard rule."
+      "description": "Return a status summary of every Entity Guard rule (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Clear rule history",

@@ -174,6 +174,10 @@ _FORBIDDEN_STATE_KEYS = (
     "config.error.forbidden_state",
     "options.error.forbidden_state",
 )
+_G303_F066_KEYS = (
+    "services.list_rules.description",
+    "exceptions.rule_name_ambiguous.message",
+)
 
 
 def _load_any(name: str) -> dict[str, str]:
@@ -191,6 +195,7 @@ def test_stale_snapshot_covers_every_file() -> None:
         *_SOURCE_IN_TARGETS_KEYS,
         *_ENTITY_MISSING_KEYS,
         *_FORBIDDEN_STATE_KEYS,
+        *_G303_F066_KEYS,
     }
     assert all(set(v) == keys for v in _STALE.values())
 
@@ -199,7 +204,7 @@ def test_stale_snapshot_covers_every_file() -> None:
 def test_changed_strings_were_rewritten(name: str) -> None:
     """Every file (en, strings.json, 28 locales) carries the new text for all
     rewritten keys, not the base-commit wording (F-007 / F-023 / F-014 /
-    source_in_targets / G-205 / forbidden_state)."""
+    source_in_targets / G-205 / forbidden_state / G-303 / F-066)."""
     current = _load_any(name)
     stale = [k for k, old in _STALE[name].items() if current[k] == old]
     assert not stale, f"{name} still has base-commit text for: {stale}"

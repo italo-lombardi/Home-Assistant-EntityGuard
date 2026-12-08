@@ -341,7 +341,7 @@
       "message": "Δεν βρέθηκε κανόνας Entity Guard που να αντιστοιχεί στο {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Πολλοί κανόνες του Entity Guard ονομάζονται {rule_id}· χρησιμοποιήστε αντ' αυτού το entry_id του κανόνα."
+      "message": "Πολλοί κανόνες του Entity Guard ονομάζονται {rule_id}· χρησιμοποιήστε αντ' αυτού το UUID του κανόνα (την κατάσταση του αισθητήρα «Αναγνωριστικό κανόνα» του)."
     }
   },
   "services": {
@@ -371,7 +371,7 @@
     },
     "list_rules": {
       "name": "Λίστα κανόνων",
-      "description": "Επιστροφή της ρύθμισης και της τρέχουσας κατάστασης κάθε κανόνα Entity Guard."
+      "description": "Επιστροφή μιας σύνοψης κατάστασης κάθε κανόνα Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Εκκαθάριση ιστορικού κανόνα",
