@@ -992,3 +992,27 @@ async def test_options_edit_dynamic_state_add_safety_target_requires_ack(
     assert res["type"] == FlowResultType.CREATE_ENTRY
     assert e.options[CONF_TARGET_ENTITIES] == [target]
     assert e.options[CONF_SAFETY_ACKNOWLEDGED] is True
+
+
+async def test_create_dynamic_attribute_unsupported_attribute_has_placeholder(
+    hass: HomeAssistant,
+):
+    """PR #88 review m4: the create form can raise stored_attribute_unsupported
+    (its text carries {attribute}), so it must pass the placeholder."""
+    from custom_components.entity_guard.config_flow import EntityGuardConfigFlow
+
+    flow = EntityGuardConfigFlow()
+    flow.hass = hass
+    flow._rule_data = {
+        CONF_TARGET_ENTITIES: ["switch.plug"],
+        CONF_MODE: MODE_DYNAMIC_ATTRIBUTE,
+    }
+    res = await flow.async_step_dynamic_attribute_params(
+        {
+            CONF_SOURCE_ENTITY: "input_number.level",
+            CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_STATE,
+            CONF_ATTRIBUTE: "brightness",
+        }
+    )
+    assert res["errors"][CONF_ATTRIBUTE] == "stored_attribute_unsupported"
+    assert res["description_placeholders"] == {"attribute": "brightness"}

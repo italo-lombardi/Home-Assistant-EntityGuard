@@ -1176,8 +1176,12 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._rule_data[CONF_SOURCE_ATTRIBUTE] = None
                 return await self.async_step_extras()
 
+        shown_attribute = (user_input or {}).get(CONF_ATTRIBUTE) or self._rule_data.get(
+            CONF_ATTRIBUTE
+        )
         return self.async_show_form(
             step_id="dynamic_attribute_params",
+            description_placeholders={"attribute": str(shown_attribute or "")},
             data_schema=_dynamic_attribute_schema(
                 attr_options,
                 exclude_targets=targets,
