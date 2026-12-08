@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
   workflow_call:
 
+# Least privilege for GITHUB_TOKEN; jobs that publish raise it locally.
+permissions:
+  contents: read
+
 jobs:
   validate-hacs:
     name: HACS Validation

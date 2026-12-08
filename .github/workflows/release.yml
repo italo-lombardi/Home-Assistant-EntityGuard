@@ -5,6 +5,10 @@ on:
     tags:
       - "v*"
 
+# Least privilege for GITHUB_TOKEN; jobs that publish raise it locally.
+permissions:
+  contents: read
+
 jobs:
   # Full Validate workflow (HACS, hassfest, lint, both test legs, card tests)
   # must pass before anything is published.
