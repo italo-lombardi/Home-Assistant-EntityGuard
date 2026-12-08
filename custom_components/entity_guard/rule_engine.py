@@ -954,14 +954,16 @@ class RuleEngine:
         domain = entity_id.split(".", 1)[0]
         if _never_reached(domain, new_state.state):
             return True, None
-        if self._moving(entity_id, new_state):
+        if _transit_cap(domain, new_state.state) is not None:
             # Still moving (opening / unlocking / returning, ...): heading toward
             # desired is not a violation. Re-sending on every transit tick would
             # hit a moving door / bolt and trip loop protection. Heading away is.
-            # last_changed ignores attribute-only ticks, so past the cap the
-            # mover counts as stuck and is judged normally (re-commanded).
+            # Past the cap (last_changed ignores attribute-only ticks) the mover
+            # is stuck and never reached in EITHER direction → re-commanded.
             # Under verify the transit hold (_target_transit_cap) still applies.
-            return (TRANSIT_HEADING_ON[new_state.state] != desired_on), None
+            if self._moving(entity_id, new_state):
+                return (TRANSIT_HEADING_ON[new_state.state] != desired_on), None
+            return True, None
         cur_on = target_state_is_on(domain, new_state.state)
         return (cur_on != desired_on), None
 

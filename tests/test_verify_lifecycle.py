@@ -2249,3 +2249,26 @@ async def test_follow_cover_stuck_opening_past_cap_is_recommanded(harness, freez
     # answers `opening` again, so a still-stuck mover keeps being re-sent,
     # bounded by the rate limit, like any never-reached target).
     assert len(harness.calls) >= 2
+
+
+async def test_follow_stuck_heading_off_past_cap_is_recommanded(harness, freezer):
+    """A follow mover stuck heading OFF (vacuum `returning`, desired docked) past
+    its cap is never reached in either direction: re-commanded, ⚠ compliance.
+    Inside the cap it is left alone."""
+    hass = harness.hass
+    _native_service(harness, "vacuum", "return_to_base", "returning")
+    hass.states.async_set(SOURCE, "off")
+    await _transit_rule(
+        harness, freezer, VACUUM, "cleaning", verify_enabled=False, **FOLLOW_RULE
+    )
+    assert len(harness.calls) == 1
+    await _tick(harness, freezer, 590)
+    hass.states.async_set(VACUUM, "returning", {"battery_level": 40})
+    await harness.settle()
+    assert len(harness.calls) == 1  # inside the 600 s cap: still moving
+    assert harness.engine.target_compliance() == {VACUUM: None}
+    await _tick(harness, freezer, 20)
+    assert harness.engine.target_compliance() == {VACUUM: False}
+    hass.states.async_set(VACUUM, "returning", {"battery_level": 39})
+    await harness.settle()
+    assert len(harness.calls) >= 2  # 610 s in `returning`: stuck → re-commanded
