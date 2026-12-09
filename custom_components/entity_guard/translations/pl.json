@@ -584,7 +584,7 @@
       "loop_detected": "Reguła wykryła pętlę wymuszania",
       "verified": "Reguła potwierdziła, że cel osiągnął żądany stan",
       "unreachable": "Reguła nie zdołała doprowadzić celu do żądanego stanu",
-      "cancelled": "Reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo źródło stały się niedostępne)",
+      "cancelled": "Reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo encja źródłowa stały się niedostępne)",
       "suppressed": "Reguła została wstrzymana ręcznie (usługa, karta lub zatrzymanie awaryjne)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo źródło stały się niedostępne)",
-      "description": "Wyzwalane, gdy reguła porzuca rozpoczęty cykl weryfikacji bez wyniku, ponieważ zmienił się warunek zewnętrzny (reguła została wstrzymana, wyłączona, przełącznik główny został wyłączony, jej warunki nie są już spełnione lub cel albo śledzone źródło stały się niedostępne).",
+      "name": "Entity Guard: reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo encja źródłowa stały się niedostępne)",
+      "description": "Wyzwalane, gdy reguła porzuca rozpoczęty cykl weryfikacji bez wyniku, ponieważ zmienił się warunek zewnętrzny (reguła została wstrzymana, wyłączona, przełącznik główny został wyłączony, jej warunki nie są już spełnione lub cel albo encja źródłowa stały się niedostępne).",
       "fields": {
         "config_entry_id": {
           "name": "Reguła (pozostaw puste dla dowolnej reguły)",
