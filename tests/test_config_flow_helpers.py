@@ -55,6 +55,8 @@ from custom_components.entity_guard.const import (
     has_safety_target,
 )
 
+from .flow_texts import EN_TEXTS
+
 # ---------------------------------------------------------------------------
 # _has_safety_target
 # ---------------------------------------------------------------------------
@@ -307,7 +309,7 @@ def test_build_summary_state_mode_minimal():
         CONF_DELAY_SECONDS: 0,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "Test" in summary
     assert "light.bedroom" in summary
     assert "immediate" in summary
@@ -326,11 +328,11 @@ def test_build_summary_includes_verify_line_when_enabled():
         CONF_FLAGS: [],
         CONF_VERIFY_ENABLED: True,
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "Verify" in summary
     # Absent/false → no verify line.
     data[CONF_VERIFY_ENABLED] = False
-    assert "Verify" not in _build_summary(data)
+    assert "Verify" not in _build_summary(data, EN_TEXTS)
 
 
 def test_build_summary_attribute_mode():
@@ -345,7 +347,7 @@ def test_build_summary_attribute_mode():
         CONF_DELAY_SECONDS: 5,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "brightness" in summary
     assert "Targets:" in summary
     assert "5s" in summary
@@ -361,7 +363,7 @@ def test_build_summary_attribute_mode_rgb_color():
         CONF_DELAY_SECONDS: 0,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert ATTR_RGB_COLOR in summary
     assert "enforce match" in summary
 
@@ -378,7 +380,7 @@ def test_build_summary_with_flags():
             {CONF_FLAG_ENTITY: "input_boolean.x", CONF_FLAG_MATCH_STATE: "on"}
         ],
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "input_boolean.x" in summary
     assert "all must match" in summary
 
@@ -397,7 +399,7 @@ def test_build_summary_with_debounce_and_rate():
         CONF_MAX_ENFORCEMENTS_PER_MINUTE: 5,
         CONF_SAFETY_ACKNOWLEDGED: True,
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "30s" in summary
     assert "5/min" in summary
     assert "acknowledged" in summary
@@ -414,7 +416,7 @@ def test_build_summary_rate_disabled():
         CONF_FLAGS: [],
         CONF_MAX_ENFORCEMENTS_PER_MINUTE: 0,
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "Loop protection:** disabled" in summary
 
 
@@ -429,7 +431,7 @@ def test_build_summary_with_hass_friendly_name(hass: HomeAssistant):
         CONF_DELAY_SECONDS: 0,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data, hass)
+    summary = _build_summary(data, EN_TEXTS, hass)
     assert "Bedroom Light" in summary
 
 
@@ -443,7 +445,7 @@ def test_build_summary_hass_no_state_keeps_id(hass: HomeAssistant):
         CONF_DELAY_SECONDS: 0,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data, hass)
+    summary = _build_summary(data, EN_TEXTS, hass)
     assert "light.missing" in summary
 
 
@@ -456,7 +458,7 @@ def test_build_summary_unknown_mode_skips_rule_line():
         CONF_DELAY_SECONDS: 0,
         CONF_FLAGS: [],
     }
-    summary = _build_summary(data)
+    summary = _build_summary(data, EN_TEXTS)
     assert "**Rule:**" not in summary
 
 
@@ -466,21 +468,21 @@ def test_build_summary_unknown_mode_skips_rule_line():
 
 
 def test_current_state_hint_empty_entity():
-    assert _current_state_hint(None, None) == ""
+    assert _current_state_hint(None, None, EN_TEXTS) == ""
 
 
 def test_current_state_hint_no_hass():
-    assert _current_state_hint(None, "light.bedroom") == ""
+    assert _current_state_hint(None, "light.bedroom", EN_TEXTS) == ""
 
 
 def test_current_state_hint_resolves(hass: HomeAssistant):
     hass.states.async_set("input_boolean.guest", "off")
-    out = _current_state_hint(hass, "input_boolean.guest")
+    out = _current_state_hint(hass, "input_boolean.guest", EN_TEXTS)
     assert "input_boolean.guest" in out
     assert "off" in out
 
 
 def test_current_state_hint_missing_entity(hass: HomeAssistant):
-    out = _current_state_hint(hass, "input_boolean.ghost")
+    out = _current_state_hint(hass, "input_boolean.ghost", EN_TEXTS)
     assert "input_boolean.ghost" in out
     assert "not found" in out

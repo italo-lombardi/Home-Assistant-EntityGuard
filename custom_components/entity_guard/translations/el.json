@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Πολλοί κανόνες του Entity Guard ονομάζονται {rule_id}· χρησιμοποιήστε αντ' αυτού το UUID του κανόνα (την κατάσταση του αισθητήρα «Αναγνωριστικό κανόνα» του)."
+    },
+    "summary_name": {
+      "message": "**Όνομα:** {name}"
+    },
+    "summary_target": {
+      "message": "**Στόχος:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Στόχοι:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Κανόνας:** όταν η κατάσταση είναι {triggers} → επιβολή `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Κανόνας:** δυναμική κατάσταση — ακολουθεί {source} (αντικατοπτρισμός)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Κανόνας:** δυναμική κατάσταση — ακολουθεί {source} (αντιστροφή)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Κανόνας:** δυναμικό χαρακτηριστικό — το `{attribute}` ακολουθεί {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Κανόνας:** όταν το `{attribute}` διαφέρει από `{target_value}` → επιβολή αντιστοίχισης"
+    },
+    "summary_rule_clamp": {
+      "message": "**Κανόνας:** όταν το `{attribute}` {operator} `{threshold}` → περιορισμός σε `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Καθυστέρηση:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Καθυστέρηση:** {delay} s (άμεσα)"
+    },
+    "summary_delay_on": {
+      "message": "**Καθυστέρηση (κατά την ενεργοποίηση):** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Καθυστέρηση (κατά την ενεργοποίηση):** {delay} s (άμεσα)"
+    },
+    "summary_delay_off": {
+      "message": "**Καθυστέρηση (κατά την απενεργοποίηση):** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Καθυστέρηση (κατά την απενεργοποίηση):** {delay} s (άμεσα)"
+    },
+    "summary_conditions": {
+      "message": "**Συνθήκες (πρέπει να ισχύουν όλες):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Συνθήκες:** καμία"
+    },
+    "summary_debounce": {
+      "message": "**Αντιθόρυβος:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Αντιθόρυβος:** απενεργοποιημένος"
+    },
+    "summary_loop": {
+      "message": "**Προστασία βρόχου:** αυτόματη καταστολή για {minutes} min πάνω από {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Προστασία βρόχου:** απενεργοποιημένη"
+    },
+    "summary_safety": {
+      "message": "**Ασφάλεια:** αναγνωρίστηκε"
+    },
+    "summary_verify": {
+      "message": "**Επαλήθευση:** επανέλεγχος μετά την επιβολή, επανάληψη αν δεν επιτευχθεί"
+    },
+    "state_hint": {
+      "message": "Η {entity_id} βρίσκεται τώρα σε κατάσταση: {state}"
+    },
+    "state_hint_missing": {
+      "message": "Η {entity_id} βρίσκεται τώρα σε κατάσταση: (άγνωστη — η οντότητα δεν βρέθηκε)"
     }
   },
   "services": {

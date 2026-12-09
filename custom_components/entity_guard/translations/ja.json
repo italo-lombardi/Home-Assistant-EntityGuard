@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "{rule_id} という名前の Entity Guard ルールが複数あります。代わりにルールの UUID（その「ルール ID」センサーの状態）を使用してください。"
+    },
+    "summary_name": {
+      "message": "**名前:** {name}"
+    },
+    "summary_target": {
+      "message": "**対象:** {target}"
+    },
+    "summary_targets": {
+      "message": "**対象:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**ルール:** 状態が {triggers} のとき → `{target_state}` を強制"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**ルール:** ダイナミック状態 — {source} に追従（ミラー）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**ルール:** ダイナミック状態 — {source} に追従（反転）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**ルール:** ダイナミック属性 — `{attribute}` が {source} に追従"
+    },
+    "summary_rule_color": {
+      "message": "**ルール:** `{attribute}` が `{target_value}` と異なるとき → 一致するよう強制"
+    },
+    "summary_rule_clamp": {
+      "message": "**ルール:** `{attribute}` {operator} `{threshold}` のとき → `{target_value}` に制限"
+    },
+    "summary_delay": {
+      "message": "**遅延:** {delay}秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**遅延:** {delay}秒（即時）"
+    },
+    "summary_delay_on": {
+      "message": "**オンにするときの遅延:** {delay}秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**オンにするときの遅延:** {delay}秒（即時）"
+    },
+    "summary_delay_off": {
+      "message": "**オフにするときの遅延:** {delay}秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**オフにするときの遅延:** {delay}秒（即時）"
+    },
+    "summary_conditions": {
+      "message": "**条件（すべて一致する必要あり）:**"
+    },
+    "summary_conditions_none": {
+      "message": "**条件:** なし"
+    },
+    "summary_debounce": {
+      "message": "**デバウンス:** {seconds}秒"
+    },
+    "summary_debounce_off": {
+      "message": "**デバウンス:** 無効"
+    },
+    "summary_loop": {
+      "message": "**ループ保護:** 1 分あたり {rate} 回を超えると {minutes} 分間自動抑制"
+    },
+    "summary_loop_off": {
+      "message": "**ループ保護:** 無効"
+    },
+    "summary_safety": {
+      "message": "**安全性:** 承認済み"
+    },
+    "summary_verify": {
+      "message": "**検証:** 強制後に再確認し、到達していなければ再試行"
+    },
+    "state_hint": {
+      "message": "{entity_id} の現在の状態: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} の現在の状態: （不明 — エンティティが見つかりません）"
     }
   },
   "services": {

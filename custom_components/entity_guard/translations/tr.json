@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Birden fazla Entity Guard kuralı {rule_id} adını taşıyor; bunun yerine kuralın UUID'sini (Kural kimliği sensörünün durumu) kullanın."
+    },
+    "summary_name": {
+      "message": "**Ad:** {name}"
+    },
+    "summary_target": {
+      "message": "**Hedef:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Hedefler:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Kural:** durum {triggers} olduğunda → `{target_state}` durumunu zorla"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Kural:** dinamik durum — {source} kaynağını takip eder (yansıt)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Kural:** dinamik durum — {source} kaynağını takip eder (tersine çevir)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Kural:** dinamik öznitelik — `{attribute}`, {source} kaynağını takip eder"
+    },
+    "summary_rule_color": {
+      "message": "**Kural:** `{attribute}`, `{target_value}` değerinden farklı olduğunda → eşleşmeyi uygula"
+    },
+    "summary_rule_clamp": {
+      "message": "**Kural:** `{attribute}` {operator} `{threshold}` olduğunda → `{target_value}` değerine sınırla"
+    },
+    "summary_delay": {
+      "message": "**Gecikme:** {delay} sn"
+    },
+    "summary_delay_immediate": {
+      "message": "**Gecikme:** {delay} sn (anında)"
+    },
+    "summary_delay_on": {
+      "message": "**Gecikme (açarken):** {delay} sn"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Gecikme (açarken):** {delay} sn (anında)"
+    },
+    "summary_delay_off": {
+      "message": "**Gecikme (kapatırken):** {delay} sn"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Gecikme (kapatırken):** {delay} sn (anında)"
+    },
+    "summary_conditions": {
+      "message": "**Koşullar (hepsi sağlanmalı):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Koşullar:** yok"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} sn"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** devre dışı"
+    },
+    "summary_loop": {
+      "message": "**Döngü koruması:** dakikada {rate} üzerinde olursa {minutes} dk boyunca otomatik bastır"
+    },
+    "summary_loop_off": {
+      "message": "**Döngü koruması:** devre dışı"
+    },
+    "summary_safety": {
+      "message": "**Güvenlik:** onaylandı"
+    },
+    "summary_verify": {
+      "message": "**Doğrula:** uyguladıktan sonra yeniden kontrol et; ulaşılmadıysa tekrar dene"
+    },
+    "state_hint": {
+      "message": "{entity_id} şu anda: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} şu anda: (bilinmiyor — varlık bulunamadı)"
     }
   },
   "services": {

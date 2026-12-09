@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb UUID-ul regulii (starea senzorului său „ID regulă”)."
+    },
+    "summary_name": {
+      "message": "**Nume:** {name}"
+    },
+    "summary_target": {
+      "message": "**Țintă:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ținte:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regulă:** când starea este {triggers} → forțează `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regulă:** stare dinamică — urmărește {source} (oglindire)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regulă:** stare dinamică — urmărește {source} (inversare)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regulă:** atribut dinamic — `{attribute}` urmărește {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regulă:** când `{attribute}` diferă de `{target_value}` → impune potrivirea"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regulă:** când `{attribute}` {operator} `{threshold}` → limitează la `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Întârziere:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Întârziere:** {delay}s (imediat)"
+    },
+    "summary_delay_on": {
+      "message": "**Întârziere (la pornire):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Întârziere (la pornire):** {delay}s (imediat)"
+    },
+    "summary_delay_off": {
+      "message": "**Întârziere (la oprire):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Întârziere (la oprire):** {delay}s (imediat)"
+    },
+    "summary_conditions": {
+      "message": "**Condiții (toate trebuie îndeplinite):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condiții:** niciuna"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** dezactivat"
+    },
+    "summary_loop": {
+      "message": "**Protecție împotriva buclelor:** suprimare automată timp de {minutes} min peste {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protecție împotriva buclelor:** dezactivată"
+    },
+    "summary_safety": {
+      "message": "**Siguranță:** confirmată"
+    },
+    "summary_verify": {
+      "message": "**Verificare:** reverificare după impunere; reîncercare dacă ținta nu este atinsă"
+    },
+    "state_hint": {
+      "message": "{entity_id} este în prezent: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} este în prezent: (necunoscută — entitatea nu a fost găsită)"
     }
   },
   "services": {

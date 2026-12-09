@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Há várias regras do Entity Guard com o nome {rule_id}; use antes o UUID da regra (o estado do respetivo sensor «ID da regra»)."
+    },
+    "summary_name": {
+      "message": "**Nome:** {name}"
+    },
+    "summary_target": {
+      "message": "**Alvo:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Alvos:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regra:** quando o estado é {triggers} → forçar `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regra:** estado dinâmico — segue {source} (espelhado)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regra:** estado dinâmico — segue {source} (invertido)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regra:** atributo dinâmico — `{attribute}` segue {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regra:** quando `{attribute}` difere de `{target_value}` → aplicar correspondência"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regra:** quando `{attribute}` {operator} `{threshold}` → limitar a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Atraso:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Atraso:** {delay}s (imediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Atraso (ligar):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Atraso (ligar):** {delay}s (imediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Atraso (desligar):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Atraso (desligar):** {delay}s (imediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condições (todas têm de coincidir):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condições:** nenhuma"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** desativado"
+    },
+    "summary_loop": {
+      "message": "**Proteção contra ciclos:** suprimida automaticamente durante {minutes} min acima de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Proteção contra ciclos:** desativada"
+    },
+    "summary_safety": {
+      "message": "**Segurança:** confirmada"
+    },
+    "summary_verify": {
+      "message": "**Verificar:** voltar a verificar após aplicar; repetir se não atingido"
+    },
+    "state_hint": {
+      "message": "{entity_id} está atualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} está atualmente: (desconhecido — entidade não encontrada)"
     }
   },
   "services": {

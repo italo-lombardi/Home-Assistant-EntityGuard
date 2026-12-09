@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Useilla Entity Guard -säännöillä on nimi {rule_id}; käytä sen sijaan säännön UUID-tunnusta (sen Säännön tunnus -anturin tila)."
+    },
+    "summary_name": {
+      "message": "**Nimi:** {name}"
+    },
+    "summary_target": {
+      "message": "**Kohde:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Kohteet:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Sääntö:** kun tila on {triggers} → pakota `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Sääntö:** dynaaminen tila — seuraa lähdettä {source} (peilattu)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Sääntö:** dynaaminen tila — seuraa lähdettä {source} (käännetty)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Sääntö:** dynaaminen attribuutti — `{attribute}` seuraa lähdettä {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Sääntö:** kun `{attribute}` poikkeaa arvosta `{target_value}` → pakota vastaavuus"
+    },
+    "summary_rule_clamp": {
+      "message": "**Sääntö:** kun `{attribute}` {operator} `{threshold}` → rajaa arvoon `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Viive:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Viive:** {delay} s (välitön)"
+    },
+    "summary_delay_on": {
+      "message": "**Viive (päälle kytkettäessä):** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Viive (päälle kytkettäessä):** {delay} s (välitön)"
+    },
+    "summary_delay_off": {
+      "message": "**Viive (pois kytkettäessä):** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Viive (pois kytkettäessä):** {delay} s (välitön)"
+    },
+    "summary_conditions": {
+      "message": "**Ehdot (kaikkien täytyy täyttyä):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Ehdot:** ei mitään"
+    },
+    "summary_debounce": {
+      "message": "**Viivevakautus:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Viivevakautus:** pois käytöstä"
+    },
+    "summary_loop": {
+      "message": "**Silmukkasuojaus:** automaattinen esto {minutes} min ajaksi, kun {rate}/min ylittyy"
+    },
+    "summary_loop_off": {
+      "message": "**Silmukkasuojaus:** pois käytöstä"
+    },
+    "summary_safety": {
+      "message": "**Turvallisuus:** vahvistettu"
+    },
+    "summary_verify": {
+      "message": "**Vahvistus:** tarkista uudelleen pakotuksen jälkeen; yritä uudelleen, jos tilaa ei saavutettu"
+    },
+    "state_hint": {
+      "message": "{entity_id} on tällä hetkellä: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} on tällä hetkellä: (tuntematon — entiteettiä ei löytynyt)"
     }
   },
   "services": {

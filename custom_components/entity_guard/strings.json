@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Multiple Entity Guard rules are named {rule_id}; use the rule's UUID instead (the state of its Rule ID sensor)."
+    },
+    "summary_name": {
+      "message": "**Name:** {name}"
+    },
+    "summary_target": {
+      "message": "**Target:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Targets:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Rule:** when state is {triggers} → force `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Rule:** dynamic state — follows {source} (mirror)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Rule:** dynamic state — follows {source} (invert)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Rule:** dynamic attribute — `{attribute}` follows {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Rule:** when `{attribute}` differs from `{target_value}` → enforce match"
+    },
+    "summary_rule_clamp": {
+      "message": "**Rule:** when `{attribute}` {operator} `{threshold}` → clamp to `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Delay:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Delay:** {delay}s (immediate)"
+    },
+    "summary_delay_on": {
+      "message": "**Delay (on):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Delay (on):** {delay}s (immediate)"
+    },
+    "summary_delay_off": {
+      "message": "**Delay (off):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Delay (off):** {delay}s (immediate)"
+    },
+    "summary_conditions": {
+      "message": "**Conditions (all must match):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Conditions:** none"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** disabled"
+    },
+    "summary_loop": {
+      "message": "**Loop protection:** auto-suppress for {minutes} min above {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Loop protection:** disabled"
+    },
+    "summary_safety": {
+      "message": "**Safety:** acknowledged"
+    },
+    "summary_verify": {
+      "message": "**Verify:** re-check after enforcing; retry if not reached"
+    },
+    "state_hint": {
+      "message": "{entity_id} is currently: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} is currently: (unknown — entity not found)"
     }
   },
   "services": {

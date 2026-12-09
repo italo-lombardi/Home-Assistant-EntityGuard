@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Flere Entity Guard-regler heter {rule_id}; bruk regelens UUID i stedet (tilstanden til dens Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Navn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Mål:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Mål:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** når tilstanden er {triggers} → tving til `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (speil)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (invertert)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisk attributt — `{attribute}` følger {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** når `{attribute}` avviker fra `{target_value}` → håndhev samsvar"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** når `{attribute}` {operator} `{threshold}` → begrens til `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Forsinkelse:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Forsinkelse:** {delay}s (umiddelbart)"
+    },
+    "summary_delay_on": {
+      "message": "**Forsinkelse (på):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Forsinkelse (på):** {delay}s (umiddelbart)"
+    },
+    "summary_delay_off": {
+      "message": "**Forsinkelse (av):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Forsinkelse (av):** {delay}s (umiddelbart)"
+    },
+    "summary_conditions": {
+      "message": "**Betingelser (alle må være oppfylt):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Betingelser:** ingen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** deaktivert"
+    },
+    "summary_loop": {
+      "message": "**Løkkebeskyttelse:** undertrykkes automatisk i {minutes} min over {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Løkkebeskyttelse:** deaktivert"
+    },
+    "summary_safety": {
+      "message": "**Sikkerhet:** bekreftet"
+    },
+    "summary_verify": {
+      "message": "**Verifisering:** sjekk på nytt etter håndheving; prøv igjen hvis ikke nådd"
+    },
+    "state_hint": {
+      "message": "{entity_id} er for øyeblikket: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} er for øyeblikket: (ukjent — enheten ble ikke funnet)"
     }
   },
   "services": {

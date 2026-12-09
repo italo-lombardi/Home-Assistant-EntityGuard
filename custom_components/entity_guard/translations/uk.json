@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Декілька правил Entity Guard мають назву {rule_id}; використайте натомість UUID правила (стан його датчика «ID правила»)."
+    },
+    "summary_name": {
+      "message": "**Назва:** {name}"
+    },
+    "summary_target": {
+      "message": "**Ціль:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Цілі:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Правило:** коли стан {triggers} → примусово встановити `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Правило:** динамічний стан — слідує за {source} (віддзеркалення)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Правило:** динамічний стан — слідує за {source} (інверсія)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Правило:** динамічний атрибут — `{attribute}` слідує за {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Правило:** коли `{attribute}` відрізняється від `{target_value}` → привести до збігу"
+    },
+    "summary_rule_clamp": {
+      "message": "**Правило:** коли `{attribute}` {operator} `{threshold}` → обмежити до `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Затримка:** {delay} с"
+    },
+    "summary_delay_immediate": {
+      "message": "**Затримка:** {delay} с (негайно)"
+    },
+    "summary_delay_on": {
+      "message": "**Затримка (ввімкнення):** {delay} с"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Затримка (ввімкнення):** {delay} с (негайно)"
+    },
+    "summary_delay_off": {
+      "message": "**Затримка (вимкнення):** {delay} с"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Затримка (вимкнення):** {delay} с (негайно)"
+    },
+    "summary_conditions": {
+      "message": "**Умови (мають виконуватися всі):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Умови:** немає"
+    },
+    "summary_debounce": {
+      "message": "**Антидребезг:** {seconds} с"
+    },
+    "summary_debounce_off": {
+      "message": "**Антидребезг:** вимкнено"
+    },
+    "summary_loop": {
+      "message": "**Захист від циклів:** автопригнічення на {minutes} хв понад {rate}/хв"
+    },
+    "summary_loop_off": {
+      "message": "**Захист від циклів:** вимкнено"
+    },
+    "summary_safety": {
+      "message": "**Безпека:** підтверджено"
+    },
+    "summary_verify": {
+      "message": "**Перевірка:** повторна перевірка після застосування; повторити, якщо не досягнуто"
+    },
+    "state_hint": {
+      "message": "{entity_id} зараз: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} зараз: (невідомо — сутність не знайдено)"
     }
   },
   "services": {

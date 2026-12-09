@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Няколко правила на Entity Guard носят името {rule_id}; използвайте вместо това UUID на правилото (състоянието на неговия датчик „Идентификатор на правилото“)."
+    },
+    "summary_name": {
+      "message": "**Име:** {name}"
+    },
+    "summary_target": {
+      "message": "**Целеви обект:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Целеви обекти:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Правило:** когато състоянието е {triggers} → принуждава `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Правило:** динамично състояние — следва {source} (огледално)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Правило:** динамично състояние — следва {source} (инвертирано)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Правило:** динамичен атрибут — `{attribute}` следва {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Правило:** когато `{attribute}` се различава от `{target_value}` → прилага съответствие"
+    },
+    "summary_rule_clamp": {
+      "message": "**Правило:** когато `{attribute}` {operator} `{threshold}` → ограничава до `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Забавяне:** {delay} с"
+    },
+    "summary_delay_immediate": {
+      "message": "**Забавяне:** {delay} с (незабавно)"
+    },
+    "summary_delay_on": {
+      "message": "**Забавяне при включване:** {delay} с"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Забавяне при включване:** {delay} с (незабавно)"
+    },
+    "summary_delay_off": {
+      "message": "**Забавяне при изключване:** {delay} с"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Забавяне при изключване:** {delay} с (незабавно)"
+    },
+    "summary_conditions": {
+      "message": "**Условия (всички трябва да съвпадат):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Условия:** няма"
+    },
+    "summary_debounce": {
+      "message": "**Дебаунс:** {seconds} с"
+    },
+    "summary_debounce_off": {
+      "message": "**Дебаунс:** изключен"
+    },
+    "summary_loop": {
+      "message": "**Защита срещу зациклане:** автоматично потискане за {minutes} мин при над {rate}/мин"
+    },
+    "summary_loop_off": {
+      "message": "**Защита срещу зациклане:** изключена"
+    },
+    "summary_safety": {
+      "message": "**Безопасност:** потвърдена"
+    },
+    "summary_verify": {
+      "message": "**Проверка:** повторна проверка след прилагане; нов опит, ако не е достигнато"
+    },
+    "state_hint": {
+      "message": "{entity_id} в момента е: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} в момента е: (неизвестно — обектът не е намерен)"
     }
   },
   "services": {

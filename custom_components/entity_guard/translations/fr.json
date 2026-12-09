@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Plusieurs règles Entity Guard portent le nom {rule_id} ; utilisez plutôt l'UUID de la règle (l'état de son capteur « Identifiant de règle »)."
+    },
+    "summary_name": {
+      "message": "**Nom :** {name}"
+    },
+    "summary_target": {
+      "message": "**Cible :** {target}"
+    },
+    "summary_targets": {
+      "message": "**Cibles :**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Règle :** quand l'état est {triggers} → forcer `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Règle :** état dynamique — suit {source} (recopie)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Règle :** état dynamique — suit {source} (inversion)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Règle :** attribut dynamique — `{attribute}` suit {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Règle :** quand `{attribute}` diffère de `{target_value}` → appliquer la correspondance"
+    },
+    "summary_rule_clamp": {
+      "message": "**Règle :** quand `{attribute}` {operator} `{threshold}` → ramener à `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Délai :** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Délai :** {delay} s (immédiat)"
+    },
+    "summary_delay_on": {
+      "message": "**Délai à l'activation :** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Délai à l'activation :** {delay} s (immédiat)"
+    },
+    "summary_delay_off": {
+      "message": "**Délai à la désactivation :** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Délai à la désactivation :** {delay} s (immédiat)"
+    },
+    "summary_conditions": {
+      "message": "**Conditions (toutes doivent correspondre) :**"
+    },
+    "summary_conditions_none": {
+      "message": "**Conditions :** aucune"
+    },
+    "summary_debounce": {
+      "message": "**Anti-rebond :** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Anti-rebond :** désactivé"
+    },
+    "summary_loop": {
+      "message": "**Protection anti-boucle :** auto-suppression pendant {minutes} min au-delà de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protection anti-boucle :** désactivée"
+    },
+    "summary_safety": {
+      "message": "**Sécurité :** confirmée"
+    },
+    "summary_verify": {
+      "message": "**Vérification :** revérifier après l'application ; réessayer si non atteint"
+    },
+    "state_hint": {
+      "message": "{entity_id} est actuellement : {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} est actuellement : (inconnu — entité introuvable)"
     }
   },
   "services": {

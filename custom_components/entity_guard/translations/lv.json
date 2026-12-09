@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Vairākiem Entity Guard noteikumiem ir nosaukums {rule_id}; tā vietā izmantojiet noteikuma UUID (tā sensora “Noteikuma ID” stāvokli)."
+    },
+    "summary_name": {
+      "message": "**Nosaukums:** {name}"
+    },
+    "summary_target": {
+      "message": "**Mērķis:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Mērķi:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Noteikums:** ja stāvoklis ir {triggers} → piespiest `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (atspoguļot)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (apgriezt pretēji)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Noteikums:** dinamisks atribūts — `{attribute}` seko {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Noteikums:** ja `{attribute}` atšķiras no `{target_value}` → piemērot atbilstību"
+    },
+    "summary_rule_clamp": {
+      "message": "**Noteikums:** ja `{attribute}` {operator} `{threshold}` → ierobežot līdz `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Aizkave:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Aizkave:** {delay} s (tūlītēji)"
+    },
+    "summary_delay_on": {
+      "message": "**Aizkave ieslēdzot:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Aizkave ieslēdzot:** {delay} s (tūlītēji)"
+    },
+    "summary_delay_off": {
+      "message": "**Aizkave izslēdzot:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Aizkave izslēdzot:** {delay} s (tūlītēji)"
+    },
+    "summary_conditions": {
+      "message": "**Nosacījumi (jāatbilst visiem):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Nosacījumi:** nav"
+    },
+    "summary_debounce": {
+      "message": "**Atsitiena novēršana:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Atsitiena novēršana:** atspējota"
+    },
+    "summary_loop": {
+      "message": "**Cilpu aizsardzība:** automātiska apturēšana uz {minutes} min, ja pārsniedz {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Cilpu aizsardzība:** atspējota"
+    },
+    "summary_safety": {
+      "message": "**Drošība:** apstiprināta"
+    },
+    "summary_verify": {
+      "message": "**Pārbaude:** pēc piemērošanas pārbaudīt vēlreiz; atkārtot, ja nav sasniegts"
+    },
+    "state_hint": {
+      "message": "Pašreizējais {entity_id} stāvoklis: {state}"
+    },
+    "state_hint_missing": {
+      "message": "Pašreizējais {entity_id} stāvoklis: (nezināms — entītija nav atrasta)"
     }
   },
   "services": {

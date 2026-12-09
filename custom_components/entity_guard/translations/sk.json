@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Viaceré pravidlá Entity Guard majú názov {rule_id}; použite radšej UUID pravidla (stav jeho senzora „ID pravidla“)."
+    },
+    "summary_name": {
+      "message": "**Názov:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cieľ:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ciele:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Pravidlo:** keď je stav {triggers} → vynúť `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (zrkadlenie)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (inverzia)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Pravidlo:** dynamický atribút — `{attribute}` sleduje {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Pravidlo:** keď sa `{attribute}` líši od `{target_value}` → vynúť zhodu"
+    },
+    "summary_rule_clamp": {
+      "message": "**Pravidlo:** keď `{attribute}` {operator} `{threshold}` → obmedz na `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Oneskorenie:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Oneskorenie:** {delay} s (okamžite)"
+    },
+    "summary_delay_on": {
+      "message": "**Oneskorenie (pri zapínaní):** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Oneskorenie (pri zapínaní):** {delay} s (okamžite)"
+    },
+    "summary_delay_off": {
+      "message": "**Oneskorenie (pri vypínaní):** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Oneskorenie (pri vypínaní):** {delay} s (okamžite)"
+    },
+    "summary_conditions": {
+      "message": "**Podmienky (musia platiť všetky):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Podmienky:** žiadne"
+    },
+    "summary_debounce": {
+      "message": "**Potlačenie zákmitov:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Potlačenie zákmitov:** vypnuté"
+    },
+    "summary_loop": {
+      "message": "**Ochrana proti slučkám:** automatické potlačenie na {minutes} min nad {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ochrana proti slučkám:** vypnutá"
+    },
+    "summary_safety": {
+      "message": "**Bezpečnosť:** potvrdená"
+    },
+    "summary_verify": {
+      "message": "**Overenie:** opätovná kontrola po vynútení; opakovanie, ak sa cieľ nedosiahne"
+    },
+    "state_hint": {
+      "message": "{entity_id} je momentálne: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} je momentálne: (neznámy — entita sa nenašla)"
     }
   },
   "services": {

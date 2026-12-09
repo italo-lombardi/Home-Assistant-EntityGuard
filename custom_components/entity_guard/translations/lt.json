@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės UUID (jos jutiklio „Taisyklės ID“ būseną)."
+    },
+    "summary_name": {
+      "message": "**Pavadinimas:** {name}"
+    },
+    "summary_target": {
+      "message": "**Tikslas:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Tikslai:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Taisyklė:** kai būsena yra {triggers} → priverstinai nustatyti `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (atkartoti)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (apversti)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Taisyklė:** dinaminis atributas — `{attribute}` seka {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Taisyklė:** kai `{attribute}` skiriasi nuo `{target_value}` → taikyti, kad atitiktų"
+    },
+    "summary_rule_clamp": {
+      "message": "**Taisyklė:** kai `{attribute}` {operator} `{threshold}` → apriboti iki `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Delsimas:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Delsimas:** {delay} s (iškart)"
+    },
+    "summary_delay_on": {
+      "message": "**Delsimas įjungiant:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Delsimas įjungiant:** {delay} s (iškart)"
+    },
+    "summary_delay_off": {
+      "message": "**Delsimas išjungiant:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Delsimas išjungiant:** {delay} s (iškart)"
+    },
+    "summary_conditions": {
+      "message": "**Sąlygos (turi atitikti visos):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Sąlygos:** nėra"
+    },
+    "summary_debounce": {
+      "message": "**Nutildymas:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Nutildymas:** išjungtas"
+    },
+    "summary_loop": {
+      "message": "**Ciklo apsauga:** automatiškai slopinti {minutes} min, jei daugiau nei {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ciklo apsauga:** išjungta"
+    },
+    "summary_safety": {
+      "message": "**Sauga:** patvirtinta"
+    },
+    "summary_verify": {
+      "message": "**Patikra:** po taikymo patikrinti iš naujo; kartoti, jei nepasiekta"
+    },
+    "state_hint": {
+      "message": "Dabartinė {entity_id} būsena: {state}"
+    },
+    "state_hint_missing": {
+      "message": "Dabartinė {entity_id} būsena: (nežinoma — esybė nerasta)"
     }
   },
   "services": {
