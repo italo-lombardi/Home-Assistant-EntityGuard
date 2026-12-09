@@ -224,19 +224,25 @@ def _seed_suppressed(token: str, leg: str) -> str:
             }
         },
     )
-    for _ in range(20):
-        rule = next((r for r in _list_rules(token) if r["name"] == name), None)
-        if rule:
-            break
-        time.sleep(0.5)
-    else:
-        raise RuntimeError(f"seed rule {name} never appeared in list_rules")
-    sf.api(
-        token,
-        "POST",
-        "/api/services/entity_guard/suppress",
-        {"rule_id": rule["rule_id"], "duration_minutes": 120},
-    )
+    try:
+        for _ in range(20):
+            rule = next((r for r in _list_rules(token) if r["name"] == name), None)
+            if rule:
+                break
+            time.sleep(0.5)
+        else:
+            raise RuntimeError(f"seed rule {name} never appeared in list_rules")
+        sf.api(
+            token,
+            "POST",
+            "/api/services/entity_guard/suppress",
+            {"rule_id": rule["rule_id"], "duration_minutes": 120},
+        )
+    except Exception:
+        # The leg's `finally` never runs for a seed that failed here: drop it now.
+        sf.api(token, "DELETE", f"/api/config/config_entries/entry/{entry}")
+        sf.CREATED.remove(entry)
+        raise
     return entry
 
 
