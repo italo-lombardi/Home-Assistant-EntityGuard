@@ -174,6 +174,7 @@
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
       "source_in_targets": "來源實體不能同時為目標。",
       "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "follow_target_no_on_off": "動態狀態（跟隨模式）規則會開啟和關閉其目標實體，但所選目標實體中至少有一個無法同時支援開啟和關閉。請移除該實體，或改用固定狀態規則。",
       "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
       "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"
@@ -328,6 +329,7 @@
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
       "source_in_targets": "來源實體不能同時為目標。",
       "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "follow_target_no_on_off": "動態狀態（跟隨模式）規則會開啟和關閉其目標實體，但所選目標實體中至少有一個無法同時支援開啟和關閉。請移除該實體，或改用固定狀態規則。",
       "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
       "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"

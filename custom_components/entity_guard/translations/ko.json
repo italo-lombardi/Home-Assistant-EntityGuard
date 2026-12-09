@@ -174,6 +174,7 @@
       "empty_source_entity": "대상이 따라갈 소스 엔터티를 선택하세요.",
       "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다.",
       "attribute_invalid_for_target": "선택한 대상 엔터티 중 Entity Guard가 설정할 수 있는 속성을 지원하는 엔터티가 없습니다. 대신 상태 모드 규칙을 사용하세요.",
+      "follow_target_no_on_off": "동적 상태 (따라가기 모드) 규칙은 대상 엔터티를 켜고 끄지만, 선택한 대상 엔터티 중 하나 이상은 켜기와 끄기를 모두 지원하지는 않습니다. 해당 엔터티를 제거하거나 대신 고정 상태 규칙을 사용하세요.",
       "stored_attribute_unsupported": "선택한 대상 엔터티가 규칙의 속성({attribute})을 지원하지 않습니다. 지원되는 속성 중 하나를 선택하세요.",
       "source_attribute_required": "읽을 소스 속성을 선택하거나, '값을 읽을 위치'를 상태로 설정하세요.",
       "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 대신 \"상태\"를 선택하세요."
@@ -328,6 +329,7 @@
       "empty_source_entity": "대상이 따라갈 소스 엔터티를 선택하세요.",
       "source_in_targets": "소스 엔터티는 대상이 될 수 없습니다.",
       "attribute_invalid_for_target": "선택한 대상 엔터티 중 Entity Guard가 설정할 수 있는 속성을 지원하는 엔터티가 없습니다. 대신 상태 모드 규칙을 사용하세요.",
+      "follow_target_no_on_off": "동적 상태 (따라가기 모드) 규칙은 대상 엔터티를 켜고 끄지만, 선택한 대상 엔터티 중 하나 이상은 켜기와 끄기를 모두 지원하지는 않습니다. 해당 엔터티를 제거하거나 대신 고정 상태 규칙을 사용하세요.",
       "stored_attribute_unsupported": "선택한 대상 엔터티가 규칙의 속성({attribute})을 지원하지 않습니다. 지원되는 속성 중 하나를 선택하세요.",
       "source_attribute_required": "읽을 소스 속성을 선택하거나, '값을 읽을 위치'를 상태로 설정하세요.",
       "source_has_no_attributes": "소스 엔터티에 읽을 속성이 없습니다. 대신 \"상태\"를 선택하세요."

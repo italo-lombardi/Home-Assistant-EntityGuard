@@ -415,6 +415,8 @@ def _features(attrs: Any) -> int:
 # (domain, attribute-or-state) -> does this device's state attributes allow it?
 # Mirrors the feature HA requires for the service Entity Guard would call (NEW-2,
 # S12). Anything not listed needs no capability.
+_FOLLOW_ON_OFF = "follow_on_off"  # key: Follow drives the target both ways
+_CLIMATE_ON_OFF = ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
 _CAPABILITY: dict[tuple[str, str], Any] = {
     ("fan", ATTR_PERCENTAGE): lambda a: _features(a) & FanEntityFeature.SET_SPEED,
     ("light", ATTR_BRIGHTNESS): lambda a: brightness_supported(
@@ -438,6 +440,13 @@ _CAPABILITY: dict[tuple[str, str], Any] = {
     # climate "off" → climate.turn_off; water_heater "off" → water_heater.turn_off
     ("climate", "off"): lambda a: _features(a) & ClimateEntityFeature.TURN_OFF,
     ("water_heater", "off"): lambda a: _features(a) & WaterHeaterEntityFeature.ON_OFF,
+    # Follow on/off → homeassistant.turn_on/off: both directions must work (S12).
+    ("climate", _FOLLOW_ON_OFF): lambda a: (
+        (_features(a) & _CLIMATE_ON_OFF) == _CLIMATE_ON_OFF
+    ),
+    ("water_heater", _FOLLOW_ON_OFF): lambda a: (
+        _features(a) & WaterHeaterEntityFeature.ON_OFF
+    ),
 }
 
 
@@ -496,6 +505,8 @@ def _target_mode_error(
     sets targets — create rule step and options edit_entities (F-014/F-015).
 
     - follow modes: the stored source must not be one of the targets.
+    - Follow (dynamic_state): every target must be able to turn both on and off
+      (climate TURN_ON+TURN_OFF, water_heater ON_OFF — S12).
     - attribute modes: some target must support a settable attribute
       (attribute_invalid_for_target), and the stored attribute (edit) must still be
       supported by the new targets (stored_attribute_unsupported — edit_entities
@@ -506,6 +517,10 @@ def _target_mode_error(
     if mode in (MODE_DYNAMIC_STATE, MODE_DYNAMIC_ATTRIBUTE) and source:
         if err := _validate_source_target(source, entities):
             return err[CONF_SOURCE_ENTITY]
+    if mode == MODE_DYNAMIC_STATE and not all(
+        _capable(hass, e, e.split(".", 1)[0], _FOLLOW_ON_OFF) for e in entities
+    ):
+        return "follow_target_no_on_off"
     if mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
         attrs = _attributes_for_entities(entities, hass, rule.get(CONF_ATTRIBUTE))
         if not attrs:

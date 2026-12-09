@@ -174,6 +174,7 @@
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
       "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
       "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "follow_target_no_on_off": "Pravilo dinamičkog stanja (način rada praćenja) uključuje i isključuje svoje ciljne entitete, ali barem se jedan od odabranih ciljnih entiteta ne može i uključiti i isključiti. Uklonite ga ili umjesto toga upotrijebite pravilo fiksnog stanja.",
       "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
       "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
       "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
       "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "follow_target_no_on_off": "Pravilo dinamičkog stanja (način rada praćenja) uključuje i isključuje svoje ciljne entitete, ali barem se jedan od odabranih ciljnih entiteta ne može i uključiti i isključiti. Uklonite ga ili umjesto toga upotrijebite pravilo fiksnog stanja.",
       "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
       "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."

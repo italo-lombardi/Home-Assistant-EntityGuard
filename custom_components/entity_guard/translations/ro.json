@@ -174,6 +174,7 @@
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
       "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
       "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "follow_target_no_on_off": "O regulă cu stare dinamică (mod urmărire) pornește și oprește entitățile țintă, dar cel puțin una dintre entitățile țintă selectate nu poate fi atât pornită, cât și oprită. Eliminați-o sau folosiți în schimb o regulă cu stare fixă.",
       "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
       "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
       "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
       "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "follow_target_no_on_off": "O regulă cu stare dinamică (mod urmărire) pornește și oprește entitățile țintă, dar cel puțin una dintre entitățile țintă selectate nu poate fi atât pornită, cât și oprită. Eliminați-o sau folosiți în schimb o regulă cu stare fixă.",
       "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
       "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."

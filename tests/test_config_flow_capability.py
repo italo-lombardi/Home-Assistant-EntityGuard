@@ -41,6 +41,7 @@ from custom_components.entity_guard.const import (
     DOMAIN,
     ENTRY_TYPE_RULE,
     MODE_DYNAMIC_ATTRIBUTE,
+    MODE_DYNAMIC_STATE,
     MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
 )
@@ -353,6 +354,77 @@ async def test_edit_target_state_off_needs_off_feature(hass: HomeAssistant):
     assert res["step_id"] == "edit_state"
     assert "off" not in _options(res, CONF_TARGET_STATE)
     assert "off" in _options(res, CONF_TRIGGER_STATES)
+
+
+_CLIMATE_BOTH = ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
+_FOLLOW_CASES = [
+    ("climate.tstat", "heat", {SF: 0}, False),
+    ("climate.tstat", "heat", {SF: ClimateEntityFeature.TURN_OFF}, False),
+    ("climate.tstat", "heat", {SF: ClimateEntityFeature.TURN_ON}, False),
+    ("climate.tstat", "heat", {SF: _CLIMATE_BOTH}, True),
+    ("water_heater.boiler", "eco", {SF: 0}, False),
+    ("water_heater.boiler", "eco", {SF: WaterHeaterEntityFeature.ON_OFF}, True),
+    # no capability attributes to judge → keep the offer
+    ("water_heater.boiler", "unavailable", {}, True),
+    ("climate.never", None, {}, True),
+]
+
+
+@pytest.mark.parametrize(("entity_id", "state", "attrs", "accepted"), _FOLLOW_CASES)
+async def test_create_follow_target_needs_on_and_off(
+    hass: HomeAssistant, entity_id: str, state, attrs: dict, accepted: bool
+):
+    if state is not None:
+        hass.states.async_set(entity_id, state, attrs)
+    res = await _rule_step(hass, [entity_id], MODE_DYNAMIC_STATE)
+    if accepted:
+        assert res["step_id"] == "dynamic_state_params"
+    else:
+        assert res["step_id"] == "rule"
+        assert res["errors"] == {CONF_MODE: "follow_target_no_on_off"}
+
+
+async def test_create_follow_mixed_targets_rejects_any_incapable(
+    hass: HomeAssistant,
+):
+    # Follow drives EVERY target both ways: one incapable target fails the rule.
+    hass.states.async_set("light.ok", "on")
+    hass.states.async_set("climate.tstat", "heat", {SF: ClimateEntityFeature.TURN_OFF})
+    res = await _rule_step(hass, ["light.ok", "climate.tstat"], MODE_DYNAMIC_STATE)
+    assert res["errors"] == {CONF_MODE: "follow_target_no_on_off"}
+
+
+async def test_fixed_state_climate_without_on_off_still_accepted(hass: HomeAssistant):
+    hass.states.async_set("climate.tstat", "heat", {SF: 0})
+    res = await _rule_step(hass, ["climate.tstat"], MODE_FIXED_STATE)
+    assert res["step_id"] == "state"
+
+
+@pytest.mark.parametrize(("entity_id", "state", "attrs", "accepted"), _FOLLOW_CASES)
+async def test_edit_follow_targets_need_on_and_off(
+    hass: HomeAssistant, entity_id: str, state, attrs: dict, accepted: bool
+):
+    if state is not None:
+        hass.states.async_set(entity_id, state, attrs)
+    e = _entry(
+        hass,
+        **{
+            CONF_TARGET_ENTITIES: ["light.ok"],
+            CONF_MODE: MODE_DYNAMIC_STATE,
+            "source_entity": "input_boolean.src",
+            "follow_invert": False,
+        },
+    )
+    res = await _open(hass, e, "edit_entities")
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_TARGET_ENTITIES: [entity_id]}
+    )
+    if accepted:  # saved, or on to the safety re-ack (climate / water_heater)
+        assert not res.get("errors")
+        assert res.get("step_id") != "edit_entities"
+    else:
+        assert res["step_id"] == "edit_entities"
+        assert res["errors"] == {CONF_TARGET_ENTITIES: "follow_target_no_on_off"}
 
 
 # --------------------------------------------------------------------- S11

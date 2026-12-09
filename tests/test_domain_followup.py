@@ -31,8 +31,20 @@ MP_ON = ["on", "playing", "paused", "idle", "buffering"]
 MP_OFF = ["off", "standby"]
 
 
-def _follow(hass, **overrides):
+@pytest.fixture
+async def engines():
+    """Engines to unload at teardown, also when an assert failed. These engines
+    are never set up (async_evaluate is driven directly, no listeners), so grace
+    is ended by the flag rather than by the grace timer."""
+    made: list = []
+    yield made
+    for engine in made:
+        await engine.async_unload()
+
+
+def _follow(hass, engines, **overrides):
     engine = _make_engine(hass, _make_config(**overrides))
+    engines.append(engine)
     engine._startup_complete = True
     calls = []
     for svc in ("turn_on", "turn_off"):
@@ -44,9 +56,11 @@ def _follow(hass, **overrides):
 
 
 @pytest.mark.parametrize("state", MP_ON)
-async def test_media_player_target_on_states_are_compliant(hass: HomeAssistant, state):
+async def test_media_player_target_on_states_are_compliant(
+    hass: HomeAssistant, engines, state
+):
     """Source on, target media_player in an ON state: compliant, no turn_on."""
-    engine, calls = _follow(hass, target_entities=["media_player.tv"])
+    engine, calls = _follow(hass, engines, target_entities=["media_player.tv"])
     hass.states.async_set("binary_sensor.motion", "on")
     hass.states.async_set("media_player.tv", state)
 
@@ -57,9 +71,11 @@ async def test_media_player_target_on_states_are_compliant(hass: HomeAssistant, 
 
 
 @pytest.mark.parametrize("state", MP_ON)
-async def test_media_player_target_on_states_turned_off(hass: HomeAssistant, state):
+async def test_media_player_target_on_states_turned_off(
+    hass: HomeAssistant, engines, state
+):
     """Source off, target media_player in an ON state: turned off."""
-    engine, calls = _follow(hass, target_entities=["media_player.tv"])
+    engine, calls = _follow(hass, engines, target_entities=["media_player.tv"])
     hass.states.async_set("binary_sensor.motion", "off")
     hass.states.async_set("media_player.tv", state)
 
@@ -69,8 +85,10 @@ async def test_media_player_target_on_states_turned_off(hass: HomeAssistant, sta
 
 
 @pytest.mark.parametrize("state", MP_OFF)
-async def test_media_player_target_off_states_turned_on(hass: HomeAssistant, state):
-    engine, calls = _follow(hass, target_entities=["media_player.tv"])
+async def test_media_player_target_off_states_turned_on(
+    hass: HomeAssistant, engines, state
+):
+    engine, calls = _follow(hass, engines, target_entities=["media_player.tv"])
     hass.states.async_set("binary_sensor.motion", "on")
     hass.states.async_set("media_player.tv", state)
 
@@ -83,10 +101,10 @@ async def test_media_player_target_off_states_turned_on(hass: HomeAssistant, sta
     ("state", "want"),
     [(s, "turn_on") for s in MP_ON] + [(s, "turn_off") for s in MP_OFF],
 )
-async def test_media_player_source_states(hass: HomeAssistant, state, want):
+async def test_media_player_source_states(hass: HomeAssistant, engines, state, want):
     """A media_player SOURCE drives the target with the same on/off split."""
     engine, calls = _follow(
-        hass, source_entity="media_player.tv", target_entities=["switch.amp"]
+        hass, engines, source_entity="media_player.tv", target_entities=["switch.amp"]
     )
     hass.states.async_set("media_player.tv", state)
     hass.states.async_set("switch.amp", "off" if want == "turn_on" else "on")
@@ -96,7 +114,7 @@ async def test_media_player_source_states(hass: HomeAssistant, state, want):
     assert [(c.domain, c.service) for c in calls] == [("switch", want)]
 
 
-def _attr_engine(hass, mode, target, attr, src_value, fixed):
+def _attr_engine(hass, engines, mode, target, attr, src_value, fixed):
     op, thr = fixed
     config = _make_config(
         mode=mode,
@@ -108,6 +126,7 @@ def _attr_engine(hass, mode, target, attr, src_value, fixed):
         source_entity="input_number.src",
     )
     engine = _make_engine(hass, config)
+    engines.append(engine)
     engine._startup_complete = True
     skipped, enforced = [], []
     hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
@@ -117,12 +136,14 @@ def _attr_engine(hass, mode, target, attr, src_value, fixed):
 
 
 @pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
-async def test_water_heater_temperature_uses_its_own_service(hass: HomeAssistant, mode):
+async def test_water_heater_temperature_uses_its_own_service(
+    hass: HomeAssistant, engines, mode
+):
     wh, climate = AsyncMock(), AsyncMock()
     hass.services.async_register("water_heater", "set_temperature", wh)
     hass.services.async_register("climate", "set_temperature", climate)
     engine, skipped, enforced = _attr_engine(
-        hass, mode, "water_heater.tank", "temperature", "50", ("gt", 55)
+        hass, engines, mode, "water_heater.tank", "temperature", "50", ("gt", 55)
     )
     hass.states.async_set("water_heater.tank", "eco", {"temperature": 60})
 
@@ -149,13 +170,15 @@ FOREIGN = [
 
 
 @pytest.mark.parametrize(("target", "attr", "svc"), FOREIGN)
-async def test_foreign_domain_target_is_skipped(hass: HomeAssistant, target, attr, svc):
+async def test_foreign_domain_target_is_skipped(
+    hass: HomeAssistant, engines, target, attr, svc
+):
     """Fixed, follow and forced: no call, skipped no_service_mapping, no enforced."""
     service = AsyncMock()
     hass.services.async_register(*svc, service)
     for mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
         engine, skipped, enforced = _attr_engine(
-            hass, mode, target, attr, "0.5", ("gt", 0.1)
+            hass, engines, mode, target, attr, "0.5", ("gt", 0.1)
         )
         hass.states.async_set(target, "on", {attr: 0.9})
 

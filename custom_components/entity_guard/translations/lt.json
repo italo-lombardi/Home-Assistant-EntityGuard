@@ -174,6 +174,7 @@
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
       "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
       "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "follow_target_no_on_off": "Dinaminės būsenos (sekimo režimo) taisyklė įjungia ir išjungia savo tikslines esybes, tačiau bent vienos pasirinktos tikslinės esybės negalima ir įjungti, ir išjungti. Pašalinkite ją arba vietoj to naudokite fiksuotos būsenos taisyklę.",
       "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
       "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
       "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
       "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "follow_target_no_on_off": "Dinaminės būsenos (sekimo režimo) taisyklė įjungia ir išjungia savo tikslines esybes, tačiau bent vienos pasirinktos tikslinės esybės negalima ir įjungti, ir išjungti. Pašalinkite ją arba vietoj to naudokite fiksuotos būsenos taisyklę.",
       "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
       "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."

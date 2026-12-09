@@ -174,6 +174,7 @@
       "empty_source_entity": "Izvēlieties avota entītiju, kurai mērķis sekos.",
       "source_in_targets": "Avota entītija nevar būt arī mērķis.",
       "attribute_invalid_for_target": "Neviena no atlasītajām mērķa entītijām neatbalsta atribūtu, ko Entity Guard varētu iestatīt. Tā vietā izmantojiet stāvokļa režīma noteikumu.",
+      "follow_target_no_on_off": "Dinamiska stāvokļa (sekošanas režīma) noteikums ieslēdz un izslēdz savas mērķa entītijas, taču vismaz vienu no atlasītajām mērķa entītijām nevar gan ieslēgt, gan izslēgt. Noņemiet to vai tā vietā izmantojiet fiksēta stāvokļa noteikumu.",
       "stored_attribute_unsupported": "Izvēlētās mērķa entītijas neatbalsta noteikuma atribūtu ({attribute}). Izvēlieties vienu no to atbalstītajiem atribūtiem.",
       "source_attribute_required": "Izvēlieties nolasāmo avota atribūtu vai iestatiet “Nolasīt vērtību no” uz Stāvoklis.",
       "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Tā vietā izvēlieties “Stāvoklis”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Izvēlieties avota entītiju, kurai mērķis sekos.",
       "source_in_targets": "Avota entītija nevar būt arī mērķis.",
       "attribute_invalid_for_target": "Neviena no atlasītajām mērķa entītijām neatbalsta atribūtu, ko Entity Guard varētu iestatīt. Tā vietā izmantojiet stāvokļa režīma noteikumu.",
+      "follow_target_no_on_off": "Dinamiska stāvokļa (sekošanas režīma) noteikums ieslēdz un izslēdz savas mērķa entītijas, taču vismaz vienu no atlasītajām mērķa entītijām nevar gan ieslēgt, gan izslēgt. Noņemiet to vai tā vietā izmantojiet fiksēta stāvokļa noteikumu.",
       "stored_attribute_unsupported": "Izvēlētās mērķa entītijas neatbalsta noteikuma atribūtu ({attribute}). Izvēlieties vienu no to atbalstītajiem atribūtiem.",
       "source_attribute_required": "Izvēlieties nolasāmo avota atribūtu vai iestatiet “Nolasīt vērtību no” uz Stāvoklis.",
       "source_has_no_attributes": "Avota entītijai nav atribūtu, ko nolasīt. Tā vietā izvēlieties “Stāvoklis”."

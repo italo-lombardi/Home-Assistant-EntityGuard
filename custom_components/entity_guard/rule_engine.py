@@ -720,9 +720,8 @@ class RuleEngine:
             for target in self._config.target_entities:
                 if target == entity_id:
                     continue  # handled below as a target if also a target entity
+                # A missing target decides (False, None): nothing scheduled.
                 current = self._hass.states.get(target)
-                if current is None:
-                    continue
                 # Skips (light_off / target_off / light_unavailable) fire on
                 # every sweep, same as the source / re-enable / grace-end sweeps.
                 if any(self._trigger_decision(target, current)):
@@ -826,11 +825,6 @@ class RuleEngine:
             if state_obj.state != flag.match_state:
                 return False
         return True
-
-    def _is_triggered(self, entity_id: str, new_state: Any) -> bool:
-        """Return True if the rule's trigger condition holds for entity_id's state."""
-        triggered, _skip_reason = self._trigger_decision(entity_id, new_state)
-        return triggered
 
     def _clear_target_outcome_if_live(self, entity_id: str, now: datetime) -> None:
         """Clear a stale non-ok target outcome once the target is live + compliant.
