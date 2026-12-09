@@ -721,7 +721,11 @@ class RuleEngine:
                 if target == entity_id:
                     continue  # handled below as a target if also a target entity
                 current = self._hass.states.get(target)
-                if current is not None and self._is_triggered(target, current):
+                if current is None:
+                    continue
+                # Skips (light_off / target_off / light_unavailable) fire on
+                # every sweep, same as the source / re-enable / grace-end sweeps.
+                if any(self._trigger_decision(target, current)):
                     self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
@@ -3186,16 +3190,19 @@ class RuleEngine:
         Priority (highest first):
           1. Master switch off -> MASTER_DISABLED.
           2. Per-rule disabled -> DISABLED.
-          3. STATUS_ERROR sticky -> ERROR (only when rule is active).
-          4. Active suppression -> SUPPRESSED.
-          5. Action in flight (PENDING/VERIFYING) -> that action.
-          6. Conditional flags unmet -> CONDITIONAL.
-          7. Otherwise -> derive ARMED / COOLDOWN.
+          3. Inside startup grace -> STARTING (grace end repaints).
+          4. STATUS_ERROR sticky -> ERROR (only when rule is active).
+          5. Active suppression -> SUPPRESSED.
+          6. Action in flight (PENDING/VERIFYING) -> that action.
+          7. Conditional flags unmet -> CONDITIONAL.
+          8. Otherwise -> derive ARMED / COOLDOWN.
         """
         if not self._master_enabled_getter():
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
+        if not self._startup_complete:
+            return STATUS_STARTING
         if self._in_error():
             return STATUS_ERROR
         if now is None:

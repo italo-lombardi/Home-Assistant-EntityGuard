@@ -758,6 +758,7 @@ def test_derive_cooldown(hass: HomeAssistant):
 
 def test_derive_pending(hass: HomeAssistant):
     engine = _make_engine(hass)
+    engine._startup_complete = True
     engine._pending_enforcements["light.x"] = MagicMock()
     assert engine._derive_idle_status(dt_util.now()) == STATUS_PENDING
 
@@ -1335,6 +1336,7 @@ async def test_evaluate_skip_reason_entity_removed_from_pending_due_broadcasts(
 
 async def test_async_suppress(hass: HomeAssistant):
     engine = _make_engine(hass)
+    engine._startup_complete = True
     await engine.async_suppress(30)
     assert engine.state.suppressed_until is not None
     assert engine.state.suppression_reason == "manual"

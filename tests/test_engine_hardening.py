@@ -849,3 +849,61 @@ async def test_safety_status_sensor_disabled_then_reenabled_on_reconcile(
     )
     await hass.async_block_till_done()
     assert reg.async_get(eid).disabled_by is None
+
+
+async def test_safety_status_reenable_triggers_one_extra_delayed_reload(
+    hass: HomeAssistant,
+):
+    """Lock current behaviour (mirrors F-012's verify twin): adding a safety
+    target back reloads the entry once immediately (options write) and HA
+    reloads it a SECOND time after RELOAD_AFTER_UPDATE_DELAY, because the
+    safety_status re-enable is a registry disabled_by change. If this starts
+    failing with 1 reload, the ponytail in sensor.py was paid down: update docs."""
+    from homeassistant.config_entries import RELOAD_AFTER_UPDATE_DELAY
+
+    safety = {
+        "target_entities": ["lock.front"],
+        "trigger_states": ["unlocked"],
+        "target_state": "locked",
+    }
+    hass.states.async_set("lock.front", "locked")
+    hass.states.async_set("light.a", "off")
+    _hub, rule, _engine = await _setup(hass, safety_acknowledged=True, **safety)
+    reg = er.async_get(hass)
+    eid = reg.async_get_entity_id("sensor", DOMAIN, f"{rule.entry_id}_safety_status")
+    now = dt_util.utcnow()
+
+    async def advance() -> None:
+        nonlocal now
+        now += timedelta(seconds=RELOAD_AFTER_UPDATE_DELAY + 1)
+        async_fire_time_changed(hass, now)
+        await hass.async_block_till_done()
+
+    def engine():
+        return hass.data[DOMAIN]["engines"][rule.entry_id]
+
+    hass.config_entries.async_update_entry(
+        rule,
+        options={
+            "target_entities": ["light.a"],
+            "trigger_states": ["on"],
+            "target_state": "off",
+        },
+    )
+    await hass.async_block_till_done()
+    assert reg.async_get(eid).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    await advance()  # nothing pending
+    seen = [engine()]
+
+    hass.config_entries.async_update_entry(rule, options=safety)
+    await hass.async_block_till_done()
+    seen.append(engine())
+    assert reg.async_get(eid).disabled_by is None
+    await advance()
+    seen.append(engine())
+    await advance()  # and no third one
+    seen.append(engine())
+
+    # Each reload builds a new RuleEngine: [before re-add, reload #1, #2, same].
+    assert len({id(e) for e in seen}) == 3
+    assert seen[2] is seen[3]
