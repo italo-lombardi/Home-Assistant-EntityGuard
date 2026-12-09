@@ -584,7 +584,7 @@
       "loop_detected": "La regla detectó un bucle de actuación",
       "verified": "La regla verificó que un objetivo alcanzó el estado deseado",
       "unreachable": "La regla no logró que un objetivo alcanzara el estado deseado",
-      "cancelled": "La regla abandonó un ciclo de verificación (cambió una condición)",
+      "cancelled": "La regla abandonó un ciclo de verificación (cambió una condición, o el objetivo o el origen no está disponible)",
       "suppressed": "La regla se suprimió manualmente (servicio, tarjeta o parada de emergencia)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: Una regla abandonó un ciclo de verificación (cambió una condición)",
-      "description": "Se activa cuando una regla abandona un ciclo de verificación iniciado sin veredicto porque cambió una condición externa (la regla se suprimió, se desactivó, el interruptor maestro se apagó o sus condiciones ya no se cumplen).",
+      "name": "Entity Guard: Una regla abandonó un ciclo de verificación (cambió una condición, o el objetivo o el origen no está disponible)",
+      "description": "Se activa cuando una regla abandona un ciclo de verificación iniciado sin veredicto porque cambió una condición externa (la regla se suprimió, se desactivó, el interruptor maestro se apagó, sus condiciones ya no se cumplen o el objetivo o la entidad de origen dejó de estar disponible).",
       "fields": {
         "config_entry_id": {
           "name": "Regla (dejar vacío para cualquier regla)",

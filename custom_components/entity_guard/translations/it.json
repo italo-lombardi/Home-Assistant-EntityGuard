@@ -584,7 +584,7 @@
       "loop_detected": "La regola ha rilevato un loop di applicazione",
       "verified": "La regola ha verificato che una destinazione ha raggiunto lo stato desiderato",
       "unreachable": "La regola non è riuscita a far raggiungere lo stato desiderato a una destinazione",
-      "cancelled": "La regola ha abbandonato un ciclo di verifica (condizione cambiata)",
+      "cancelled": "La regola ha abbandonato un ciclo di verifica (condizione cambiata, o destinazione o sorgente non disponibili)",
       "suppressed": "La regola è stata soppressa manualmente (servizio, scheda o arresto di emergenza)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: una regola ha abbandonato un ciclo di verifica (una condizione è cambiata)",
-      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata sospesa, disabilitata, l'interruttore principale è stato spento o le sue condizioni non sono più soddisfatte).",
+      "name": "Entity Guard: una regola ha abbandonato un ciclo di verifica (una condizione è cambiata, o la destinazione o la sorgente non è disponibile)",
+      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata sospesa, disabilitata, l'interruttore principale è stato spento, le sue condizioni non sono più soddisfatte o la destinazione o la sorgente seguita non è disponibile).",
       "fields": {
         "config_entry_id": {
           "name": "Regola (lasciare vuoto per qualsiasi regola)",

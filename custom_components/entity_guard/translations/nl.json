@@ -584,7 +584,7 @@
       "loop_detected": "Regel heeft een afdwingingslus gedetecteerd",
       "verified": "Regel heeft bevestigd dat een doel de gewenste toestand heeft bereikt",
       "unreachable": "Regel kon een doel de gewenste toestand niet laten bereiken",
-      "cancelled": "Regel heeft een verificatiecyclus afgebroken (voorwaarde gewijzigd)",
+      "cancelled": "Regel heeft een verificatiecyclus afgebroken (voorwaarde gewijzigd, of doel of bron niet beschikbaar geworden)",
       "suppressed": "Regel is handmatig onderdrukt (dienst, kaart of noodstop)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: een regel heeft een verificatiecyclus afgebroken (een voorwaarde is gewijzigd)",
-      "description": "Wordt geactiveerd wanneer een regel een begonnen verificatiecyclus zonder uitkomst afbreekt omdat een externe voorwaarde is gewijzigd (de regel is onderdrukt, uitgeschakeld, de hoofdschakelaar is uitgezet of aan de voorwaarden wordt niet langer voldaan).",
+      "name": "Entity Guard: een regel heeft een verificatiecyclus afgebroken (een voorwaarde is gewijzigd, of het doel of de bron is niet beschikbaar geworden)",
+      "description": "Wordt geactiveerd wanneer een regel een begonnen verificatiecyclus zonder uitkomst afbreekt omdat een externe voorwaarde is gewijzigd (de regel is onderdrukt, uitgeschakeld, de hoofdschakelaar is uitgezet, aan de voorwaarden wordt niet langer voldaan, of het doel of de gevolgde bron is niet beschikbaar geworden).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (laat leeg voor elke regel)",

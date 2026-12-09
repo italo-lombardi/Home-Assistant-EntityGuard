@@ -584,7 +584,7 @@
       "loop_detected": "La regla ha detectat un bucle d'aplicació",
       "verified": "La regla ha verificat que un objectiu ha assolit l'estat desitjat",
       "unreachable": "La regla no ha pogut fer que un objectiu assolís l'estat desitjat",
-      "cancelled": "La regla ha abandonat una verificació (ha canviat una condició)",
+      "cancelled": "La regla ha abandonat una verificació (ha canviat una condició, o l'objectiu o l'origen no està disponible)",
       "suppressed": "La regla s'ha suprimit manualment (servei, targeta o aturada d'emergència)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: una regla ha abandonat un cicle de verificació (ha canviat una condició)",
-      "description": "S'activa quan una regla abandona un cicle de verificació iniciat sense veredicte perquè ha canviat una condició externa (la regla s'ha suprimit, s'ha desactivat, l'interruptor mestre s'ha apagat o les seves condicions ja no es compleixen).",
+      "name": "Entity Guard: una regla ha abandonat un cicle de verificació (ha canviat una condició, o l'objectiu o l'origen no està disponible)",
+      "description": "S'activa quan una regla abandona un cicle de verificació iniciat sense veredicte perquè ha canviat una condició externa (la regla s'ha suprimit, s'ha desactivat, l'interruptor mestre s'ha apagat, les seves condicions ja no es compleixen o l'objectiu o l'entitat d'origen ha deixat d'estar disponible).",
       "fields": {
         "config_entry_id": {
           "name": "Regla (deixeu-ho buit per a qualsevol regla)",

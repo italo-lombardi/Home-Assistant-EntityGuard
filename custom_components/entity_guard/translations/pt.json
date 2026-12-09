@@ -584,7 +584,7 @@
       "loop_detected": "Regra detetou um ciclo de aplicação",
       "verified": "Regra verificou que um alvo atingiu o estado pretendido",
       "unreachable": "Regra não conseguiu que um alvo atingisse o estado pretendido",
-      "cancelled": "Regra abandonou um ciclo de verificação (a condição mudou)",
+      "cancelled": "Regra abandonou um ciclo de verificação (a condição mudou ou o alvo ou a origem ficou indisponível)",
       "suppressed": "Regra suprimida manualmente (serviço, cartão ou paragem de emergência)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: uma regra abandonou um ciclo de verificação (uma condição mudou)",
-      "description": "Dispara quando uma regra abandona um ciclo de verificação iniciado sem veredicto porque uma condição externa mudou (a regra foi suprimida, desativada, o interruptor principal foi desligado ou as suas condições já não são cumpridas).",
+      "name": "Entity Guard: uma regra abandonou um ciclo de verificação (uma condição mudou ou o alvo ou a origem ficou indisponível)",
+      "description": "Dispara quando uma regra abandona um ciclo de verificação iniciado sem veredicto porque uma condição externa mudou (a regra foi suprimida, desativada, o interruptor principal foi desligado, as suas condições já não são cumpridas ou o alvo ou a origem seguida ficou indisponível).",
       "fields": {
         "config_entry_id": {
           "name": "Regra (deixe vazio para qualquer regra)",

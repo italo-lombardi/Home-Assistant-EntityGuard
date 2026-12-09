@@ -584,7 +584,7 @@
       "loop_detected": "La règle a détecté une boucle d'application",
       "verified": "La règle a confirmé qu'une cible a atteint l'état souhaité",
       "unreachable": "La règle n'a pas pu faire atteindre l'état souhaité à une cible",
-      "cancelled": "La règle a abandonné une vérification (une condition a changé)",
+      "cancelled": "La règle a abandonné une vérification (une condition a changé, ou cible ou source indisponible)",
       "suppressed": "La règle a été supprimée manuellement (service, carte ou arrêt d'urgence)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard : une règle a abandonné une vérification (une condition a changé)",
-      "description": "Se déclenche lorsqu'une règle abandonne une vérification en cours sans verdict parce qu'une condition externe a changé (la règle a été suspendue, désactivée, l'interrupteur principal a été coupé ou ses conditions ne sont plus remplies).",
+      "name": "Entity Guard : une règle a abandonné une vérification (une condition a changé, ou cible ou source indisponible)",
+      "description": "Se déclenche lorsqu'une règle abandonne une vérification en cours sans verdict parce qu'une condition externe a changé (la règle a été suspendue, désactivée, l'interrupteur principal a été coupé, ses conditions ne sont plus remplies, ou la cible ou la source suivie est devenue indisponible).",
       "fields": {
         "config_entry_id": {
           "name": "Règle (laisser vide pour n'importe quelle règle)",

@@ -584,7 +584,7 @@
       "loop_detected": "Reglen registrerede en håndhævelsesløkke",
       "verified": "Reglen bekræftede, at et mål nåede den ønskede tilstand",
       "unreachable": "Reglen kunne ikke få et mål til at nå den ønskede tilstand",
-      "cancelled": "Reglen afbrød en verificeringscyklus (betingelse ændret)",
+      "cancelled": "Reglen afbrød en verificeringscyklus (betingelse ændret, eller mål eller kilde utilgængelig)",
       "suppressed": "Reglen blev undertrykt manuelt (tjeneste, kort eller nødstop)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: en regel opgav en verificeringscyklus (en betingelse ændrede sig)",
-      "description": "Udløses, når en regel opgiver en påbegyndt verificeringscyklus uden resultat, fordi en ekstern betingelse ændrede sig (reglen blev undertrykt, deaktiveret, hovedkontakten blev slukket, eller dens betingelser ikke længere er opfyldt).",
+      "name": "Entity Guard: en regel opgav en verificeringscyklus (en betingelse ændrede sig, eller målet eller kilden blev utilgængelig)",
+      "description": "Udløses, når en regel opgiver en påbegyndt verificeringscyklus uden resultat, fordi en ekstern betingelse ændrede sig (reglen blev undertrykt, deaktiveret, hovedkontakten blev slukket, dens betingelser ikke længere er opfyldt, eller målet eller kildeentiteten blev utilgængelig).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (lad stå tom for enhver regel)",

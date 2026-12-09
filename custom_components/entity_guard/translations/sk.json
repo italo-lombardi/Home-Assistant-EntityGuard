@@ -584,7 +584,7 @@
       "loop_detected": "Pravidlo zistilo slučku vynucovania",
       "verified": "Pravidlo overilo, že cieľ dosiahol požadovaný stav",
       "unreachable": "Pravidlo nedokázalo dosiahnuť požadovaný stav cieľa",
-      "cancelled": "Pravidlo opustilo overovací cyklus (podmienka sa zmenila)",
+      "cancelled": "Pravidlo opustilo overovací cyklus (podmienka sa zmenila alebo cieľ či zdrojová entita sú nedostupné)",
       "suppressed": "Pravidlo bolo ručne potlačené (služba, karta alebo núdzové zastavenie)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: pravidlo opustilo overovací cyklus (podmienka sa zmenila)",
-      "description": "Spustí sa, keď pravidlo bez výsledku opustí začatý overovací cyklus, pretože sa zmenila vonkajšia podmienka (pravidlo bolo potlačené, zakázané, hlavný prepínač bol vypnutý alebo jeho podmienky už nie sú splnené).",
+      "name": "Entity Guard: pravidlo opustilo overovací cyklus (podmienka sa zmenila alebo cieľ či zdrojová entita sú nedostupné)",
+      "description": "Spustí sa, keď pravidlo bez výsledku opustí začatý overovací cyklus, pretože sa zmenila vonkajšia podmienka (pravidlo bolo potlačené, zakázané, hlavný prepínač bol vypnutý, jeho podmienky už nie sú splnené alebo sa cieľ či zdrojová entita stali nedostupnými).",
       "fields": {
         "config_entry_id": {
           "name": "Pravidlo (ponechajte prázdne pre ľubovoľné pravidlo)",
