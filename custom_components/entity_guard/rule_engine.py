@@ -28,7 +28,9 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
+    ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
     ATTRIBUTE_SERVICE_MAP,
     COLOR_ATTRIBUTES,
@@ -153,6 +155,16 @@ class RuleEngine:
         # would trip loop protection). ponytail: one entry per target, never
         # pruned; bounded by the rule's target count.
         self._stuck_resent: dict[str, tuple[datetime, str]] = {}
+        # Context id of this rule's last brightness / percentage write of 0 (or
+        # below) per target. HA stamps the entity's state writes with the latest
+        # caller's context during and ~5 s after a service call, so an OFF state
+        # carrying it was switched off by us: a Follow rule may turn it back on
+        # for a source > 0; any other context — a person — is respected.
+        # ponytail: in memory; a device reporting off after HA's 5 s window, a
+        # later re-write of the off state (availability blip, attribute
+        # change), or a reload, makes such a target wait for a person like any
+        # off target.
+        self._own_ctx: dict[str, str] = {}
         self._startup_complete = False
         self._is_unloaded: bool = False
         # unsupported_domain / unsupported_state repair ids this rule raised; the
@@ -633,8 +645,10 @@ class RuleEngine:
             # the suppressed-path analogue of the not-triggered recovery clear.
             if entity_id in self._config.target_entities and not is_source:
                 before = self._state.target_outcomes.get(entity_id)
-                triggered, _skip = self._trigger_decision(entity_id, new_state)
-                if not triggered:
+                triggered, skip = self._trigger_decision(entity_id, new_state)
+                # A skipped target (e.g. light_off / target_off) is not judged:
+                # it has not recovered, so keep its outcome.
+                if not triggered and skip is None:
                     self._clear_target_outcome_if_live(entity_id, new_state, now)
                     if self._state.target_outcomes.get(entity_id) is not before:
                         self._broadcast_status()
@@ -873,6 +887,12 @@ class RuleEngine:
             threshold = self._config.threshold
             if attr is None or op is None or threshold is None:
                 return False, None
+            if new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                return False, None
+            if self._off_by_own_write(entity_id, new_state):
+                return False, None  # our own 0 switched it off: no skip
+            if off := _attr_target_off_reason(entity_id, new_state.state):
+                return False, off
             value = (
                 new_state.attributes.get(attr)
                 if hasattr(new_state, "attributes")
@@ -1041,6 +1061,12 @@ class RuleEngine:
             return False, None
         if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return False, None
+        if self._off_by_own_write(entity_id, new_state):
+            # Switched off by our own 0 (or a negative): back on only for > 0.
+            # (brightness / percentage: always an int, _dynamic_source_value.)
+            return value > 0, None
+        if off := _attr_target_off_reason(entity_id, new_state.state):
+            return False, off
 
         tgt_val = (
             new_state.attributes.get(attr) if hasattr(new_state, "attributes") else None
@@ -1048,6 +1074,15 @@ class RuleEngine:
         if self._attr_values_match(attr, value, tgt_val):
             return False, None
         return True, None
+
+    def _off_by_own_write(self, entity_id: str, state: Any) -> bool:
+        """True when `state` is OFF and carries the context of our last write."""
+        ctx = getattr(state, "context", None)
+        return (
+            state.state != "on"
+            and ctx is not None
+            and self._own_ctx.get(entity_id) == ctx.id
+        )
 
     def _attr_values_match(self, attr: str, desired: Any, current: Any) -> bool:
         """Return True when current equals desired for attribute attr.
@@ -1884,10 +1919,25 @@ class RuleEngine:
             current_state = self._hass.states.get(entity_id)
             if (
                 self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE)
-                and self._config.attribute in COLOR_ATTRIBUTES
                 and current_state is not None
             ):
-                _triggered, skip_reason = self._color_trigger_decision(current_state)
+                # Re-check the live target (it may have gone OFF since the
+                # decision). Color also gets light_unavailable /
+                # attribute_unavailable. A forced press bypasses only the
+                # off-target skips (maintainer decision): it sends to an off
+                # target, but keeps every other skip of the normal flow.
+                if self._config.attribute in COLOR_ATTRIBUTES:
+                    _triggered, skip_reason = self._color_trigger_decision(
+                        current_state
+                    )
+                else:
+                    skip_reason = (
+                        None
+                        if self._off_by_own_write(entity_id, current_state)
+                        else _attr_target_off_reason(entity_id, current_state.state)
+                    )
+                if forced and skip_reason in ("light_off", "target_off"):
+                    skip_reason = None
                 if skip_reason is not None:
                     self._fire_skipped(entity_id, skip_reason, forced=forced)
                     self._set_status(self._derive_idle_status(now))
@@ -2040,6 +2090,20 @@ class RuleEngine:
             # frame, remember it, let the (synchronous) success tail record, then
             # re-raise after _set_status so the task still ends cancelled and the
             # replacement eval task owns the entity going forward.
+            # HA switches a light / fan off on brightness / percentage <= 0
+            # (light clamps a negative to 0). Recorded before the call: the
+            # device's own "off" event lands mid-call. Not re-recorded when a
+            # 0 lands on a target already off by us: HA keeps the unchanged
+            # state's old context, which must stay ours. A > 0 write leaves it:
+            # an off after it carries that write's context, not this one, and
+            # a > 0 write the device dropped must not strand an off by us.
+            attr = self._config.attribute
+            if (
+                attr in (ATTR_BRIGHTNESS, ATTR_PERCENTAGE)
+                and data.get(attr, 1) <= 0
+                and (live is None or not self._off_by_own_write(entity_id, live))
+            ):
+                self._own_ctx[entity_id] = ctx.id
             call = asyncio.ensure_future(
                 asyncio.wait_for(
                     self._hass.services.async_call(
@@ -2997,12 +3061,14 @@ class RuleEngine:
         if self._is_dynamic and self._dynamic_source_value() is None:
             return None
         attr = self._config.attribute
+        if self._off_by_own_write(entity_id, st):
+            return None  # off (by our own 0), like any off target
         if self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
-            # Q4: an OFF light or a missing value (an OFF light publishes None)
-            # or a non-numeric numeric attr can't be judged → null. Enforcement
-            # is unaffected.
+            # Q4: a missing value (an OFF light publishes None) or a non-numeric
+            # numeric attr can't be judged → null. An OFF target is nulled by
+            # the light_off / target_off skip of the decision below.
             value = st.attributes.get(attr)
-            if value is None or (entity_id.startswith("light.") and st.state == "off"):
+            if value is None:
                 return None
             if attr not in COLOR_ATTRIBUTES:
                 try:
@@ -3541,6 +3607,28 @@ class RuleEngine:
             and self._master_enabled_getter()
         ):
             self._sweep_targets()
+
+
+def _attr_target_off_reason(entity_id: str, state: str) -> str | None:
+    """Skip reason when an attribute rule's target is OFF, else None.
+
+    An attribute write would power the device on (light.turn_on, fan
+    set_percentage) or act on a device the user switched off, so every
+    attribute rule (fixed or follow, numeric or color) waits for it to be on.
+    Offline (unavailable / unknown) is not "off": None.
+    """
+    if state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    domain = entity_id.split(".", 1)[0]
+    if domain == "light":
+        return "light_off" if state != "on" else None
+    off = (
+        state != "on" if domain == "fan" else state in _ATTR_OFF_STATES.get(domain, ())
+    )
+    return "target_off" if off else None
+
+
+_ATTR_OFF_STATES = {"media_player": ("off", "standby"), "climate": ("off",)}
 
 
 def _never_reached(domain: str, state: str) -> bool:

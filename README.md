@@ -3,7 +3,7 @@
 <a href="https://github.com/italo-lombardi/Home-Assistant-EntityGuard/releases"><img src="https://img.shields.io/github/v/release/italo-lombardi/Home-Assistant-EntityGuard" alt="GitHub Release"></a>
 <a href="https://www.home-assistant.io/integrations/#marketplace"><img src="https://img.shields.io/badge/Marketplace-Integration-41BDF5.svg" alt="Home Assistant Marketplace"></a>
 <a href="https://github.com/italo-lombardi/Home-Assistant-EntityGuard"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.entity_guard.total&label=installs&color=41BDF5" alt="HACS Installs"></a>
-<a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-blue.svg" alt="Home Assistant"></a>
+<a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.7%2B-blue.svg" alt="Home Assistant"></a>
 <a href="https://github.com/italo-lombardi/Home-Assistant-EntityGuard/blob/main/LICENSE"><img src="https://img.shields.io/github/license/italo-lombardi/Home-Assistant-EntityGuard?logo=gnu&logoColor=white" alt="License"></a>
 <img src="https://img.shields.io/badge/coverage-100%25-brightgreen" alt="Test Coverage">
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/italolombardi)
@@ -30,15 +30,15 @@ Enforce desired entity state in Home Assistant via declarative rules. Replaces N
 - **Conditional flags** -- list of `(entity, match_state)` conditions AND'd; rule only fires when all match
 - **Per-entity cooldown / debounce** -- avoid loop fights with the original cause
 - **Per-rule rate limiter** -- cap enforcements/min; auto-suppress on overshoot to break loops
-- **Domain-aware service mapping** -- light, switch, lock, cover, media_player, climate, fan, input_boolean, vacuum, valve, lawn_mower, water_heater, input_select — including non-on/off targets (climate HVAC modes, vacuum start/dock, media play/pause/stop, cover stop, input_select option, water_heater operation mode)
+- **Domain-aware service mapping** -- light, switch, lock, cover, media_player, climate, fan, input_boolean, vacuum, valve, lawn_mower, water_heater, input_select — including non-on/off targets (climate HVAC modes, vacuum start/dock, media play/pause/stop, cover stop, input_select option, water_heater operation mode). humidifier, siren, remote, script and automation targets are driven on/off through `homeassistant.turn_on` / `turn_off` (for a `script` that runs / stops it; for an `automation` it enables / disables it)
 - **Safety acknowledgment** -- explicit confirmation required for cover/lock/climate/valve rules
 - **Suppress / unsuppress services** -- temporary pause without disabling the rule
 - **Panic stop service** -- emergency disable of every rule + 60 min suppression
 - **Master switch (Hub)** -- single global kill-switch across all rules
-- **Logbook integration** -- every enforcement, skip, loop detection, and suppression logged
-- **Verify-after-enforce (opt-in)** -- a state-mode rule can re-read its target a few seconds after enforcing and retry if the device accepted the command but never changed, flagging a silently-failing device as `unreachable`; toggle it from the rule's config flow or the `switch.<rule>_verify_enabled` control on the device page
-- **Skip counters** -- `sensor.<rule>_skips_today` / `_skips_total` count how often the rule declined to enforce (already compliant, cooldown, offline source), distinct from enforcement counts
-- **Device-automation triggers** -- each rule device offers *enforced* / *skipped* / *loop detected* triggers in the automation editor, no hand-typed `event` trigger needed
+- **Logbook integration** -- all seven rule events (enforced, skipped, loop detected, suppressed, verified, unreachable, cancelled) are logged
+- **Verify-after-enforce (on by default for new state-mode rules)** -- a Fixed state or Dynamic state rule re-reads its target after enforcing (as soon as the device reports, or after ~5 s) and retries if the device accepted the command but never changed, flagging a silently-failing device as `unreachable`; a cover, valve or lock still moving, or a vacuum / lawn mower returning, is waited for, up to 120 s (600 s for vacuum / lawn mower). It is ticked by default when you create a state-mode rule (untick to opt out); existing rules keep their setting. Toggle it from the rule's options flow or the **Verify enforcement worked** switch (`switch.<rule>_verify_enforcement_worked`) on the device page. Turning verify back **on** for a rule that had it off causes one extra automatic reload about 30 s later; the rule is inactive until that reload's startup grace ends again.
+- **Skip counters** -- `sensor.<rule>_skips_today` / `_skips_total` count `entity_guard_skipped` events — the rule went to act on a target but could not (e.g. `light_off`, `source_offline`, `no_service_mapping`, `member_unavailable`). Failed commands (`service_call_failed`, `unreachable_after_retries`) are not counted, and an already-compliant target, a cooldown hit or unmet conditions fire no skip at all. Distinct from enforcement counts
+- **Device-automation triggers** -- each rule device offers seven triggers in the automation editor — *enforced*, *skipped*, *loop detected*, *suppressed*, *verified*, *unreachable*, *cancelled* — no hand-typed `event` trigger needed
 - **Config-entry diagnostics** -- downloadable per-rule/hub dump of config + live state, with user IDs redacted
 - **Custom Lovelace card** -- per-rule status, counters, controls, a one-line reason when a rule is idle, and a per-target "needs attention" panel
 - **Self-managed storage** -- no recorder dependency; cooldowns and counters survive restarts
@@ -103,7 +103,7 @@ Fixed attribute mode is configured in two screens. First choose **which** attrib
 
 | Field | Description |
 |-------|-------------|
-| Attribute | `brightness`, `volume_level`, `temperature`, `percentage`, `rgb_color`, or `color_temp_kelvin` (color attributes appear only for entities whose domain supports them) |
+| Attribute | Only attributes your targets' domains can set are offered: **light** → `brightness`, `rgb_color`, `color_temp_kelvin`; **media_player** → `volume_level`; **climate** → `temperature`; **fan** → `percentage`. With mixed targets the list is the union. Targets with no settable attribute (switch, cover, lock, valve, input_boolean, vacuum, …) can't use an attribute mode — the rule step rejects them; use a state rule instead. |
 
 ![Step 2b: Choose attribute](assets/03b_attribute_mode.png)
 
@@ -129,7 +129,7 @@ The fields on this screen depend on the attribute you picked.
 | Target value | RGB color (picker) or color temperature in Kelvin (slider) the light must match |
 | Delay (seconds) | Wait this long before enforcing (0-86400) |
 
-If the light is on and its current color differs from the target beyond a small tolerance, the rule calls `light.turn_on` with the target color. Lights that are off or unavailable are skipped — Entity Guard will not turn them on just to enforce color.
+If the light is on and its current color differs from the target beyond a small tolerance, the rule calls `light.turn_on` with the target color. Lights that are off or unavailable are skipped automatically — Entity Guard will not turn them on just to enforce color. A **Test enforce** press sends anyway and switches an off light on.
 
 ![Step 2b: RGB color parameters](assets/03c_attribute_params_rgb.png)
 
@@ -142,13 +142,15 @@ Dynamic state binds the target's **on/off** to a live value read from a **source
 | Field | Description |
 |-------|-------------|
 | Source entity | The entity the target(s) follow. Must not be one of the target entities. |
-| Read value from | **State** (default) — use the source's on/off state. **Attribute** — use one of the source's attributes instead. |
+| Read value from | **State** (default) — use the source's on/off state. **Attribute** — use one of the source's attributes instead. If the source has no attributes to read, the form asks you to choose State. When editing a rule, the current choice is pre-selected. Changing the source while keeping **Attribute** asks you to pick one of the new source's attributes; the old source's attribute isn't carried over. |
 | Source attribute | *(only when reading from an attribute)* Name of the source attribute to read. Its value is reduced to on/off: a non-zero number, or an on-ish state string, is **on**; `0`, an off-ish word, or empty is **off**. |
 | Invert | Off (default) = *mirror* (source on → target on). On = *invert* (source on → target off). |
 | Delay when turning on (seconds) | Wait before driving a target on (0-86400) |
 | Delay when turning off (seconds) | Wait before driving a target off (0-86400) |
 
-Source on/off (when reading the **state**) is derived from a documented set of "on-ish" states (`on`, `home`, `open`, `unlocked`, `playing`, `active`, `cleaning`, `mowing`, `true`, `1`); any other live state is treated as off. When the source is `unavailable`/`unknown` (or a chosen source attribute is missing), the rule holds — no enforcement, no error. Enforcement is idempotent: the target changes only when its current on/off differs from the source-derived value.
+Source on/off (when reading the **state**) uses the same per-domain rule as the target: a `climate` source is on in `heat`/`cool`/`auto`/`heat_cool`/`fan_only`/`dry`, a `water_heater` in `eco`/`electric`/`gas`/`heat_pump`/`high_demand`/`performance` (also `vacuum` `cleaning`, `cover` `open`, `lawn_mower` `mowing`). Any other source is on when its state is a number other than 0 (`1`, `1.0`, `42.5`; `0`/`0.0` are off) or one of the "on-ish" states (`on`, `home`, `open`, `unlocked`, `playing`, `active`, `cleaning`, `mowing`, `true`); anything else is off. When the source is `unavailable`/`unknown` (or a chosen source attribute is missing), the rule holds — no enforcement, no error. Enforcement is idempotent: the target changes only when its current on/off differs from the source-derived value.
+
+Targets without on/off services are driven natively: a **lock** follows on → unlock / off → lock, a **cover** or **valve** on → open / off → close, a **vacuum** on → start / off → return to base, a **lawn mower** on → start mowing / off → dock. Lock, cover and valve targets require the safety acknowledgement. A jammed lock, or a vacuum / lawn mower in error, is never treated as compliant (or verified) — in Follow and Fixed-state rules alike.
 
 > **Tip — bind to a template.** Any entity can be a source, including a [Template helper](https://www.home-assistant.io/integrations/template/). Create a Template binary sensor whose `state` is any Jinja expression (combine several sensors, add time windows, whatever), then point a dynamic rule's source at that helper — the target now follows your template's result, with all of Entity Guard's debounce / delay / conditions / rate-limiting on top.
 
@@ -161,12 +163,12 @@ Dynamic attribute binds a target **attribute** to a live value read from a **sou
 | Field | Description |
 |-------|-------------|
 | Source entity | The entity the target(s) follow. Must not be one of the target entities. |
-| Read value from | **State** — use the source's state as the value. **Attribute** — use one of the source's attributes. |
+| Read value from | **State** — use the source's state as the value. **Attribute** — use one of the source's attributes. If the source has no attributes to read, the form asks you to choose State. When editing a rule, the current choice is pre-selected. Changing the source while keeping **Attribute** asks you to pick one of the new source's attributes; the old source's attribute isn't carried over. |
 | Source attribute | *(only when reading from an attribute)* Name of the source attribute to read. |
-| Attribute | The **target** attribute to drive (`brightness`, `volume_level`, `temperature`, `percentage`, `rgb_color`, `color_temp_kelvin`). |
+| Attribute | The **target** attribute to drive (`brightness`, `volume_level`, `temperature`, `percentage`, `rgb_color`, `color_temp_kelvin`). Same per-domain attribute list as Fixed attribute (see above). |
 | Delay (seconds) | Wait this long before enforcing (0-86400) |
 
-The read value is copied to the target attribute as-is (v1: raw copy, no range scaling — make sure the source value's type and range suit the target attribute, e.g. a 0–255 brightness). The rule acts only while the target is on; a source that is unavailable/unknown, or a missing source attribute, holds the rule. Enforcement is idempotent: the target changes only when its current attribute value differs from the live source value (color within tolerance).
+The read value is copied to the target attribute without range scaling — make sure its range suits the target attribute (e.g. a 0–255 brightness). For whole-number attributes (`brightness`, `percentage`, `color_temp_kelvin`) a numeric value such as an `input_number`'s `128.0` is rounded to the nearest integer (`127.6` → `128`); a non-numeric or infinite value holds the rule (nothing is sent; `source_value_unavailable` is fired only if the value goes bad between the trigger and the enforce). The rule acts only while the target is on; a `brightness` / `percentage` source of `0` (or below) switches the target off, and when the source rises again the rule turns it back on — but only if Entity Guard switched it off; a target a person switched off waits until it is turned on; a source that is unavailable/unknown, or a missing source attribute, holds the rule. Enforcement is idempotent: the target changes only when its current attribute value differs from the live source value (color within tolerance).
 
 ![Step 2d: Dynamic Attribute Mode](assets/03e_dynamic_attribute.png)
 
@@ -178,13 +180,14 @@ Tick any features to configure. Each ticked option adds a follow-up screen. Skip
 |--------|-------------|
 | Add extra conditions | Require flag conditions (e.g. only enforce when nobody is home, only after sunset). Leave unticked to enforce every time the trigger fires. |
 | Customize loop protection | Auto-suppresses the rule if it fires more than 10 times/min by default. Tick to set your own limit, or to disable loop protection entirely. |
-| Enable debounce | Ignore quick back-and-forth changes. The rule only acts if the trigger stays the same for the debounce window. |
+| Enable debounce | Cooldown after each enforcement: once the rule enforces a target, it leaves that target alone for the debounce window so it doesn't fight a quick change-back. A change inside the window is not acted on; when the window ends, the rule re-checks the target once and enforces again if it is still wrong. It does not delay the first enforcement — use Delay for that. |
+| Verify enforcement worked | *(Fixed state and Dynamic state rules only; ticked by default.)* After each enforcement, confirm the target actually reached the desired state, re-command it if it didn't, and report it `unreachable` if it never gets there. Untick to opt out. |
 
 ![Step 2c: Optional Features](assets/03c_optional_features.png)
 
 ### Step 3: Flags (optional)
 
-Define a list of `(flag entity, match state)` conditions. The rule only fires when **all** flags match. Unavailable flag entities count as a mismatch (fail-safe).
+Define a list of `(flag entity, match state)` conditions. The rule only fires when **all** flags match. Unavailable flag entities count as a mismatch (fail-safe). A condition can't require `unavailable`, `unknown` or `none`. Such a condition could never match, so the form rejects it.
 
 Example: a curfew flag (`input_boolean.kids_curfew == "on"`) AND a presence flag (`person.parent == "not_home"`).
 
@@ -197,21 +200,23 @@ When editing a rule's flags via **Configure → Edit flag conditions**, you have
 - **Clear** — remove all conditions
 - **Exit without changes** — leave the list as-is
 
-If a flag entity is later deleted from Home Assistant, Entity Guard surfaces a **Repair issue** (Settings → System → Repairs) so you know which rule references the missing entity. The rule will not enforce while flags cannot be evaluated. **Likewise, if a target entity is renamed or removed, a Repair issue flags the rule** — a rule left watching a dead target can no longer enforce on it, so you can update or remove the rule.
+**Configure → Add or remove target entities** checks the new list against the rule's mode. In a Follow rule the source entity is hidden from the target picker. In an attribute rule, if the new targets don't support the rule's attribute (e.g. a brightness rule moved to a fan), you're taken to the attribute choice with the new targets' attributes; if no target supports any settable attribute (switch, cover, lock, …), use a state rule. Nothing is saved until the edit is complete.
+
+If a flag entity is later deleted from Home Assistant, Entity Guard surfaces a **Repair issue** (Settings → System → Repairs) so you know which rule references the missing entity. The rule will not enforce while flags cannot be evaluated. **Likewise, if a target entity — or a Dynamic rule's source entity — is renamed or removed, a Repair issue flags the rule** — a rule left watching a dead entity can no longer enforce, so you can update or remove the rule. Renaming the entity back clears the issue.
 
 ### Step 4: Advanced
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| Debounce enabled | `false` | Suppress repeat enforcement within the debounce window |
-| Debounce (seconds) | `60` | Window during which a re-trigger is ignored (0-86400) |
+| Debounce enabled | `false` | Turn on the post-enforcement cooldown: after each enforcement the target is left alone for the debounce window, then re-checked once when the window ends |
+| Debounce (seconds) | `60` | Cooldown length after each enforcement (0-86400). A change inside the window is not acted on until the window ends; then the target is re-checked and corrected if still wrong |
 | Max enforcements per minute | `10` | Auto-suppresses the rule for 15 minutes if exceeded. Set to `0` to disable the rate limiter entirely. |
 
 ![Step 4: Advanced](assets/05_advanced.png)
 
 ### Step 5: Safety Acknowledgment (cover / lock / climate / valve only)
 
-If any target entity is in the `cover`, `lock`, `climate`, or `valve` domain, you must check the safety acknowledgment box before the rule can be saved. This is a deliberate seatbelt against rules that physically move things.
+If any target entity is in the `cover`, `lock`, `climate`, or `valve` domain, you must check the safety acknowledgment box before the rule can be saved. This is a deliberate seatbelt against rules that physically move things. The acknowledgment is per domain: adding a target from a safety domain the rule hasn't confirmed yet (e.g. a lock to a cover rule) asks again, and removing a domain's last target drops its acknowledgment, so adding it back later asks again. Rules confirmed before this change keep their current domains confirmed.
 
 ![Step 5: Safety Acknowledgment](assets/06_safety_ack.png)
 
@@ -225,37 +230,56 @@ Review the assembled rule before saving. Confirm to create the config entry. The
 
 ## Entities created per rule
 
-**Visible by default**
+Entity IDs below are the ones Home Assistant creates for an English-language install: the rule name slug plus the entity's English name (`<rule>` = the rule name slug, e.g. `front_door_auto_lock`). If your Home Assistant language is one with native entity IDs (e.g. German, French, Spanish), the suffix comes from the translated name instead. If you renamed an entity, use your own ID. Check the entity's settings for its real ID.
+
+**Controls** (device page → Configuration)
 
 | Entity | Description |
 |--------|-------------|
-| `switch.<rule>_enabled` | Master toggle for this rule |
-| `switch.<rule>_debounce_enabled` | Toggle the debounce window |
-| `number.<rule>_delay_seconds` | Delay before enforcing |
+| `switch.<rule>_enabled` | Turn this rule on or off |
+| `switch.<rule>_debounce_enabled` | Turn the debounce cooldown on or off |
+| `switch.<rule>_verify_enforcement_worked` | Verify-after-enforce on/off. Fixed state and Dynamic state rules only. Changing it reloads the rule |
+| `number.<rule>_delay_seconds` | Delay before enforcing. Not created for Dynamic state rules |
+| `number.<rule>_delay_when_turning_on_seconds` / `number.<rule>_delay_when_turning_off_seconds` | Dynamic state rules only: delay before driving a target on / off (they replace `delay_seconds`) |
 | `number.<rule>_debounce_seconds` | Debounce window length |
 | `number.<rule>_max_enforcements_per_minute` | Per-rule rate limit (set `0` to disable) |
-| `binary_sensor.<rule>_armed` | Rule is watching (flag matched, master/enabled on) |
-| `binary_sensor.<rule>_active` | Service call currently in flight |
-| `binary_sensor.<rule>_in_cooldown` | Cooldown active for at least one bound entity |
-| `binary_sensor.<rule>_recently_enforced` | ON for 30 s after any enforcement; pulses off→on on repeated enforce. Attributes: `rule_name`, `target_entities`, `target_entity_names`, `target`, `delay_seconds` |
-| `sensor.<rule>_status` | Enum: `error` > `master_disabled` > `disabled` > `suppressed` > `enforcing` > `cooldown` > `pending` > `armed` > `conditional` > `starting` |
-| `sensor.<rule>_last_enforced` | Timestamp of the last successful enforcement |
-| `sensor.<rule>_enforcement_count_today` | Resets at local midnight |
-| `button.<rule>_reset` | Clear all cooldowns for this rule |
+| `button.<rule>_reset_cooldowns` | Clear all cooldowns for this rule. Also switches off any active `recently_enforced*` pulse early. Does not touch suppression, counters or an `error` status |
 | `button.<rule>_test_enforce` | Force an enforcement once (for testing) |
+| `button.<rule>_clear_suppression` | End an active suppression now (same as `entity_guard.unsuppress`) |
+| `button.<rule>_clear_history_counters` | Same as `entity_guard.clear_history` (see [Services](#services)) |
 
-**Hidden by default** (enable manually in entity registry)
+**Sensors**
 
 | Entity | Description |
 |--------|-------------|
-| `sensor.<rule>_rule_id` | Stable config-entry ID — use in automations instead of rule name |
-| `sensor.<rule>_enforcement_count_total` | Lifetime enforcement count. Attributes: `counter_since` (ISO timestamp when the window opened — rule creation or last Clear History), `counter_days` (whole days from `counter_since` to now) |
-| `sensor.<rule>_cooldown_remaining` | Seconds left on current cooldown |
-| `sensor.<rule>_safety_status` | Visible only for cover/lock/climate rules |
-| `sensor.<rule>_suppressed_until` | Timestamp when suppression ends |
-| `sensor.<rule>_blocked_entities` | Count + list of entities currently in cooldown |
+| `binary_sensor.<rule>_armed` | ON while the status is `armed` (enabled, master on, conditions met, nothing in flight) |
+| `binary_sensor.<rule>_active` | ON while a service call is in flight (status `enforcing`). Stays off during a Test enforce on a disabled or master-off rule |
+| `binary_sensor.<rule>_in_cooldown` | ON while the status is `cooldown` |
+| `binary_sensor.<rule>_pending` | ON while the status is `pending` (a delayed enforcement is counting down) |
+| `binary_sensor.<rule>_recently_enforced` | ON for 30 s after any enforcement; pulses off→on on repeated enforce. Attributes: `rule_name`, `target_entities`, `target_entity_names`, `target`, `delay_seconds` (follow rules: `target` is the live desired value — `on`/`off` for Dynamic state, the source value for Dynamic attribute — and `delay_seconds` is the turn-on/turn-off delay for that direction) |
+| `binary_sensor.<rule>_recently_enforced_verified` | Verify on only: ON for 30 s after `entity_guard_enforced_verified`. Same attributes as `recently_enforced` |
+| `binary_sensor.<rule>_recently_enforced_unreachable` | Verify on only: ON for 30 s after `entity_guard_enforced_unreachable`. Same attributes as `recently_enforced` |
+| `binary_sensor.<rule>_recently_enforced_cancelled` | Verify on only: ON for 30 s after `entity_guard_enforced_cancelled`. Same attributes as `recently_enforced` |
+| `sensor.<rule>_status` | Enum, one of 11 values — see [Status state machine](#status-state-machine) and [Status sensor attributes](#status-sensor-attributes) |
+| `sensor.<rule>_last_enforced` | Timestamp of the last successful enforcement |
+| `sensor.<rule>_enforcements_today` | Resets at local midnight |
+| `sensor.<rule>_skips_today` | Skipped events today (see Skip counters above). Resets at local midnight |
 
-> The three `number.*` sliders (delay, debounce, max enforcements) persist their values across Home Assistant restarts and reloads. Adjusting a slider takes effect immediately and survives a restart. Opening the rule's options flow shows each slider's current (persisted) value, and saving only changes the fields you edit — an unedited slider keeps its value.
+The three verify-only binary sensors exist only while verify is on. Turning verify off disables them (they are not deleted), and turning it back on re-enables them.
+
+**Diagnostic** (device page → Diagnostic; enabled by default unless noted)
+
+| Entity | Description |
+|--------|-------------|
+| `sensor.<rule>_enforcements_total` | Lifetime enforcement count. Attributes: `counter_since` (ISO timestamp when the window opened — rule creation or last **Clear history (counters)**), `counter_days` (whole days from `counter_since` to now) |
+| `sensor.<rule>_skips_total` | Lifetime skip count (reset by **Clear history (counters)**) |
+| `sensor.<rule>_cooldown_remaining` | Seconds left when the cooldown started (written at cooldown start, 0 when it ends; it does not count down) |
+| `sensor.<rule>_cooldown_ends` | Timestamp of when the cooldown ends (latest per-target end on multi-target rules); unknown when no cooldown; Home Assistant renders a live countdown. Per-target ends: the status sensor's `cooldown_ends` attribute (see [Status sensor attributes](#status-sensor-attributes)) |
+| `sensor.<rule>_suppressed_until` | Timestamp when suppression ends. Attribute `reason`: `manual`, `loop_protection` or `unreachable_loop` |
+| `sensor.<rule>_safety_status` | `acknowledged` / `not_acknowledged`. Created only for rules with a cover, lock, climate or valve target; disabled (not deleted) if the rule's last such target is removed |
+| `sensor.<rule>_rule_id` | **Disabled by default** — enable it in the entity registry. Stable rule ID (a UUID): the `rule_id` on every `entity_guard_*` event and in `list_rules`. Use it to filter automations instead of the rule name. It is not the card's `rule_id` (that is the config entry ID — pick the rule in the card editor instead) |
+
+> The `number.*` sliders (delay, debounce, max enforcements) persist their values across Home Assistant restarts and reloads. Adjusting a slider takes effect immediately and survives a restart. Opening the rule's options flow shows each slider's current (persisted) value, and saving only changes the fields you edit — an unedited slider keeps its value.
 
 ---
 
@@ -263,24 +287,48 @@ Review the assembled rule before saving. Confirm to create the config entry. The
 
 | Entity | Description |
 |--------|-------------|
-| `switch.entity_guard_master_enabled` | Global kill-switch. When off, every rule is `disabled`. |
+| `switch.entity_guard_hub_master_enabled` | Global kill-switch. When off, every rule reports `master_disabled` and enforces nothing automatically (Test enforce still runs). |
 
 ---
 
 ## Status state machine
 
-`sensor.<rule>_status` reports one of ten values, by priority (highest wins):
+`sensor.<rule>_status` reports one of eleven values. While the rule is idle, the highest-priority match wins:
 
-1. `error` -- 3+ consecutive enforcement failures (e.g. target unavailable, or a service call that hangs past the 30 s timeout). Auto-clears on next success or via `clear_history`.
-2. `master_disabled` -- hub master switch is OFF (overrides every per-rule state below)
-3. `disabled` -- per-rule `enabled=OFF`
-4. `suppressed` -- suppress service active
-5. `enforcing` -- service call currently in flight (transient)
-6. `cooldown` -- post-enforcement cooldown active
-7. `pending` -- delayed enforcement armed, waiting on `delay_seconds`
-8. `armed` -- flags match, watching
-9. `conditional` -- one or more flag entities do not match required state
-10. `starting` -- inside the startup grace window
+1. `master_disabled` -- hub master switch is OFF (overrides every per-rule state below)
+2. `disabled` -- per-rule `enabled=OFF`
+3. `error` -- 3+ consecutive failed enforcement service calls (the call raised, e.g. an unreachable device, or hung past the 30 s timeout). Sticky: it stays through skips, condition changes, cooldown, delays and suppression, and it survives switching the rule or the master off and on and a restart (while off, `disabled` / `master_disabled` shows instead). A target fixed by hand does not clear it. It clears after one successful Entity Guard enforcement, or via `clear_history`. See [Behavior reference §10](BEHAVIOR_REFERENCE.md#10-debounce-cooldown-and-sticky-error).
+4. `suppressed` -- suppression active (suppress service, card button, `panic_stop`, or loop protection)
+5. `pending` -- delayed enforcement armed, waiting on the delay
+6. `verifying` -- verify on: a command was sent and the rule is waiting to confirm the target reached the desired state
+7. `conditional` -- one or more conditions do not match
+8. `cooldown` -- post-enforcement debounce cooldown active
+9. `armed` -- conditions match, watching
+
+Two transient values sit outside that order:
+
+- `enforcing` -- a service call is in flight
+- `starting` -- inside the startup grace window after Home Assistant starts or the rule reloads (a rule that is switched off shows `disabled` / `master_disabled` instead)
+
+### Status sensor attributes
+
+`sensor.<rule>_status` also carries the rule's live details as attributes:
+
+| Attribute | Meaning |
+|-----------|---------|
+| `suppression_reason` | Why the rule is suppressed: `manual` (suppress service, card or `panic_stop`), `loop_protection` (rate limit), `unreachable_loop` (dead-device kill-switch), or `null`. Same value as the `reason` attribute on `sensor.<rule>_suppressed_until`. Use either to tell a loop suppression from a manual one |
+| `flags` | One entry per condition: `entity`, `required`, `current`, `matches` (`true` / `false`) |
+| `consecutive_errors` / `last_error` | Failed service calls in a row (3 = `error`) and the last error message |
+| `target_outcomes` | Per target: `outcome` (`ok` / `skipped` / `failed`), `reason`, `error`, `at`, and `members` for a `member_unavailable` skip. Not recorded in history |
+| `target_compliance` | Per target: `true` (compliant), `false` (the rule would enforce it) or `null` (not judged, e.g. target or source offline). The card's ✓ / ⚠ comes from this — see [Behavior reference §11](BEHAVIOR_REFERENCE.md#11-per-target-compliance-target_compliance). Not recorded in history |
+| `follow_desired_state` | Dynamic state rules: per target, the state it should be in, in the target domain's own words (lock `unlocked`/`locked`, cover and valve `open`/`closed`, vacuum `cleaning`/`docked`, lawn_mower `mowing`/`docked`, everything else `on`/`off`). `null` if the source is offline or the rule is not Dynamic state. Not recorded in history |
+| `pending_enforcement_due` | Per target with a delayed enforce counting down: when it fires (ISO time). Not recorded in history |
+| `cooldown_ends` | Per target in cooldown: when the cooldown ends (ISO time). Not recorded in history. The latest end is also `sensor.<rule>_cooldown_ends`. |
+| `last_triggered_by` / `last_triggered_entity` | The HA user ID behind the change that triggered the last enforcement (`null` if not known) and the target it acted on |
+| `mode`, `target_entities`, `target_state`, `trigger_states`, `attribute` | The rule's configuration |
+| `source_entity`, `follow_invert`, `follow_desired_on` | Dynamic rules: the source, invert, and the on/off the source currently asks for (`follow_desired_on` is `null` if the source is offline or the rule is not Dynamic state) |
+| `attribute_desired_value` | Attribute rules: the value being enforced (Dynamic attribute: the live source value, `null` when unavailable) |
+| `delay_seconds`, `delay_on_seconds`, `delay_off_seconds`, `debounce_enabled`, `debounce_seconds`, `verify_enabled`, `rate_limit_enabled`, `max_enforcements_per_minute` | Current settings |
 
 ---
 
@@ -290,9 +338,9 @@ Review the assembled rule before saving. Confirm to create the config entry. The
 |---------|-------------|
 | `entity_guard.suppress` | Pause a rule for `duration_minutes` (1-1440). Auto-resumes. |
 | `entity_guard.unsuppress` | Resume a suppressed rule immediately. |
-| `entity_guard.list_rules` | Return every rule's config + current status (response service). |
-| `entity_guard.clear_history` | Clear cooldowns, counters, and last-enforced for a rule. |
-| `entity_guard.panic_stop` | Disable every rule, suppress 60 min, turn off the master switch. |
+| `entity_guard.list_rules` | Return a status summary of every rule (response service): `rule_id`, `name`, `target_entities`, `mode`, `status`, `enabled`, `suppressed_until`. For the full configuration, download the rule's diagnostics. |
+| `entity_guard.clear_history` | Reset a rule's counters (enforcements and skips, today and total), last-enforced, cooldowns, rate-limit window and `recently_enforced*` pulses, and clear an `error` status. Suppression is kept. Same as the rule's **Clear history (counters)** button. |
+| `entity_guard.panic_stop` | Disable every rule, clear all cooldowns, suppress 60 min, turn off the master switch. Turning the switches back on does not lift the suppression — see [Behavior reference §12](BEHAVIOR_REFERENCE.md#12-panic-stop). |
 
 > **Suppress vs Unsuppress**: `unsuppress` has a dedicated button on each rule's device page and card.
 > `suppress` requires a service call (Developer Tools → Services, or an automation) because it takes a
@@ -303,24 +351,33 @@ Review the assembled rule before saving. Confirm to create the config entry. The
 
 ## Events
 
-Every rule action fires a Home Assistant event:
+Every rule action fires a Home Assistant event. Full payloads: [Behavior reference §2](BEHAVIOR_REFERENCE.md#2-the-seven-events) and the [event payload reference](AUTOMATION_EXAMPLES.md#event-payload-reference).
 
 | Event | Fired when |
 |-------|------------|
-| `entity_guard_enforced` | Successful enforcement |
-| `entity_guard_skipped` | Enforcement skipped (see `reason` below) |
-| `entity_guard_loop_detected` | Rate limit hit; rule auto-suppressed |
-| `entity_guard_suppressed` | Suppress service called |
+| `entity_guard_enforced` | The rule sent a command to a target and the service call returned without error. With verify on this is provisional — wait for `entity_guard_enforced_verified` |
+| `entity_guard_skipped` | The rule went to act on a target but did not, or the command failed (see `reason` below) |
+| `entity_guard_loop_detected` | Loop protection tripped and the rule auto-suppressed itself for 15 min. `cause` is `rate_limit` (more than `max_enforcements_per_minute` enforcements in 60 s) or `unreachable_loop` (verify on: a target never reached the desired state after 5 self-heal cycles) |
+| `entity_guard_suppressed` | Rule suppressed manually (suppress service, card button, or `panic_stop`) — automatic suppression fires `entity_guard_loop_detected` instead |
+| `entity_guard_enforced_verified` | Verify on: the target reached the desired state (`attempts` = commands this cycle sent: 1 = the original command, N+1 = after N corrective retries) |
+| `entity_guard_enforced_unreachable` | Verify on: the target never reached the desired state after 2 corrective retries, although no service call raised |
+| `entity_guard_enforced_cancelled` | Verify on: a verify cycle was abandoned before a verdict; `reason` says why (see [Behavior reference §4](BEHAVIOR_REFERENCE.md#4-cancelled--the-six-reasons)) |
 
-All four are described in the Logbook.
+All seven have Logbook entries. An already-compliant target, a cooldown hit, unmet conditions or an active suppression fire no event at all.
 
 `entity_guard_skipped` carries a `reason` field:
 
 | `reason` | Meaning |
 |----------|---------|
-| `no_service_mapping` | No service known for the target's domain/attribute |
-| `service_call_failed` | The enforcing service call raised, OR did not return within the 30 s enforcement timeout (hung integration). Also sets `error`. |
-| `light_off` | Color rule: target light is off (not turned on to enforce color) |
+| `no_service_mapping` | No service known for the target's domain/attribute. Also raises a Repair issue |
+| `service_call_failed` | The enforcing service call raised, OR did not return within the 30 s enforcement timeout (hung integration). Counts toward `error` |
+| `member_unavailable` | Group target: the group already reads the desired state, but a dead member raised when commanded. Not counted as a failure; `members` lists the dead members |
+| `unreachable_after_retries` | Verify on: the target never reached the desired state after the corrective retries. Fired together with `entity_guard_enforced_unreachable`, once per dead-device streak |
+| `source_offline` | Dynamic state rule: the source went `unavailable`/`unknown` between the trigger and the enforce; nothing sent |
+| `source_value_unavailable` | Dynamic attribute rule: the source (or its chosen attribute) had no value at enforce time; nothing sent |
+| `source_is_target` | Dynamic rule whose target is also its source (the config flow prevents this; defensive) |
+| `light_off` | Attribute rule (fixed or Follow, numeric or color): target light is off (not turned on to set the attribute) — automatic enforcement only; Test enforce sends anyway |
+| `target_off` | Attribute rule (fixed or Follow): target fan is off, media player is off or in standby, or climate is off (not turned on to set the attribute) — automatic enforcement only; Test enforce sends anyway |
 | `light_unavailable` | Color rule: target light is `unavailable`/`unknown` |
 | `attribute_unavailable` | Color rule: target's color attribute is missing/unreadable |
 
@@ -339,7 +396,7 @@ All four are described in the Logbook.
 | Invert | off (mirror) |
 | Delay (seconds) | `0` |
 
-Motion `on` → light on; motion `off` → light off. Replaces the previous two-rule setup (one turn-on rule, one turn-off rule). Add a debounce or a delay to hold the light briefly after motion clears.
+Motion `on` → light on; motion `off` → light off. Replaces the previous two-rule setup (one turn-on rule, one turn-off rule). Add a delay (Delay when turning off) to hold the light briefly after motion clears.
 
 ### Nursery light follows a template helper (Dynamic state)
 
@@ -470,20 +527,20 @@ show_stats: true             # default: true  (enforcement counters)
 show_last_enforced: true     # default: true
 show_entities: true          # default: true
 show_conditions: false       # default: false
-show_config: false           # default: false (delay, debounce, loop protection)
+show_config: false           # default: false (mode, source, delay, debounce, verify, loop protection)
 show_actions: false          # default: false
 ```
 
 The card shows:
-- Rule name and color-coded status badge (armed / enforcing / suppressed / cooldown / conditional / error / master_disabled)
-- A one-line **reason** under the badge when the rule is idle for a known cause: `conditional` → "Waiting on: &lt;entity&gt; = &lt;required&gt;" (first unmet flag); `cooldown` → "Cooldown 42 s", **counting down live every second**; `suppressed` → "Suppressed until 15:30 **(12 min 4 s)** — &lt;reason&gt;", with the remaining time **ticking down live**; `master_disabled` → "Master switch off". (`error` keeps its existing red banner.)
+- Rule name and color-coded status badge (armed / pending / enforcing / verifying / cooldown / conditional / suppressed / error / disabled / master_disabled / starting)
+- A one-line **reason** under the badge when the rule is idle for a known cause: `conditional` → "Waiting on: &lt;entity&gt; = &lt;required&gt;" (first unmet flag); `cooldown` → "Cooldown 42 s", **counting down live every second** (the line hides once the countdown reaches 0, until the status updates); `suppressed` → "Suppressed until 15:30 **(12 min 4 s)** — &lt;reason&gt;", with the remaining time **ticking down live**; `master_disabled` → "Master switch off". (`error` keeps its existing red banner.)
 - Enforcement counters (today / total) — togglable via `show_stats`
-- Last enforced timestamp and cooldown indicator — togglable via `show_last_enforced`
-- Bound entities with compliance state (✓ compliant / ⚠ violation); state values show translated labels where HA's device_class provides one — `Clear (off)`, `Detected (on)` — or label-only when the label is just a capitalised raw value (`Off`); non-compliant rows translate both sides: `Detected (on) → Clear (off) ⚠`. **Clicking any entity row opens the HA more-info dialog for that entity.** When status is `pending`, a live countdown row appears under each entity that is awaiting enforcement — e.g. `⏱ Enforcing in 14 s` — ticking every second and disappearing once the rule fires or conditions clear.
-- Optional **Conditions** section (`show_conditions: true`) — lists each flag with current vs required state translated the same way; useful when status is `conditional`. **Each condition row is also clickable** (opens more-info for the flag entity). The Conditions section also **auto-shows whenever status is `conditional`** (even with `show_conditions: false`), so a blocked rule always explains itself; `show_conditions: true` still forces it on for every state.
+- Last enforced timestamp — togglable via `show_last_enforced`
+- Bound entities with compliance state (✓ compliant / ⚠ violation / no mark = not judged: target offline, follow source offline, an attribute rule (fixed or follow, numeric or color) whose target is off (light or fan not on, media player off or standby, climate off) or whose attribute is missing or non-numeric, or a target still moving (cover/valve opening or closing, lock locking or unlocking, vacuum or lawn mower returning) inside its cap). The verdict comes from the engine (the status sensor's `target_compliance` attribute), so it uses the same tolerances (rgb ±10 per channel, color temperature ±50 K), operator/threshold, and follow on-states as enforcement; a jammed lock or an errored vacuum / lawn mower is always ⚠. State values show translated labels where HA's device_class provides one — `Clear (off)`, `Detected (on)` — or label-only when the label is just a capitalised raw value (`Off`); non-compliant rows translate both sides: `Detected (on) → Clear (off) ⚠`. For follow rules the desired side is the target's own state word (`Locked → Unlocked ⚠`, `Open → Closed ⚠`, `Cleaning → Docked ⚠`), published by the engine as `follow_desired_state`. **Clicking any entity row opens the HA more-info dialog for that entity.** When status is `pending`, a live countdown row appears under each entity that is awaiting enforcement — e.g. `⏱ Enforcing in 14 s` — ticking every second and disappearing once the rule fires or conditions clear.
+- Optional **Conditions** section (`show_conditions: true`) — lists each flag with current vs required state translated the same way; useful when status is `conditional`. **Each condition row is also clickable** (opens more-info for the flag entity). With `show_conditions: false` the section stays hidden; a `conditional` rule still explains itself through the reason line, which names the first unmet condition.
 - A **"Targets needing attention"** panel appears automatically when a bound target's last enforcement **failed** (service error) or hit a **misconfiguration** (`no_service_mapping` — a target whose state can't be driven). Each row shows the target, the outcome, and the reason/error on hover. Benign/transient waits (target off, source offline) are not listed, and the panel self-hides once every target is healthy.
-- Optional **Configuration** section (`show_config: true`) — shows Mode, Delay (split into on/off for dynamic state rules), Debounce ("Disabled" when off), Verify, and Loop protection ("auto-suppress for 15 min above N/min" when on) for the rule.
-- Optional action buttons (Test Enforce, Reset Cooldowns when active, Clear History, Suppress 1h)
+- Optional **Configuration** section (`show_config: true`) — shows Mode, Source entity (dynamic rules), Invert (dynamic state rules, only when on), Tracked attribute (attribute rules), Delay (split into on/off for dynamic state rules), Debounce ("disabled" when off), Verify (state-mode rules), and Loop protection ("suppress >N/min (15 min)" when on, "Off" when off) for the rule.
+- Optional action buttons (Test Enforce, Reset Cooldowns when active, Clear history (counters), Unsuppress while the rule is suppressed, Suppress 1h)
 
 **Normal state — rule idle**
 
@@ -554,7 +611,7 @@ automation:
       data:
         message: >
           {{ trigger.event.data.rule_name }} enforced
-          {{ trigger.event.data.entity_id }} → {{ trigger.event.data.target }}
+          {{ trigger.event.data.target_entity_id }} → {{ trigger.event.data.target }}
 ```
 
 ### Trigger on recently_enforced sensor (state-based)
@@ -588,16 +645,16 @@ A: No. Entity Guard uses its own `.storage` file for cooldowns and counters. Cou
 A: Rules are dormant for the first 60 seconds (startup grace). After that, every armed rule re-evaluates against current state and enforces if needed.
 
 **Q: Multiple rules on the same entity -- what happens?**
-A: They run independently. The per-rule rate limiter catches any thrash. A warning is shown at config time when this is detected.
+A: They run independently. The per-rule rate limiter catches any thrash.
 
 **Q: A rule keeps fighting an automation. How do I diagnose?**
 A: Watch for the `entity_guard_loop_detected` event in Logbook -- the rate limiter will auto-suppress the rule and fire it. Either raise `max_enforcements_per_minute`, add a debounce, or fix the conflicting automation.
 
 **Q: How do I get notified when a rule fires?**
-A: Three options — see the [Automations](#automations) section for full YAML examples. On HA 2026.7.0+, pick any rule event straight from the automation editor's trigger list (Entity Guard triggers, any-rule or scoped). On older cores, listen to the `entity_guard_enforced` event (filter by `rule_id` for rename-safe targeting) or use the `binary_sensor.<rule>_recently_enforced` sensor as a state-change trigger. The integration intentionally does not include built-in notifications — you already have a notify service.
+A: Three options — see the [Automations](#automations) section for full YAML examples. On HA 2026.7.0+, pick any rule event straight from the automation editor's trigger list (Entity Guard triggers, any-rule or scoped). On older cores, listen to the `entity_guard_enforced` event (filter by `rule_id` for rename-safe targeting) or use the `binary_sensor.<rule>_recently_enforced` sensor as a state-change trigger. Entity Guard sends no enforcement notifications of its own — you already have a notify service. It does raise a Home Assistant persistent notification (the sidebar bell) in two cases: when loop protection auto-suppresses a rule (alongside `entity_guard_loop_detected`; one notification per rule, replaced on a repeat trip), and when saved rule state can't be loaded or migrated at startup (counters and cooldowns are reset). These stay until you dismiss them — unsuppressing the rule or the suppression ending does not remove the loop notification.
 
 **Q: Does the test_enforce button do a dry-run?**
-A: No -- it actually runs the configured enforcement. Use it on test entities or while the rule's `enabled` switch is off (which still allows test_enforce).
+A: No -- it actually runs the configured enforcement. It bypasses the conditions and an attribute rule's off-target skip, so it switches an off light or fan on. Use it on test entities or while the rule's `enabled` switch (or the hub master) is off: the command still runs, the rule stays disabled, and no verify verdict follows. The presser's user is recorded on the press's own `enforced` event (`user_id`, and `last_triggered_by`); with verify on, the retries inside that test run carry the same user. Retries of an automatic enforcement are attributed to Entity Guard (null).
 
 **Q: Why no `==` / `!=` operators in attribute mode?**
 A: Float precision. `state == 0.5` is false more often than you'd expect on real sensor reports. Use `<=` / `>=` instead.
@@ -606,7 +663,7 @@ A: Float precision. `state == 0.5` is false more often than you'd expect on real
 A: No -- `suppress` requires a duration. For permanent pause, turn the rule's `enabled` switch off.
 
 **Q: How do I read all sensor values in templates?**
-A: Use `states()` for the main value and `state_attr()` for attributes. Example: `{{ state_attr('sensor.entity_guard_front_door_blocked_entities', 'entities') }}`.
+A: Use `states()` for the main value and `state_attr()` for attributes. Examples: `{{ state_attr('sensor.front_door_auto_lock_status', 'cooldown_ends') }}` returns each target's cooldown end time; `{{ state_attr('sensor.front_door_auto_lock_status', 'last_error') }}` returns the last failure message. All status attributes are listed under [Status sensor attributes](#status-sensor-attributes).
 
 ---
 

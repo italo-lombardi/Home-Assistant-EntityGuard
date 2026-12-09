@@ -1277,3 +1277,64 @@ async def test_climate_verify_confirms_not_loops(hass: HomeAssistant):
     assert triggered is False, "climate 'heat' desired-ON must read reached"
     assert engine._consecutive_exhaustions.get("climate.living_room", 0) == 0
     assert trips == [], "must never trip loop protection on a correctly-running target"
+
+
+async def _brightness_follow_off_light(hass, **overrides):
+    """dynamic_attribute brightness rule, source 150, target light OFF."""
+    engine = _make_engine(
+        hass, _make_attr_config(source_entity="input_number.lvl", **overrides)
+    )
+    engine._startup_complete = True
+    skipped, service = [], AsyncMock()
+    hass.bus.async_listen(EVENT_SKIPPED, callback(lambda e: skipped.append(e)))
+    hass.services.async_register("light", "turn_on", service)
+    hass.states.async_set("input_number.lvl", "150")
+    hass.states.async_set("light.hallway", "off")
+    return engine, skipped, service
+
+
+async def test_dynamic_numeric_attribute_waits_while_light_off(hass: HomeAssistant):
+    """(b) A numeric dynamic_attribute rule must not power an OFF light on:
+    skip light_off like colour rules, then act once the light is on."""
+    engine, skipped, service = await _brightness_follow_off_light(hass)
+
+    await engine.async_evaluate("light.hallway", hass.states.get("light.hallway"))
+    await hass.async_block_till_done()
+    service.assert_not_awaited()
+    assert [e.data["reason"] for e in skipped] == ["light_off"]
+    assert engine.target_compliance() == {"light.hallway": None}
+
+    hass.states.async_set("light.hallway", "on", {"brightness": 40})
+    await engine.async_evaluate("light.hallway", hass.states.get("light.hallway"))
+    await hass.async_block_till_done()
+    service.assert_awaited_once()
+    assert service.await_args.args[0].data["brightness"] == 150
+
+
+async def test_dynamic_numeric_forced_enforce_sends_even_while_light_off(
+    hass: HomeAssistant,
+):
+    """A forced press always sends (maintainer decision), even to an OFF light;
+    only the automatic path waits."""
+    engine, skipped, service = await _brightness_follow_off_light(hass)
+
+    await engine.async_test_enforce()
+    await hass.async_block_till_done()
+    service.assert_awaited_once()
+    assert skipped == []
+
+
+async def test_dynamic_numeric_off_light_schedules_no_delayed_enforce(
+    hass: HomeAssistant,
+):
+    """Decision-time skip: an OFF light never arms the delay timer (no ENFORCING
+    paint, no pending turn_on parked for later)."""
+    engine, skipped, service = await _brightness_follow_off_light(
+        hass, delay_seconds=30
+    )
+
+    await engine.async_evaluate("light.hallway", hass.states.get("light.hallway"))
+    await hass.async_block_till_done()
+    assert engine.pending_enforcement_due() == {}
+    assert [e.data["reason"] for e in skipped] == ["light_off"]
+    service.assert_not_awaited()
