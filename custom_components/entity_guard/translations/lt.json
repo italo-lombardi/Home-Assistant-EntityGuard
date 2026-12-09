@@ -641,7 +641,7 @@
     },
     "cancelled": {
       "name": "Entity Guard: taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinis tapo nepasiekiamas)",
-      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo sustabdyta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar sekamas šaltinis tapo nepasiekiamas).",
+      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar sekamas šaltinis tapo nepasiekiamas).",
       "fields": {
         "config_entry_id": {
           "name": "Taisyklė (palikite tuščią bet kuriai taisyklei)",

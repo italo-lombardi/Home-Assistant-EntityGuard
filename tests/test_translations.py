@@ -331,3 +331,11 @@ def test_suppressed_trigger_uses_locale_canonical_terms(name: str) -> None:
         if term in locale[k].lower()
     ]
     assert not hits, f"{name} off-vocabulary terms: {hits}"
+
+
+def test_lt_cancelled_description_uses_canonical_suppressed_term() -> None:
+    """lt says "nuslopinta" for suppressed; "sustabdyta" drifted in. Key-scoped:
+    lt legitimately uses "sustabdyti" (stopped) in the rate-limit help."""
+    value = _load("lt.json")["triggers.cancelled.description"]
+    assert "nuslopinta" in value
+    assert "sustabdyta" not in value
