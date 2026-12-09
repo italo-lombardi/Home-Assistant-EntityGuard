@@ -631,7 +631,9 @@ async def test_error_sticky_on_dynamic_attribute_source_unavailable(
 
 
 async def test_error_sticky_on_color_skips(hass: HomeAssistant, freezer):
-    """Color skip in async_evaluate (:670) and inside _enforce (:1613)."""
+    """Color skip in async_evaluate keeps ERROR. (A forced press always sends,
+    so it is not a skip path; the automatic _enforce re-check is covered in
+    tests/test_attr_off_target.py.)"""
     light = FakeLight(hass)
     await _set(hass, "light.test", "on", {"rgb_color": [255, 0, 0]})
     await _setup(
@@ -651,8 +653,6 @@ async def test_error_sticky_on_color_skips(hass: HomeAssistant, freezer):
     light.fail = False
 
     await _set(hass, "light.test", "off")  # evaluate skip: light_off
-    assert _status(hass) == STATUS_ERROR
-    await _press(hass, FORCE)  # _enforce color skip: light_off
     assert _status(hass) == STATUS_ERROR
 
 

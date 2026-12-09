@@ -129,7 +129,7 @@ The fields on this screen depend on the attribute you picked.
 | Target value | RGB color (picker) or color temperature in Kelvin (slider) the light must match |
 | Delay (seconds) | Wait this long before enforcing (0-86400) |
 
-If the light is on and its current color differs from the target beyond a small tolerance, the rule calls `light.turn_on` with the target color. Lights that are off or unavailable are skipped — Entity Guard will not turn them on just to enforce color.
+If the light is on and its current color differs from the target beyond a small tolerance, the rule calls `light.turn_on` with the target color. Lights that are off or unavailable are skipped automatically — Entity Guard will not turn them on just to enforce color. A **Test enforce** press sends anyway and switches an off light on.
 
 ![Step 2b: RGB color parameters](assets/03c_attribute_params_rgb.png)
 
@@ -376,8 +376,8 @@ All seven have Logbook entries. An already-compliant target, a cooldown hit, unm
 | `source_offline` | Dynamic state rule: the source went `unavailable`/`unknown` between the trigger and the enforce; nothing sent |
 | `source_value_unavailable` | Dynamic attribute rule: the source (or its chosen attribute) had no value at enforce time; nothing sent |
 | `source_is_target` | Dynamic rule whose target is also its source (the config flow prevents this; defensive) |
-| `light_off` | Attribute rule (fixed or Follow, numeric or color): target light is off (not turned on to set the attribute) |
-| `target_off` | Attribute rule (fixed or Follow): target fan is off, media player is off or in standby, or climate is off (not turned on to set the attribute) |
+| `light_off` | Attribute rule (fixed or Follow, numeric or color): target light is off (not turned on to set the attribute) — automatic enforcement only; Test enforce sends anyway |
+| `target_off` | Attribute rule (fixed or Follow): target fan is off, media player is off or in standby, or climate is off (not turned on to set the attribute) — automatic enforcement only; Test enforce sends anyway |
 | `light_unavailable` | Color rule: target light is `unavailable`/`unknown` |
 | `attribute_unavailable` | Color rule: target's color attribute is missing/unreadable |
 
@@ -654,7 +654,7 @@ A: Watch for the `entity_guard_loop_detected` event in Logbook -- the rate limit
 A: Three options — see the [Automations](#automations) section for full YAML examples. On HA 2026.7.0+, pick any rule event straight from the automation editor's trigger list (Entity Guard triggers, any-rule or scoped). On older cores, listen to the `entity_guard_enforced` event (filter by `rule_id` for rename-safe targeting) or use the `binary_sensor.<rule>_recently_enforced` sensor as a state-change trigger. Entity Guard sends no enforcement notifications of its own — you already have a notify service. It does raise a Home Assistant persistent notification (the sidebar bell) in two cases: when loop protection auto-suppresses a rule (alongside `entity_guard_loop_detected`; one notification per rule, replaced on a repeat trip), and when saved rule state can't be loaded or migrated at startup (counters and cooldowns are reset). These stay until you dismiss them — unsuppressing the rule or the suppression ending does not remove the loop notification.
 
 **Q: Does the test_enforce button do a dry-run?**
-A: No -- it actually runs the configured enforcement. Use it on test entities or while the rule's `enabled` switch (or the hub master) is off: the command still runs, the rule stays disabled, and no verify verdict follows. The presser's user is recorded on the press's own `enforced` event (`user_id`, and `last_triggered_by`); with verify on, the retries inside that test run carry the same user. Retries of an automatic enforcement are attributed to Entity Guard (null).
+A: No -- it actually runs the configured enforcement. It bypasses the conditions and an attribute rule's off-target skip, so it switches an off light or fan on. Use it on test entities or while the rule's `enabled` switch (or the hub master) is off: the command still runs, the rule stays disabled, and no verify verdict follows. The presser's user is recorded on the press's own `enforced` event (`user_id`, and `last_triggered_by`); with verify on, the retries inside that test run carry the same user. Retries of an automatic enforcement are attributed to Entity Guard (null).
 
 **Q: Why no `==` / `!=` operators in attribute mode?**
 A: Float precision. `state == 0.5` is false more often than you'd expect on real sensor reports. Use `<=` / `>=` instead.

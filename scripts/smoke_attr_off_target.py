@@ -5,8 +5,9 @@ light on, and acts again once the light is on.
 Legs (allowed smoke lights only):
   A  Follow brightness: source brightness moves while TARGET is off → target
      stays off. Turn TARGET on → its brightness converges to the source's.
-  B  Fixed brightness (gt 0 → 100): TARGET off, press Test enforce → target
-     stays off (pre-fix: light.turn_on powered it on).
+  B  Fixed brightness (gt 0 → 100): TARGET off → the rule leaves it off on
+     its own; press Test enforce → Force sends like a normal enforcement
+     (conditions bypassed) → target switched on.
   C  Follow brightness from a level: 0 switches TARGET off (Entity Guard's own
      write), a rise turns it back on; once a person switches it off, it stays off.
 
@@ -116,14 +117,18 @@ def main() -> int:
             + "_test_enforce"
         )
         _light(token, TARGET, False)
-        time.sleep(2)
-        sf.api(token, "POST", "/api/services/button/press", {"entity_id": button})
         time.sleep(6)
         st = sf.get_state(token, TARGET).get("state")
+        sf.check("B: rule leaves off light off", st == "off", f"target={st}")
+        sf.api(token, "POST", "/api/services/button/press", {"entity_id": button})
+        # The light turning on proves Force sent. Its level is not asserted:
+        # this Tuya bulb powers on at its stored level and ignores the
+        # brightness carried by the power-on command.
+        on = sf.wait_for_state(token, TARGET, "on", timeout=15)
         sf.check(
-            "B: forced press leaves off light off",
-            st == "off",
-            f"target={st} button={button}",
+            "B: forced press sends (target on)",
+            on,
+            f"target={sf.get_state(token, TARGET).get('state')} button={button}",
         )
         _delete(token, entry)
 

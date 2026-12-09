@@ -1311,16 +1311,17 @@ async def test_dynamic_numeric_attribute_waits_while_light_off(hass: HomeAssista
     assert service.await_args.args[0].data["brightness"] == 150
 
 
-async def test_dynamic_numeric_forced_enforce_skips_while_light_off(
+async def test_dynamic_numeric_forced_enforce_sends_even_while_light_off(
     hass: HomeAssistant,
 ):
-    """Enforce-time twin: a forced press must skip light_off, not turn_on."""
+    """A forced press always sends (maintainer decision), even to an OFF light;
+    only the automatic path waits."""
     engine, skipped, service = await _brightness_follow_off_light(hass)
 
     await engine.async_test_enforce()
     await hass.async_block_till_done()
-    service.assert_not_awaited()
-    assert [e.data["reason"] for e in skipped] == ["light_off"]
+    service.assert_awaited_once()
+    assert skipped == []
 
 
 async def test_dynamic_numeric_off_light_schedules_no_delayed_enforce(

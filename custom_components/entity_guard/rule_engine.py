@@ -155,15 +155,15 @@ class RuleEngine:
         # would trip loop protection). ponytail: one entry per target, never
         # pruned; bounded by the rule's target count.
         self._stuck_resent: dict[str, tuple[datetime, str]] = {}
-        # Context id of this rule's last brightness / percentage write per
-        # target. HA stamps the entity's state writes with the latest caller's
-        # context during and ~5 s after a service call, so an OFF state carrying
-        # it was switched off by us (a 0 write, or a stale off of a fade): a
-        # Follow rule may turn it back on for a source > 0; any other context —
-        # a person — is respected. ponytail: in memory; a device reporting off
-        # after HA's 5 s window, a later re-write of the off state (availability
-        # blip, attribute change), or a reload, makes such a target wait for a
-        # person like any off target; a physical off within 5 s counts as ours.
+        # Context id of this rule's last brightness / percentage write of 0 (or
+        # below) per target. HA stamps the entity's state writes with the latest
+        # caller's context during and ~5 s after a service call, so an OFF state
+        # carrying it was switched off by us: a Follow rule may turn it back on
+        # for a source > 0; any other context — a person — is respected.
+        # ponytail: in memory; a device reporting off after HA's 5 s window or
+        # after a newer non-zero write, a later re-write of the off state
+        # (availability blip, attribute change), or a reload, makes such a
+        # target wait for a person like any off target.
         self._own_ctx: dict[str, str] = {}
         self._startup_complete = False
         self._is_unloaded: bool = False
@@ -1918,10 +1918,12 @@ class RuleEngine:
 
             current_state = self._hass.states.get(entity_id)
             if (
-                self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE)
+                not forced
+                and self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE)
                 and current_state is not None
             ):
-                # Forced presses skip the decision: re-check an OFF target here
+                # Re-check the live target (it may have gone OFF since the
+                # decision). A forced press always sends (maintainer decision).
                 # (color also gets light_unavailable / attribute_unavailable).
                 if self._config.attribute in COLOR_ATTRIBUTES:
                     _triggered, skip_reason = self._color_trigger_decision(
@@ -2089,14 +2091,15 @@ class RuleEngine:
             # (light clamps a negative to 0). Recorded before the call: the
             # device's own "off" event lands mid-call. Not re-recorded when a
             # 0 lands on a target already off by us: HA keeps the unchanged
-            # state's old context, which must stay ours.
+            # state's old context, which must stay ours. A > 0 write drops it:
+            # an off right after it (a wall switch inside HA's 5 s context
+            # window) is a person's, not ours.
             attr = self._config.attribute
-            if attr in (ATTR_BRIGHTNESS, ATTR_PERCENTAGE) and not (
-                data.get(attr, 1) <= 0
-                and live is not None
-                and self._off_by_own_write(entity_id, live)
-            ):
-                self._own_ctx[entity_id] = ctx.id
+            if attr in (ATTR_BRIGHTNESS, ATTR_PERCENTAGE):
+                if data.get(attr, 1) > 0:
+                    self._own_ctx.pop(entity_id, None)
+                elif live is None or not self._off_by_own_write(entity_id, live):
+                    self._own_ctx[entity_id] = ctx.id
             call = asyncio.ensure_future(
                 asyncio.wait_for(
                     self._hass.services.async_call(

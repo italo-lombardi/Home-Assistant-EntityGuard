@@ -1684,9 +1684,9 @@ async def test_forced_no_service_mapping_skip_on_disabled_rule_never_paints_arme
     assert harness.engine.current_status() == "disabled"
 
 
-async def test_forced_color_skip_on_disabled_rule_never_paints_armed(harness):
-    """nit5 sibling: the colour-attribute skip (light off → light_off) on a
-    forced enforce of a disabled rule repaints via _derive_idle_status."""
+async def test_forced_color_on_disabled_rule_sends_never_paints_armed(harness):
+    """nit5 sibling: a forced colour enforce of a disabled rule on an OFF light
+    sends (a force always sends) and the status stays disabled, never armed."""
     hass = harness.hass
     hass.states.async_set(TARGET, "off")
     await harness.setup(
@@ -1703,7 +1703,7 @@ async def test_forced_color_skip_on_disabled_rule_never_paints_armed(harness):
 
     await harness.press_test_enforce()
 
-    assert harness.calls == []
+    assert len(harness.calls) == 1
     assert "armed" not in seen, seen
     assert harness.engine.current_status() == "disabled"
 

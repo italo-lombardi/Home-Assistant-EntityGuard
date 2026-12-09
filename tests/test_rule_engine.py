@@ -661,7 +661,8 @@ async def test_delayed_color_enforcement_skips_if_light_turns_off(hass: HomeAssi
     assert any(e.data["reason"] == "light_off" for e in skipped_events)
 
 
-async def test_manual_color_enforce_skips_when_light_off(hass: HomeAssistant):
+async def test_manual_color_enforce_sends_even_when_light_off(hass: HomeAssistant):
+    """Maintainer decision: a forced press always sends, even to an OFF light."""
     config = _make_config(
         mode=MODE_FIXED_ATTRIBUTE,
         attribute=ATTR_RGB_COLOR,
@@ -679,8 +680,8 @@ async def test_manual_color_enforce_skips_when_light_off(hass: HomeAssistant):
     await engine.async_test_enforce()
     await hass.async_block_till_done()
 
-    service.assert_not_awaited()
-    assert any(e.data["reason"] == "light_off" for e in skipped_events)
+    service.assert_awaited_once()
+    assert not any(e.data["reason"] == "light_off" for e in skipped_events)
 
 
 async def test_color_enforcement_respects_debounce_cooldown(hass: HomeAssistant):

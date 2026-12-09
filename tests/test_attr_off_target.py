@@ -1,6 +1,6 @@
 """An attribute rule (fixed or follow, numeric or color) never powers an OFF
-target on: it skips (light_off for lights, target_off otherwise), on the
-automatic path and on a forced press, and compliance reads null.
+target on automatically: it skips (light_off for lights, target_off
+otherwise) and compliance reads null. A forced press always sends.
 
 "Off" per domain: light / fan = any state but "on"; media_player = off or
 standby; climate = off.
@@ -99,11 +99,11 @@ async def test_off_target_is_skipped_not_powered_on(
     assert [e.data["reason"] for e in skipped] == [reason]
     assert engine.target_compliance() == {target: None}
 
-    # Forced press bypasses the decision: the enforce-time guard skips too.
+    # A forced press always sends, even to an OFF target (maintainer decision).
     await engine.async_test_enforce()
     await hass.async_block_till_done()
-    service.assert_not_awaited()
-    assert [e.data["reason"] for e in skipped] == [reason, reason]
+    service.assert_awaited_once()
+    assert [e.data["reason"] for e in skipped] == [reason]
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -251,7 +251,6 @@ async def test_follow_zero_marker_cleared_once_target_on(hass: HomeAssistant, ce
     await engine.async_evaluate(target, hass.states.get(target))
     hass.states.async_set(SRC, "80")
     await engine.async_evaluate(SRC, hass.states.get(SRC))
-    await engine.async_test_enforce()
     await hass.async_block_till_done()
     assert calls == [0, 60]
     assert hass.states.get(target).state == "off"
@@ -471,22 +470,37 @@ async def test_listener_flapping_report_of_own_zero_still_ours(
     await engine.async_unload()
 
 
-async def test_listener_short_dip_then_person_off_is_respected(hass: HomeAssistant):
-    """Source dips to 0 and back before the device reported off: our 60 write
-    wins. A person's later off is theirs, not ours — it is respected."""
+async def test_listener_stale_off_after_newer_write_waits(hass: HomeAssistant):
+    """Source dips to 0 and back before the device reported off: the late off
+    carries the newer (non-zero) write's context, so it is not ours — the
+    rule waits like for a person's off (documented limit)."""
     engine, target, _calls, skipped, settle = await _listener_rule(
         hass, "light", echo="slow"
     )
     hass.states.async_set(SRC, "0")
     await settle(0.05)
     hass.states.async_set(SRC, "60")
-    await settle(0.5)  # the slow "off" of the 0-write lands, then 60 re-applies
-    assert hass.states.get(target).state == "on"
-
-    hass.states.async_set(target, "off")  # a person
-    hass.states.async_set(SRC, "80")
-    await settle()
+    await settle(0.5)  # the slow "off" of the 0-write lands after the 60
     assert hass.states.get(target).state == "off"
+    assert skipped[-1] == "light_off"
+    await engine.async_unload()
+
+
+async def test_listener_person_off_inside_context_window_is_respected(
+    hass: HomeAssistant,
+):
+    """A wall-switch off pushed within HA's 5 s context window of a NON-zero
+    write carries our context — it is still a person's off: the rise does not
+    turn it back on."""
+    engine, target, calls, skipped, settle = await _listener_rule(hass, "light")
+    hass.states.async_set(SRC, "40")
+    await settle()
+    ctx = hass.states.get(target).context  # our 40-write's context
+    hass.states.async_set(target, "off", {}, context=ctx)  # device push <5 s
+    await settle()
+    hass.states.async_set(SRC, "90")
+    await settle()
+    assert calls == [40] and hass.states.get(target).state == "off"
     assert skipped[-1] == "light_off"
     await engine.async_unload()
 
@@ -559,3 +573,18 @@ async def test_listener_fixed_rule_own_zero_fires_no_skip(hass: HomeAssistant):
     await settle()
     assert skipped == []
     await engine.async_unload()
+
+
+async def test_automatic_enforce_on_target_gone_offline_is_not_target_off(
+    hass: HomeAssistant,
+):
+    """Offline is not "off": a target that went unavailable between the
+    decision and the enforce gets no target_off skip (offline handling is
+    unchanged: the command goes out)."""
+    engine, target, _attr, skipped, service = _engine(hass, MODE_FIXED_ATTRIBUTE, "fan")
+    hass.states.async_set(target, "unavailable")
+
+    await engine._enforce(target)
+    await hass.async_block_till_done()
+    service.assert_awaited_once()
+    assert skipped == []
