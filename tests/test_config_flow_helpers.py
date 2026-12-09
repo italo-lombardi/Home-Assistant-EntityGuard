@@ -203,7 +203,7 @@ def test_states_for_entities_prunes_transitional_states():
     """Transitional/non-actionable states are no longer offered (but custom_value
     on the selector still lets an expert type them)."""
     assert _states_for_entities(["lock.front"]) == ["locked", "unlocked"]
-    assert _states_for_entities(["cover.garage"]) == ["open", "closed", "stopped"]
+    assert _states_for_entities(["cover.garage"]) == ["open", "closed"]
     assert _states_for_entities(["valve.main"]) == ["open", "closed"]
     # vacuum/media_player/lawn_mower drop read-only/no-setter states.
     assert set(_states_for_entities(["vacuum.robo"])) == {

@@ -357,14 +357,16 @@ DOMAIN_MODE_SERVICE_MAP: dict[str, tuple[str, str, str]] = {
 # advertises a target it would silently skip (no_service_mapping).
 # custom_value=True remains on the selectors so an expert can still type an
 # unlisted state. 'unavailable'/'unknown' are excluded — enforcement requires a
-# reachable entity.
+# reachable entity. Cover `stopped` is omitted: HA never reports it (a stopped
+# cover reads open/closed), so it can never match as a trigger or be confirmed as
+# a target (S11). DOMAIN_SERVICE_MAP keeps cover stop_cover for saved rules.
 DOMAIN_STATE_OPTIONS: dict[str, list[str]] = {
     "light": ["on", "off"],
     "switch": ["on", "off"],
     "input_boolean": ["on", "off"],
     "fan": ["on", "off"],
     "lock": ["locked", "unlocked"],
-    "cover": ["open", "closed", "stopped"],
+    "cover": ["open", "closed"],
     "media_player": ["playing", "paused", "idle", "off", "on"],
     "climate": ["off", "heat", "cool", "auto", "heat_cool", "fan_only", "dry"],
     "input_select": [],  # state is user-defined option list

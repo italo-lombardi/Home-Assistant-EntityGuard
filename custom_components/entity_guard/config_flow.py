@@ -8,12 +8,25 @@ import uuid
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.components.climate import ClimateEntityFeature
+from homeassistant.components.fan import FanEntityFeature
+from homeassistant.components.light import (
+    brightness_supported,
+    color_supported,
+    color_temp_supported,
+)
+from homeassistant.components.media_player import MediaPlayerEntityFeature
+from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.config_entries import (
     SOURCE_IMPORT,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+)
+from homeassistant.const import (
+    ATTR_SUPPORTED_FEATURES,
+    STATE_UNAVAILABLE,
 )
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -23,6 +36,7 @@ from .const import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
+    ATTR_TEMPERATURE,
     ATTR_VOLUME_LEVEL,
     ATTRIBUTE_DISPLAY_NAMES,
     ATTRIBUTES_BY_DOMAIN,
@@ -345,38 +359,87 @@ def _coerce_color_temp_kelvin(raw: Any) -> int | None:
         return None
 
 
-def _states_for_entities(entities: list[str]) -> list[str]:
+def _features(attrs: Any) -> int:
+    return attrs.get(ATTR_SUPPORTED_FEATURES) or 0
+
+
+# (domain, attribute-or-state) -> does this device's state attributes allow it?
+# Mirrors the feature HA requires for the service Entity Guard would call (NEW-2,
+# S12). Anything not listed needs no capability.
+_CAPABILITY: dict[tuple[str, str], Any] = {
+    ("fan", ATTR_PERCENTAGE): lambda a: _features(a) & FanEntityFeature.SET_SPEED,
+    ("light", ATTR_BRIGHTNESS): lambda a: brightness_supported(
+        a.get("supported_color_modes")
+    ),
+    ("light", ATTR_RGB_COLOR): lambda a: color_supported(
+        a.get("supported_color_modes")
+    ),
+    ("light", ATTR_COLOR_TEMP_KELVIN): lambda a: color_temp_supported(
+        a.get("supported_color_modes")
+    ),
+    ("media_player", ATTR_VOLUME_LEVEL): lambda a: (
+        _features(a) & MediaPlayerEntityFeature.VOLUME_SET
+    ),
+    ("climate", ATTR_TEMPERATURE): lambda a: (
+        _features(a) & ClimateEntityFeature.TARGET_TEMPERATURE
+    ),
+    # climate "off" → climate.turn_off; water_heater "off" → water_heater.turn_off
+    ("climate", "off"): lambda a: _features(a) & ClimateEntityFeature.TURN_OFF,
+    ("water_heater", "off"): lambda a: _features(a) & WaterHeaterEntityFeature.ON_OFF,
+}
+
+
+def _capable(hass: Any, entity_id: str, domain: str, key: str) -> bool:
+    """Can this device do ``key``? A target with no state yet / unavailable (no
+    capability attributes to judge) keeps the domain-level offer."""
+    need = _CAPABILITY.get((domain, key))
+    state = hass.states.get(entity_id) if need and hass else None
+    if state is None or state.state == STATE_UNAVAILABLE:
+        return True
+    return bool(need(state.attributes))
+
+
+def _states_for_entities(entities: list[str], hass: Any = None) -> list[str]:
     """Union of typical state values across the domains of the given entities.
 
     Order: preserves first-seen domain ordering, dedupes across domains. Falls back
     to ['on','off'] if no recognized domain. Custom states still allowed via
-    custom_value=True on the selector.
+    custom_value=True on the selector. With ``hass`` (target-state picker only),
+    a state the device can't be told to reach is dropped (S12).
     """
     seen: dict[str, None] = {}
     for entity_id in entities:
         domain = entity_id.split(".", 1)[0]
         for state in DOMAIN_STATE_OPTIONS.get(domain, []):
-            seen.setdefault(state, None)
+            if _capable(hass, entity_id, domain, state):
+                seen.setdefault(state, None)
     if not seen:
         return list(FALLBACK_STATE_OPTIONS)
     return list(seen.keys())
 
 
-def _attributes_for_entities(entities: list[str]) -> list[str]:
-    """Union of supported attributes across the domains of the given entities.
+def _attributes_for_entities(
+    entities: list[str], hass: Any = None, keep: str | None = None
+) -> list[str]:
+    """Union of supported attributes across the given entities.
 
     Empty when no target domain has an attribute service (switch, cover, lock, …):
-    attribute modes reject such targets (_target_mode_error, F-014).
+    attribute modes reject such targets (_target_mode_error, F-014). With ``hass``,
+    an attribute no target device supports is dropped (NEW-2) — except ``keep``,
+    a saved rule's own attribute, which stays offered while its domain supports it.
     """
     seen: dict[str, None] = {}
     for entity_id in entities:
         domain = entity_id.split(".", 1)[0]
         for attr in ATTRIBUTES_BY_DOMAIN.get(domain, []):
-            seen.setdefault(attr, None)
+            if attr == keep or _capable(hass, entity_id, domain, attr):
+                seen.setdefault(attr, None)
     return list(seen.keys())
 
 
-def _target_mode_error(rule: dict[str, Any], entities: list[str]) -> str | None:
+def _target_mode_error(
+    rule: dict[str, Any], entities: list[str], hass: Any = None
+) -> str | None:
     """Can ``rule``'s mode drive this target list? One check for every step that
     sets targets — create rule step and options edit_entities (F-014/F-015).
 
@@ -392,7 +455,7 @@ def _target_mode_error(rule: dict[str, Any], entities: list[str]) -> str | None:
         if err := _validate_source_target(source, entities):
             return err[CONF_SOURCE_ENTITY]
     if mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
-        attrs = _attributes_for_entities(entities)
+        attrs = _attributes_for_entities(entities, hass, rule.get(CONF_ATTRIBUTE))
         if not attrs:
             return "attribute_invalid_for_target"
         if (stored := rule.get(CONF_ATTRIBUTE)) and stored not in attrs:
@@ -891,7 +954,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             elif not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
             elif err := _target_mode_error(
-                {CONF_MODE: user_input[CONF_MODE]}, entities
+                {CONF_MODE: user_input[CONF_MODE]}, entities, self.hass
             ):
                 errors[CONF_MODE] = err
 
@@ -976,9 +1039,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._rule_data[CONF_DELAY_SECONDS] = delay
                 return await self.async_step_extras()
 
-        state_options = _states_for_entities(
-            self._rule_data.get(CONF_TARGET_ENTITIES, [])
-        )
+        targets = self._rule_data.get(CONF_TARGET_ENTITIES, [])
+        state_options = _states_for_entities(targets)
+        target_options = _states_for_entities(targets, self.hass)
         schema = vol.Schema(
             {
                 vol.Required(
@@ -986,7 +1049,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 ): _trigger_states_selector(state_options),
                 vol.Required(
                     CONF_TARGET_STATE, default=DEFAULT_TARGET_STATE
-                ): _target_state_selector(state_options),
+                ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS, default=DEFAULT_DELAY_SECONDS
                 ): _delay_selector(),
@@ -1001,7 +1064,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Attribute-mode step: choose which attribute to enforce."""
         attr_options = _attributes_for_entities(
-            self._rule_data.get(CONF_TARGET_ENTITIES, [])
+            self._rule_data.get(CONF_TARGET_ENTITIES, []), self.hass
         )
         # Non-empty: the rule step rejects targets without a settable attribute.
         current_attr = self._rule_data.get(CONF_ATTRIBUTE, attr_options[0])
@@ -1150,7 +1213,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
         Picking 'attribute' advances to the live attribute pick step."""
         errors: dict[str, str] = {}
         targets = self._rule_data.get(CONF_TARGET_ENTITIES, [])
-        attr_options = _attributes_for_entities(targets)
+        attr_options = _attributes_for_entities(targets, self.hass)
 
         if user_input is not None:
             source = user_input.get(CONF_SOURCE_ENTITY)
@@ -1640,7 +1703,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
             if not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
             elif (
-                err := _target_mode_error(self._working, entities)
+                err := _target_mode_error(self._working, entities, self.hass)
             ) and err != "stored_attribute_unsupported":
                 errors[CONF_TARGET_ENTITIES] = err
             else:
@@ -1682,7 +1745,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
         targets = self._working[CONF_TARGET_ENTITIES]
         if _safety_domains(targets) - _acknowledged_safety_domains(self._working):
             return await self.async_step_edit_safety()
-        if _target_mode_error(self._working, targets):
+        if _target_mode_error(self._working, targets, self.hass):
             return await self.async_step_edit_mode()
         return self._save()
 
@@ -1756,9 +1819,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 self._working[CONF_DELAY_SECONDS] = delay
                 return self._save()
 
-        state_options = _states_for_entities(
-            self._working.get(CONF_TARGET_ENTITIES, [])
-        )
+        targets = self._working.get(CONF_TARGET_ENTITIES, [])
+        state_options = _states_for_entities(targets)
+        target_options = _states_for_entities(targets, self.hass)
         schema = vol.Schema(
             {
                 vol.Required(
@@ -1770,7 +1833,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_TARGET_STATE,
                     default=self._working.get(CONF_TARGET_STATE, DEFAULT_TARGET_STATE),
-                ): _target_state_selector(state_options),
+                ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS,
                     default=self._working.get(
@@ -1849,7 +1912,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
         """Edit dynamic_attribute first step: source + value-from + target attr."""
         errors: dict[str, str] = {}
         targets = self._working.get(CONF_TARGET_ENTITIES, [])
-        attr_options = _attributes_for_entities(targets)
+        attr_options = _attributes_for_entities(
+            targets, self.hass, self._working.get(CONF_ATTRIBUTE)
+        )
         if not attr_options:
             # Legacy rule saved before F-014 (e.g. switch + brightness): same
             # explanation as edit_attribute instead of an empty, unsubmittable list.
@@ -1937,7 +2002,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
         """Edit attribute mode: choose which attribute to enforce."""
 
         attr_options = _attributes_for_entities(
-            self._working.get(CONF_TARGET_ENTITIES, [])
+            self._working.get(CONF_TARGET_ENTITIES, []),
+            self.hass,
+            self._working.get(CONF_ATTRIBUTE),
         )
         if not attr_options:
             # Legacy rule saved before F-014 (e.g. switch + brightness): nothing
