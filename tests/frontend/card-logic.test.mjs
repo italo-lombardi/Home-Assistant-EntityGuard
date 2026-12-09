@@ -237,6 +237,7 @@ test("_renderTargetOutcomes shows failed + no_service_mapping, hides benign skip
         "light.kitchen": { state: "on", attributes: { friendly_name: "Kitchen" } },
         "light.hall": { state: "off", attributes: { friendly_name: "Hall" } },
         "climate.den": { state: "off", attributes: { friendly_name: "Den" } },
+        "fan.attic": { state: "off", attributes: { friendly_name: "Attic" } },
       },
     },
   };
@@ -245,6 +246,7 @@ test("_renderTargetOutcomes shows failed + no_service_mapping, hides benign skip
       "light.kitchen": { outcome: "ok", reason: null, error: null, at: "t" },
       // benign wait — must be HIDDEN
       "light.hall": { outcome: "skipped", reason: "light_off", error: null, at: "t" },
+      "fan.attic": { outcome: "skipped", reason: "target_off", error: null, at: "t" },
       // real failure — shown
       "light.bedroom": {
         outcome: "failed",
@@ -267,6 +269,7 @@ test("_renderTargetOutcomes shows failed + no_service_mapping, hides benign skip
   assert.match(out.__html, /Den/); // no_service_mapping → shown
   assert.doesNotMatch(out.__html, /Kitchen/); // ok → hidden
   assert.doesNotMatch(out.__html, /Hall/); // benign light_off skip → hidden
+  assert.doesNotMatch(out.__html, /Attic/); // benign target_off skip → hidden
 });
 
 test("_renderTargetOutcomes renders nothing when all targets ok or empty", () => {

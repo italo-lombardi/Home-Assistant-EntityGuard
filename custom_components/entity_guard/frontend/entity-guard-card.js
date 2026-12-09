@@ -1208,7 +1208,7 @@ class EntityGuardCard extends LitElement {
       // no_service_mapping), or a group with dead members that couldn't be
       // commanded (member_unavailable — the group as a whole reached desired so
       // it is NOT a rule error, but the user still wants to see WHICH members
-      // are offline). Benign/transient skips (light_off, source_offline,
+      // are offline). Benign/transient skips (light_off, target_off, source_offline,
       // source_value_unavailable, source_is_target, light_unavailable,
       // attribute_unavailable) mean the rule is simply waiting and self-heal on
       // the next clean enforce — showing them here reads as a fault. The engine
