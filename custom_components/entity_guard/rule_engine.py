@@ -1040,7 +1040,7 @@ class RuleEngine:
             return _normalize_rgb_color(value)
         try:
             f = float(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if not math.isfinite(f):
             return None
@@ -1990,9 +1990,10 @@ class RuleEngine:
                 #     specific state has no mapping / isn't in the device's valid
                 #     set (climate→"banana"). Entity Guard controls the domain, just
                 #     not this state.
-                # Only the state modes can produce a state-level miss; an attribute
-                # miss (e.g. a target outside the attribute service's domain)
-                # carries no meaningful state string → always Card A.
+                # Only the state modes can produce a state-level miss. An attribute
+                # miss (a target outside the attribute service's domain) has no
+                # state string: Card A only when the domain is unmapped (group.*);
+                # a mapped domain (legacy brightness rule on a fan) just skips.
                 domain = entity_id.split(".", 1)[0]
                 if self._config.mode == MODE_FIXED_STATE:
                     bad_state: str | None = self._config.target_state
@@ -2000,16 +2001,19 @@ class RuleEngine:
                     bad_state = state_override
                 else:
                     bad_state = None
-                if bad_state is not None and (
-                    domain in DOMAIN_SERVICE_MAP or domain in DOMAIN_MODE_SERVICE_MAP
+                if (
+                    domain not in DOMAIN_SERVICE_MAP
+                    and domain not in DOMAIN_MODE_SERVICE_MAP
                 ):
-                    self.raised_issue_ids.add(
-                        async_raise_unsupported_state(self._hass, domain, bad_state)
-                    )
-                else:
                     self.raised_issue_ids.add(
                         async_raise_unsupported_domain(self._hass, domain)
                     )
+                elif bad_state is not None:
+                    self.raised_issue_ids.add(
+                        async_raise_unsupported_state(self._hass, domain, bad_state)
+                    )
+                # else: a domain Entity Guard drives, hit by an attribute rule of
+                # another domain (legacy brightness rule on a fan): only the skip.
                 self._set_status(self._derive_idle_status(now))
                 return
 
@@ -3085,6 +3089,8 @@ class RuleEngine:
         if self._off_by_own_write(entity_id, st):
             return None  # off (by our own 0), like any off target
         if self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
+            if self._resolve_attribute_service(entity_id, attr, 0) is None:
+                return None  # not driven by this rule's service (value irrelevant)
             # Q4: a missing value (an OFF light publishes None) or a non-numeric
             # numeric attr can't be judged → null. An OFF target is nulled by
             # the light_off / target_off skip of the decision below.
