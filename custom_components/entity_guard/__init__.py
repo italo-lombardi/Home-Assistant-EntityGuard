@@ -200,13 +200,8 @@ def _master_enabled_getter(hass: HomeAssistant):
     """Return a callable resolving the current master switch state."""
 
     def _get() -> bool:
-        domain_data = hass.data.get(DOMAIN, {})
-        if "hub_master_enabled" in domain_data:
-            return bool(domain_data["hub_master_enabled"])
-        for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_HUB:
-                return bool(entry.options.get("master_enabled", True))
-        return True
+        # async_setup / async_setup_entry always seed hub_master_enabled.
+        return bool(hass.data.get(DOMAIN, {}).get("hub_master_enabled", True))
 
     return _get
 
