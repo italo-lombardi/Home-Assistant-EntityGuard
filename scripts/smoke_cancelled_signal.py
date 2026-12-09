@@ -85,7 +85,7 @@ def install_offline_automation(token: str, target: str, forced: bool) -> None:
     given forced flag — the reason/forced filter is the assertion."""
     cond = (
         "{{ trigger.event.data.reason == 'target_offline'"
-        f" and trigger.event.data.entity_id == '{target}'"
+        f" and trigger.event.data.target_entity_id == '{target}'"
         f" and trigger.event.data.forced == {forced} }}}}"
     )
     cfg = {
