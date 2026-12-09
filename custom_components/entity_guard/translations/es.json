@@ -174,6 +174,7 @@
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
       "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
       "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "follow_target_no_on_off": "Una regla de estado dinámico (Modo Seguir) enciende y apaga sus entidades objetivo, pero al menos una de las entidades objetivo seleccionadas no se puede tanto encender como apagar. Quítela o use una regla de estado fijo en su lugar.",
       "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
       "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
       "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
       "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "follow_target_no_on_off": "Una regla de estado dinámico (Modo Seguir) enciende y apaga sus entidades objetivo, pero al menos una de las entidades objetivo seleccionadas no se puede tanto encender como apagar. Quítela o use una regla de estado fijo en su lugar.",
       "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
       "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."

@@ -174,6 +174,7 @@
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
       "source_in_targets": "Källentiteten kan inte också vara ett mål.",
       "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "follow_target_no_on_off": "En regel med dynamiskt tillstånd (följningsläge) slår på och av sina målentiteter, men minst en av de valda målentiteterna kan inte både slås på och av. Ta bort den eller använd en regel med fast tillstånd i stället.",
       "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
       "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
       "source_in_targets": "Källentiteten kan inte också vara ett mål.",
       "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "follow_target_no_on_off": "En regel med dynamiskt tillstånd (följningsläge) slår på och av sina målentiteter, men minst en av de valda målentiteterna kan inte både slås på och av. Ta bort den eller använd en regel med fast tillstånd i stället.",
       "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
       "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."

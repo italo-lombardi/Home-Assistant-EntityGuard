@@ -174,6 +174,7 @@
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
       "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
       "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledovania) svoje cieľové entity zapína aj vypína, ale aspoň jednu z vybraných cieľových entít nemožno zapnúť aj vypnúť. Odstráňte ju alebo namiesto toho použite pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
       "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
       "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledovania) svoje cieľové entity zapína aj vypína, ale aspoň jednu z vybraných cieľových entít nemožno zapnúť aj vypnúť. Odstráňte ju alebo namiesto toho použite pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."

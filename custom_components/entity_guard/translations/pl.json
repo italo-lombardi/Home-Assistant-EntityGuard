@@ -174,6 +174,7 @@
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
       "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
       "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "follow_target_no_on_off": "Reguła dynamicznego stanu (tryb podążania) włącza i wyłącza swoje encje docelowe, ale co najmniej jednej z wybranych encji docelowych nie można zarówno włączyć, jak i wyłączyć. Usuń ją albo zamiast tego użyj reguły stałego stanu.",
       "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
       "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
       "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
       "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "follow_target_no_on_off": "Reguła dynamicznego stanu (tryb podążania) włącza i wyłącza swoje encje docelowe, ale co najmniej jednej z wybranych encji docelowych nie można zarówno włączyć, jak i wyłączyć. Usuń ją albo zamiast tego użyj reguły stałego stanu.",
       "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
       "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."

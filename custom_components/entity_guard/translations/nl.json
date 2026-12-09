@@ -174,6 +174,7 @@
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
       "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
       "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "follow_target_no_on_off": "Een regel met dynamische status (volgmodus) zet zijn doelentiteiten aan en uit, maar minstens één van de geselecteerde doelentiteiten kan niet zowel aan- als uitgezet worden. Verwijder die of gebruik in plaats daarvan een regel met vaste status.",
       "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
       "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
       "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
       "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "follow_target_no_on_off": "Een regel met dynamische status (volgmodus) zet zijn doelentiteiten aan en uit, maar minstens één van de geselecteerde doelentiteiten kan niet zowel aan- als uitgezet worden. Verwijder die of gebruik in plaats daarvan een regel met vaste status.",
       "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
       "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
