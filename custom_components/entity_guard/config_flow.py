@@ -383,6 +383,9 @@ _CAPABILITY: dict[tuple[str, str], Any] = {
     ("climate", ATTR_TEMPERATURE): lambda a: (
         _features(a) & ClimateEntityFeature.TARGET_TEMPERATURE
     ),
+    ("water_heater", ATTR_TEMPERATURE): lambda a: (
+        _features(a) & WaterHeaterEntityFeature.TARGET_TEMPERATURE
+    ),
     # climate "off" → climate.turn_off; water_heater "off" → water_heater.turn_off
     ("climate", "off"): lambda a: _features(a) & ClimateEntityFeature.TURN_OFF,
     ("water_heater", "off"): lambda a: _features(a) & WaterHeaterEntityFeature.ON_OFF,

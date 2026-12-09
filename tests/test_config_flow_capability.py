@@ -141,6 +141,13 @@ async def _open(hass: HomeAssistant, entry: MockConfigEntry, step: str):
             {SF: ClimateEntityFeature.TARGET_TEMPERATURE},
             ["temperature"],
         ),
+        # water_heater temperature → water_heater.set_temperature (decision 2)
+        ("water_heater.dumb", {SF: WaterHeaterEntityFeature.ON_OFF}, None),
+        (
+            "water_heater.boiler",
+            {SF: WaterHeaterEntityFeature.TARGET_TEMPERATURE},
+            ["temperature"],
+        ),
     ],
 )
 async def test_create_attribute_picker_filtered_by_capability(
@@ -185,6 +192,80 @@ async def test_create_dynamic_attribute_picker_filtered(hass: HomeAssistant):
     res = await _rule_step(hass, ["light.dim"], MODE_DYNAMIC_ATTRIBUTE)
     assert res["step_id"] == "dynamic_attribute_params"
     assert _options(res, CONF_ATTRIBUTE) == ["brightness"]
+
+
+async def test_create_water_heater_temperature_rule_completes(hass: HomeAssistant):
+    hass.states.async_set(
+        "water_heater.boiler",
+        "eco",
+        {SF: WaterHeaterEntityFeature.TARGET_TEMPERATURE, "temperature": 40},
+    )
+    res = await _rule_step(hass, ["water_heater.boiler"], MODE_FIXED_ATTRIBUTE)
+    flow_id = res["flow_id"]
+    res = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_ATTRIBUTE: "temperature"}
+    )
+    assert res["step_id"] == "attribute_params"
+    res = await hass.config_entries.flow.async_configure(
+        flow_id,
+        {"operator": "gt", "threshold": 0, "target_value": 50, CONF_DELAY_SECONDS: 0},
+    )
+    while res["type"] == "form":
+        assert not res.get("errors"), res
+        res = await hass.config_entries.flow.async_configure(flow_id, {})
+    assert res["type"] == "create_entry"
+    assert res["data"][CONF_ATTRIBUTE] == "temperature"
+    assert res["data"][CONF_TARGET_ENTITIES] == ["water_heater.boiler"]
+
+
+async def test_create_water_heater_unloaded_keeps_temperature_offer(
+    hass: HomeAssistant,
+):
+    res = await _rule_step(hass, ["water_heater.never"], MODE_FIXED_ATTRIBUTE)
+    assert _options(res, CONF_ATTRIBUTE) == ["temperature"]
+    res = await _rule_step(hass, ["water_heater.never"], MODE_DYNAMIC_ATTRIBUTE)
+    assert res["step_id"] == "dynamic_attribute_params"
+    assert _options(res, CONF_ATTRIBUTE) == ["temperature"]
+
+
+async def test_create_dynamic_water_heater_temperature_filtered(hass: HomeAssistant):
+    hass.states.async_set("water_heater.dumb", "eco", {SF: 0})
+    res = await _rule_step(hass, ["water_heater.dumb"], MODE_DYNAMIC_ATTRIBUTE)
+    assert res["errors"] == {CONF_MODE: "attribute_invalid_for_target"}
+    hass.states.async_set(
+        "water_heater.boiler", "eco", {SF: WaterHeaterEntityFeature.TARGET_TEMPERATURE}
+    )
+    res = await _rule_step(hass, ["water_heater.boiler"], MODE_DYNAMIC_ATTRIBUTE)
+    assert _options(res, CONF_ATTRIBUTE) == ["temperature"]
+
+
+@pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
+async def test_edit_water_heater_temperature_offered(hass: HomeAssistant, mode: str):
+    hass.states.async_set(
+        "water_heater.boiler", "eco", {SF: WaterHeaterEntityFeature.TARGET_TEMPERATURE}
+    )
+    extra = (
+        {"operator": "gt", "threshold": 0, "target_value": 50}
+        if mode == MODE_FIXED_ATTRIBUTE
+        else {"source_entity": "sensor.src", "source_value_from": "state"}
+    )
+    e = _entry(
+        hass,
+        **{
+            CONF_TARGET_ENTITIES: ["water_heater.boiler"],
+            CONF_MODE: mode,
+            CONF_ATTRIBUTE: "temperature",
+            **extra,
+        },
+    )
+    res = await _open(hass, e, "edit_mode")
+    step = (
+        "edit_attribute"
+        if mode == MODE_FIXED_ATTRIBUTE
+        else "edit_dynamic_attribute_params"
+    )
+    assert res["step_id"] == step
+    assert _options(res, CONF_ATTRIBUTE) == ["temperature"]
 
 
 async def test_edit_attribute_picker_filtered_but_keeps_saved_attribute(

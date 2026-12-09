@@ -503,6 +503,9 @@ for _attr, (_service, _key) in ATTRIBUTE_SERVICE_MAP.items():
     _domain = _service.split(".", 1)[0]
     ATTRIBUTES_BY_DOMAIN.setdefault(_domain, []).append(_attr)
 del _attr, _service, _key, _domain
+# water_heater temperature is routed to water_heater.set_temperature by the
+# engine (_resolve_attribute_service), not by its climate.* service prefix.
+ATTRIBUTES_BY_DOMAIN["water_heater"] = [ATTR_TEMPERATURE]
 
 # Events
 EVENT_ENFORCED = "entity_guard_enforced"
