@@ -308,3 +308,58 @@ async def test_resolved_in_call_then_failed_call_keeps_verdict(harness):
 
     assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [1]
     assert harness.engine._pending_verifications == {}
+
+
+async def _parked_statuses(harness, slow: _Slow) -> list[str]:
+    """Press on a deaf parked call; statuses from the press's ENFORCING up to
+    (not including) the release."""
+    seen = _status_recorder(harness)
+    press = await _press(harness, slow)
+    during = seen[seen.index("enforcing") :]
+    await _release(harness, slow, press)
+    return during
+
+
+async def test_forced_on_suppressed_rule_reads_verifying_in_call(harness):
+    """Force bypasses suppression: the in-call window reads the live cycle
+    (verifying), not SUPPRESSED (which outranks VERIFYING in the derive)."""
+    from tests.test_verify_lifecycle import _suppress
+
+    slow = await _setup(harness, flag="on", ack=False)
+    await _suppress(harness)
+    assert await _parked_statuses(harness, slow) == ["enforcing", "verifying"]
+
+
+async def test_forced_during_startup_grace_reads_verifying_in_call(harness):
+    """Same for STARTING: a force inside the startup grace is a live cycle."""
+    hass = harness.hass
+    hass.states.async_set(FLAG, "on")
+    hass.states.async_set("light.dead", "unavailable")
+    _group(hass, "off")
+    slow = _Slow(harness, ack=False)
+    await harness.setup(flags=[{"entity": FLAG, "match_state": "off"}])
+    assert await _parked_statuses(harness, slow) == ["enforcing", "verifying"]
+
+
+async def test_sticky_error_outranks_verifying_in_call(harness):
+    """A sticky ERROR stays visible through the in-call window."""
+    from custom_components.entity_guard.const import ERROR_THRESHOLD
+
+    hass = harness.hass
+    slow = await _setup(harness, flag="on", ack=False)
+
+    async def _raise(call: ServiceCall) -> None:
+        raise HomeAssistantError("boom")
+
+    hass.services.async_register("light", "turn_off", _raise)
+    _group(hass, "on")
+    for _ in range(ERROR_THRESHOLD):
+        await harness.press_test_enforce()
+    assert _status(harness) == "error"
+
+    slow = _Slow(harness, ack=False)  # re-register the parked handler
+    harness.calls.clear()
+    seen = _status_recorder(harness)
+    press = await _press(harness, slow)
+    assert seen == ["enforcing", "error"]  # in-call: error, not verifying
+    await _release(harness, slow, press)

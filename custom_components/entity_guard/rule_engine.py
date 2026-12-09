@@ -2222,10 +2222,6 @@ class RuleEngine:
             # not defer the verdict to the call's return, nor judge a third-party
             # move that lands before it. The deadline starts only at the return.
             pre_arm = self._pre_arm_verify(entity_id, forced, is_corrective)
-            if pre_arm is not None:
-                # Send dispatched: paint VERIFYING (outranks CONDITIONAL) for the
-                # in-call window instead of holding ENFORCING / showing CONDITIONAL.
-                self._apply_idle_status()
             try:
                 # Bound the call: a hung integration would otherwise block here
                 # forever while holding reentrance_lock, freezing the rule without
@@ -2235,6 +2231,17 @@ class RuleEngine:
                 # integration ignoring cancellation may still finish its side effect
                 # in the background (not a leak this wrapper introduces).
                 try:
+                    if pre_arm is not None:
+                        # Send dispatched: paint VERIFYING for the in-call window,
+                        # LITERAL, not derived. A derive would show CONDITIONAL
+                        # rank-wise fine, but SUPPRESSED / STARTING outrank
+                        # VERIFYING there, and a forced press bypasses both — the
+                        # card must read the live cycle. Only a sticky ERROR wins
+                        # (BEHAVIOR §10). Inside this try so a raising paint
+                        # releases the marker below.
+                        self._set_status(
+                            STATUS_ERROR if self._in_error() else STATUS_VERIFYING
+                        )
                     while True:
                         try:
                             await asyncio.shield(call)
