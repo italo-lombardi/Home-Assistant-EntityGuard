@@ -54,6 +54,7 @@ Exit 0 = all hard assertions green, 1 = a failure.
 from __future__ import annotations
 
 import sys
+import threading
 import time
 
 sys.path.insert(0, "/workspaces/home-assistant-core/config")
@@ -104,50 +105,72 @@ def _boolean(token: str, entity_id: str, on: bool) -> None:
     )
 
 
-def _rules(token: str) -> list[dict]:
-    """Every Entity Guard rule: object id, enabled, suppressed, rule_id."""
-    out = []
-    for s in sf.api(token, "GET", "/api/states"):
-        eid, a = s["entity_id"], s.get("attributes", {})
-        if eid.startswith("sensor.") and eid.endswith("_status") and "mode" in a:
-            obj = eid.removeprefix("sensor.").removesuffix("_status")
-            out.append(
-                {
-                    "obj": obj,
-                    "enabled": sf.get_state(token, f"switch.{obj}_enabled").get(
-                        "state"
-                    ),
-                    "suppressed": a.get("suppression_reason") is not None,
-                    "rule_id": sf.get_state(token, f"sensor.{obj}_rule_id").get(
-                        "state"
-                    ),
-                }
-            )
-    return out
+def _list_rules(token: str) -> list[dict]:
+    """list_rules rows: rule_id (UUID), name, enabled, suppressed_until, …"""
+    resp = sf.api(
+        token, "POST", "/api/services/entity_guard/list_rules?return_response", {}
+    )
+    return (resp.get("service_response") or {}).get("rules", [])
 
 
-def _restore(token: str, snap: list[dict], master_was: str | None) -> None:
-    """Undo panic_stop for every rule that existed before the leg."""
-    if master_was == "on":
-        sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": MASTER})
-    for r in snap:
+def _rules(token: str) -> dict:
+    """Snapshot before panic_stop: every rule from list_rules (UUID, name,
+    enabled, suppressed) plus the enabled switches seen in the state machine.
+    sensor.<rule>_rule_id is disabled by default, so the UUID comes from
+    list_rules, never from that sensor."""
+    switches = [
+        s["entity_id"]
+        for s in sf.api(token, "GET", "/api/states")
+        if s["entity_id"].startswith("switch.")
+        and s["entity_id"].endswith("_enabled")
+        and s["entity_id"] != MASTER
+        and s.get("state") == "on"
+    ]
+    return {"rules": _list_rules(token), "switches_on": switches}
+
+
+def _restore(token: str, snap: dict, master_was: str | None) -> None:
+    """Undo panic_stop for every rule that existed before the leg, then check
+    it took: each one is back to its enabled flag and, unless it was already
+    suppressed, no longer suppressed."""
+    if master_was in ("on", "off"):
+        sf.api(
+            token,
+            "POST",
+            f"/api/services/switch/turn_{master_was}",
+            {"entity_id": MASTER},
+        )
+    for eid in snap["switches_on"]:
         try:
-            if r["enabled"] == "on":
-                sf.api(
-                    token,
-                    "POST",
-                    "/api/services/switch/turn_on",
-                    {"entity_id": f"switch.{r['obj']}_enabled"},
-                )
-            if not r["suppressed"] and r["rule_id"]:
+            sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": eid})
+        except Exception as e:
+            print(f"  [WARN] re-enable failed for {eid}: {e}")
+    for r in snap["rules"]:
+        if r.get("suppressed_until") is None:
+            try:
                 sf.api(
                     token,
                     "POST",
                     "/api/services/entity_guard/unsuppress",
                     {"rule_id": r["rule_id"]},
                 )
-        except Exception as e:
-            print(f"  [WARN] restore failed for {r['obj']}: {e}")
+            except Exception as e:
+                print(f"  [WARN] unsuppress failed for {r['name']}: {e}")
+    time.sleep(1)
+    now = {r["rule_id"]: r for r in _list_rules(token)}
+    for r in snap["rules"]:
+        cur = now.get(r["rule_id"], {})
+        sf.check(
+            f"restore: {r['name']} enabled flag back to {r['enabled']}",
+            cur.get("enabled") == r["enabled"],
+            f"enabled={cur.get('enabled')}",
+        )
+        if r.get("suppressed_until") is None:
+            sf.check(
+                f"restore: {r['name']} not left suppressed",
+                cur.get("suppressed_until") is None,
+                f"suppressed_until={cur.get('suppressed_until')}",
+            )
 
 
 def _panic_case(token: str, leg: str, forced: bool) -> bool:
@@ -184,7 +207,12 @@ def _panic_case(token: str, leg: str, forced: bool) -> bool:
             _boolean(token, SLOW_B, False)
             _boolean(token, SECOND_B, False)
             time.sleep(2)
-            press(token, f"button.{name}_test_enforce")
+            # button/press blocks until the whole forced fan-out ends: fire it
+            # from a thread so panic_stop lands inside the slow turn_on.
+            presser = threading.Thread(
+                target=press, args=(token, f"button.{name}_test_enforce"), daemon=True
+            )
+            presser.start()
         else:
             # Both drift; the second enforce queues behind the slow first one.
             _boolean(token, SLOW_B, False)
@@ -193,6 +221,8 @@ def _panic_case(token: str, leg: str, forced: bool) -> bool:
         time.sleep(1.5)  # inside the slow target's ~4 s turn_on
         sf.api(token, "POST", "/api/services/entity_guard/panic_stop", {})
         time.sleep(8)  # slow call finishes; a wrongly queued second would land
+        if forced:
+            presser.join(timeout=10)
         slow = sf.get_state(token, SLOW_B).get("state")
         second = sf.get_state(token, SECOND_B).get("state")
         rule_on = sf.get_state(token, f"switch.{name}_enabled").get("state")
@@ -207,12 +237,27 @@ def _panic_case(token: str, leg: str, forced: bool) -> bool:
             ),
             (f"{leg}: rule disabled by panic_stop", rule_on == "off", rule_on),
             (
-                f"{leg}: status `disabled` (disable runs first)",
-                status == "disabled",
+                f"{leg}: status `master_disabled` after panic (BEHAVIOR §12)",
+                status == "master_disabled",
                 status,
             ),
             (f"{leg}: hub master off", master == "off", master),
         ]
+        # Documented sequence: master back on → the rule reads `disabled`.
+        sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": MASTER})
+        status_on = None
+        for _ in range(20):
+            status_on = sf.get_state(token, f"sensor.{name}_status").get("state")
+            if status_on == "disabled":
+                break
+            time.sleep(0.5)
+        checks.append(
+            (
+                f"{leg}: master back on → status `disabled`",
+                status_on == "disabled",
+                status_on,
+            )
+        )
         for label, cond, got in checks:
             sf.check(label, cond, f"got={got}")
             ok = ok and cond

@@ -204,7 +204,11 @@ def _forced_unusable(token: str, status: str, target: str, label: str) -> None:
 
 
 def leg_da7(token: str, run: str) -> None:
-    sf.set_state(token, PLAYER, "playing", {"supported_features": 4})
+    # A reported volume_level: without it the target value is None → not
+    # triggered (DA-4 hold), and the good-value send below would never happen.
+    sf.set_state(
+        token, PLAYER, "playing", {"supported_features": 4, "volume_level": 0.5}
+    )
     sf.set_state(token, TEXT, "abc")
     entry = _flow(
         token,
@@ -597,6 +601,17 @@ def _wait_status(token: str, status: str, want: bool, timeout=10) -> bool:
     return False
 
 
+def _rule_uuid(token: str, name: str) -> str:
+    """The rule's UUID (= sensor.<rule>_rule_id state) from list_rules."""
+    resp = sf.api(
+        token, "POST", "/api/services/entity_guard/list_rules?return_response", {}
+    )
+    for rule in resp["service_response"]["rules"]:
+        if rule["name"] == name:
+            return rule["rule_id"]
+    raise RuntimeError(f"list_rules has no rule named {name!r}")
+
+
 def leg_dd(token: str, run: str) -> None:
     import re
     from datetime import datetime, timezone
@@ -620,7 +635,9 @@ def leg_dd(token: str, run: str) -> None:
         sf.check("DD armed", sf.wait_for_armed(token, "fixed_state", [SWITCH]))
         obj = name.lower().replace(" ", "_")
         status = f"sensor.{obj}_status"
-        uuid = sf.get_state(token, f"sensor.{obj}_rule_id").get("state")
+        # sensor.<rule>_rule_id is disabled by default (README), so it has no
+        # state here; read the same UUID from list_rules instead.
+        uuid = _rule_uuid(token, name)
         for label, rid in (("rule UUID", uuid), ("rule name", name)):
             sf.api(
                 token,
