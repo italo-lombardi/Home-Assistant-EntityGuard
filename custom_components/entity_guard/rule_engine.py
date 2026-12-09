@@ -154,11 +154,13 @@ class RuleEngine:
         # _derive_idle_status for the whole call (BEHAVIOR: nothing verify-related
         # shows before EVENT_ENFORCED). Added/discarded around the await.
         self._in_flight: set[str] = set()
-        # Pre-armed in-call verify cycles: entity -> (forced, recorded verdict).
-        # verdict is None until the first in-call judgement, then "verified" or a
-        # drop reason; the first one wins. Emitted only at the call's return, AFTER
-        # EVENT_ENFORCED; discarded silently when the call fails.
-        self._in_call: dict[str, tuple[bool, str | None]] = {}
+        # Pre-armed in-call verify cycles: entity -> sticky "reached" bit (the
+        # target reported desired while the command was in flight). Nothing is
+        # judged or emitted in-call: the enforce tail judges at the return, AFTER
+        # EVENT_ENFORCED, with the normal drop order on live state; the bit only
+        # stands in for an ACK a later move (a re-light) overwrote. Discarded
+        # silently when the call fails.
+        self._in_call: dict[str, bool] = {}
         self._consecutive_exhaustions: dict[str, int] = {}
         # Follow target stuck past its transit cap: last_changed of the transit
         # episode we already re-sent, so a long-but-healthy mover reporting
@@ -393,8 +395,8 @@ class RuleEngine:
         # reactive path re-evaluates. (Still-online-not-reached WITH a verify
         # pending is kept alive — see the group note below.)
         if entity_id in self._in_call:
-            # The initial command is still in flight: RECORD the verdict, emit
-            # nothing (it is emitted after EVENT_ENFORCED at the call's return).
+            # The initial command is still in flight: record a reach, judge
+            # nothing (the tail judges after EVENT_ENFORCED at the call's return).
             self._record_in_call(entity_id, new_state)
         elif entity_id in self._config.target_entities:
             # A target still moving (TRANSIT_STATES) is never reached here; with
@@ -1434,10 +1436,9 @@ class RuleEngine:
         decision.
         """
         if entity_id in self._in_call:
-            # Command still in flight: record (first verdict wins), emit at return.
-            forced, verdict = self._in_call[entity_id]
-            if verdict is None:
-                self._in_call[entity_id] = (forced, reason)
+            # Command still in flight: not judged mid-call. The enforce tail
+            # re-reads the drop reason (disabled / master_off / offline) on live
+            # state after EVENT_ENFORCED; a failed call discards the cycle.
             return
         had_pending = entity_id in self._pending_verifications
         was_forced = entity_id in self._forced_verifications
@@ -1448,38 +1449,30 @@ class RuleEngine:
             self._fire_cancelled(entity_id, reason, was_forced)
 
     def _record_in_call(self, entity_id: str, new_state: Any) -> None:
-        """Judge a target event while its initial command is in flight.
+        """Note a target event while its initial command is in flight.
 
-        Records (never emits) the in-call verdict: offline -> the drop reason
-        (target_offline unless an outranking one trips); reached desired -> the
-        drop reason if one trips, else "verified"; still online and not reached
-        (a group mid fan-out) -> nothing yet. The FIRST verdict wins: a later move
-        (e.g. an automation re-lighting the target) is not judged by this cycle —
-        no cancel, no corrective. The reactive path still evaluates the event.
+        Sets the sticky reached bit when the target reports desired (online, not
+        in transit, not triggered). Judges nothing: drop reasons are read at the
+        call's return on live state (BEHAVIOR §4 order), so obey-then-disable
+        still ends cancelled(disabled). The bit only keeps an in-call ACK that a
+        later move (e.g. an automation re-light) overwrote — that move is not
+        corrected by this cycle. The reactive path still evaluates the event.
         """
         # A real state event: the target moved, so it is reachable (same reset as
         # the post-call event path).
         self._consecutive_exhaustions.pop(entity_id, None)
-        forced, verdict = self._in_call[entity_id]
-        if verdict is not None:
-            return
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            verdict = self._verify_drop_reason(entity_id) or "target_offline"
-        elif (
-            self._target_transit_cap(entity_id, new_state) is None
+        if (
+            new_state is not None
+            and new_state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            and self._target_transit_cap(entity_id, new_state) is None
             and not self._trigger_decision(entity_id, new_state)[0]
         ):
-            verdict = self._verify_drop_reason(entity_id) or "verified"
-        else:
-            return
-        self._in_call[entity_id] = (forced, verdict)
-        _LOGGER.debug(
-            "Verify recorded in-call: rule=%s target=%s verdict=%s forced=%s",
-            self._config.name,
-            entity_id,
-            verdict,
-            forced,
-        )
+            self._in_call[entity_id] = True
+            _LOGGER.debug(
+                "Verify reach recorded in-call: rule=%s target=%s",
+                self._config.name,
+                entity_id,
+            )
 
     def _verify_reached(self, entity_id: str) -> bool:
         """True when entity_id's live state now matches the rule's desired state.
@@ -1693,9 +1686,9 @@ class RuleEngine:
         """Open the initial enforce's verify cycle BEFORE its service await.
 
         Registers a timer-less marker in _pending_verifications (plus the cycle's
-        forced bit, sent count and an _in_call slot) so the event path and the
-        external drops (set_enabled / master off) RECORD the in-call verdict
-        instead of losing the ACK. The enforce tail emits it after EVENT_ENFORCED.
+        forced bit, sent count and an _in_call reached bit) so an in-call ACK is
+        not lost. Nothing is judged in-call (external drops skip it too): the
+        enforce tail judges at the return, after EVENT_ENFORCED.
         The deadline timer is started only at the call's return (_arm_verify in
         the enforce tail) when nothing resolved the cycle in-call, so no
         corrective can run while the original command is in flight. Returns the
@@ -1725,7 +1718,7 @@ class RuleEngine:
         else:
             self._forced_verifications.discard(entity_id)
         self._pending_verifications[entity_id] = marker
-        self._in_call[entity_id] = (forced, None)
+        self._in_call[entity_id] = False
         _LOGGER.debug(
             "Verify pre-armed (in-call): rule=%s target=%s forced=%s",
             self._config.name,
@@ -2284,11 +2277,11 @@ class RuleEngine:
             pending_cancel = False
             # PRE-ARM the verify cycle before the await (initial enforce only;
             # a corrective's cycle already holds its handle). A timer-less marker in
-            # _pending_verifications + an _in_call slot let the event path RECORD
-            # the verdict at ACK time: a slow call (light group waiting on a dead
-            # member) must not lose its in-call ACK, nor judge a third-party move
-            # that lands before the return. The verdict is EMITTED at the return,
-            # after EVENT_ENFORCED; the deadline starts there only if unresolved.
+            # _pending_verifications + an _in_call reached bit keep an in-call ACK:
+            # a slow call (light group waiting on a dead member) must not lose it,
+            # nor judge a third-party move that lands before the return. The cycle
+            # is JUDGED at the return, after EVENT_ENFORCED; the deadline starts
+            # there only if unresolved.
             pre_arm = self._pre_arm_verify(entity_id, forced, is_corrective)
             if not is_corrective:
                 self._in_flight.add(entity_id)
@@ -2316,7 +2309,7 @@ class RuleEngine:
                             continue
                 except BaseException:
                     # Failed / timed-out / aborted call: drop the pre-arm marker
-                    # AND any recorded in-call verdict silently (BEHAVIOR §5: a
+                    # AND its in-call reached bit silently (BEHAVIOR §5: a
                     # failed command fires only skipped, no cycle arms) BEFORE the
                     # handlers below paint status, so no stuck VERIFYING.
                     self._release_pre_arm(entity_id, pre_arm)
@@ -2448,24 +2441,30 @@ class RuleEngine:
                     "error": None,
                     "at": now,
                 }
-            # In-call verdict: emitted NOW, after EVENT_ENFORCED (verify never
-            # precedes enforced). A cycle resolved in-call takes no deadline and
-            # no corrective; the identity check below then skips the arm.
+            # In-call cycle: judged NOW, after EVENT_ENFORCED (verify never
+            # precedes enforced), in the normal order on LIVE state: a drop reason
+            # first (forced bypasses suppressed / flags_unmet as usual), then
+            # reached — the in-call bit or the live re-read (fast-confirm).
+            # Resolved here → no deadline, no corrective (the identity check below
+            # then skips the arm). Unresolved → the arm below (deadline from now).
             if pre_arm is not None:
-                in_forced, verdict = self._in_call.pop(entity_id, (forced, None))
-                if (
-                    verdict is not None
-                    and self._pending_verifications.get(entity_id) is pre_arm
-                ):
-                    self._pending_verifications.pop(entity_id, None)
-                    self._forced_verifications.discard(entity_id)
-                    if verdict == "verified":
-                        self._confirm_verified(entity_id, in_forced)
-                    else:
+                reached_in_call = self._in_call.pop(entity_id, False)
+                if self._pending_verifications.get(entity_id) is pre_arm:
+                    in_forced = entity_id in self._forced_verifications
+                    reason = self._verify_drop_reason(entity_id)
+                    if reason is not None:
+                        # ("unloaded" cannot occur: unload clears the map, so the
+                        # identity check above failed.)
+                        self._cancel_verify(entity_id)
                         self._verify_attempts.pop(entity_id, None)
                         self._verify_sent.pop(entity_id, None)
-                        # ("unloaded" never lands here: unload clears _in_call.)
-                        self._fire_cancelled(entity_id, verdict, in_forced)
+                        self._fire_cancelled(entity_id, reason, in_forced)
+                    elif reached_in_call or self._verify_reached(entity_id):
+                        # The bit keeps an in-call ACK a later move overwrote; the
+                        # live re-read covers a target already at desired with no
+                        # qualifying event (fast-confirm).
+                        self._cancel_verify(entity_id)
+                        self._confirm_verified(entity_id, in_forced)
             # Verify-after-enforce: on a NORMAL successful enforce of a verify-enabled
             # state rule, arm a one-shot re-read. Not for corrective enforces (the
             # verify cycle owns the retry). The
@@ -2495,51 +2494,12 @@ class RuleEngine:
                 # reached event confirms+pops in ~100ms); carry a cycle-id on the
                 # pending entry if that attribution ever needs to be exact.
                 # Pre-arm identity: only OUR still-unresolved marker starts the
-                # deadline (measured from the call's return). A cycle resolved
-                # in-call was emitted + popped just above → no deadline, no
+                # deadline (measured from the call's return). A cycle resolved by
+                # the judgement just above was popped → no deadline, no
                 # corrective. Counters were set at pre-arm.
                 self._arm_verify(
                     entity_id, trigger_context_id, forced=forced, user_id=user_id
                 )
-                # Fast-confirm: the event path records an in-call ACK through the
-                # pre-arm marker; this re-read covers a target that reads reached
-                # now without a qualifying event (e.g. state set without a
-                # state_changed the listener judged reached), which would otherwise
-                # eat the full
-                # VERIFY_DELAY_SECONDS blind deadline before re-reading (the
-                # user-visible "why the long delay before validation"). Re-read
-                # live state synchronously now that the verify is armed: if
-                # already reached, confirm in this same tick. Pop first (the
-                # _confirm_verified contract), then confirm. A silent-ignore
-                # target reads not-reached here and keeps its deadline for the
-                # corrective loop — unchanged.
-                if self._verify_reached(entity_id):
-                    # Gate the in-tick confirm through _verify_drop_reason, the SAME
-                    # single source of truth the deadline _fire and event paths use.
-                    # flags/suppression can lapse DURING the shielded service await
-                    # above (set_enabled/master/flags are synchronous, take no
-                    # reentrance_lock — see the post_status note below), so a reached
-                    # AUTOMATIC cycle whose flags lapsed mid-enforce must drop
-                    # CANCELLED here too, not confirm VERIFIED — otherwise the outcome
-                    # flips VERIFIED↔CANCELLED on pure ACK-timing luck (fast vs
-                    # deadline/event path). forced bypasses the gate (device-only
-                    # judgement) identically to the other two paths. Reached-but-
-                    # dropped is the twin of the event path's reached-but-dropped block
-                    # (_handle_state_event): same reason, same unloaded-stays-silent.
-                    reason = self._verify_drop_reason(entity_id)
-                    if reason is None:
-                        self._cancel_verify(entity_id)
-                        self._confirm_verified(entity_id, forced)
-                    else:
-                        # Cycle dropped: pop its reported count (the confirm
-                        # branch pops it in _confirm_verified). The give-up
-                        # counter was popped at the fresh arm above.
-                        # _cancel_verify intentionally pops neither (the corrective
-                        # re-arm calls it mid-cycle).
-                        self._cancel_verify(entity_id)
-                        self._verify_sent.pop(entity_id, None)
-                        if reason != "unloaded":
-                            self._fire_cancelled(entity_id, reason, forced)
 
         # Pick the post-enforce status once and emit a single _set_status so the
         # dispatcher fires exactly one update (EG-6). A non-recovering enforce

@@ -5383,14 +5383,11 @@ async def test_verify_window_outranks_conditional_status(hass: HomeAssistant):
     engine._startup_complete = True
     hass.states.async_set("light.bedroom", "on")
     # Flag MET when the enforce takes the lock (the lock-top gate re-check would
-    # otherwise skip it), then UNMET mid-call: without the verify hoist this
-    # derives CONDITIONAL.
+    # otherwise skip it), then UNMET inside the verify window (after the call:
+    # a lapse DURING the call is judged at the return → cancelled): without the
+    # verify hoist this derives CONDITIONAL.
     hass.states.async_set("input_boolean.guard", "on")
-
-    async def _silent_flag_lapse(call):
-        hass.states.async_set("input_boolean.guard", "off")
-
-    hass.services.async_register("light", "turn_off", _silent_flag_lapse)
+    hass.services.async_register("light", "turn_off", lambda c: None)  # silent
 
     def _fake_later(hass_, delay, cb):
         engine._test_verify_cb = cb
@@ -5401,6 +5398,8 @@ async def test_verify_window_outranks_conditional_status(hass: HomeAssistant):
     ):
         await engine._enforce("light.bedroom")
         await hass.async_block_till_done()
+        hass.states.async_set("input_boolean.guard", "off")
+        engine._apply_idle_status()
 
     assert "light.bedroom" in engine._pending_verifications
     assert engine.current_status() == STATUS_VERIFYING
@@ -5806,7 +5805,8 @@ async def test_forced_bypass_does_not_leak_into_next_automatic_cycle(
         hass.states.async_set("input_boolean.guard", "on")
         hass.states.async_set("light.bedroom", "on")  # back on → desired unmet
         await engine._enforce("light.bedroom")  # not forced
-        await _run_verify_timer(hass, engine, "light.bedroom")
+        # Judged at the call's return (flags lapsed in-call) → dropped there.
+        await hass.async_block_till_done()
 
     assert len(verified) == 1  # ONLY the forced leg verified
     assert len(cancelled) == 1

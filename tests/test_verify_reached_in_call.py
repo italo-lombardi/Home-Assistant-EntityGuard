@@ -1,4 +1,4 @@
-"""A slow enforce call: the in-call ACK is RECORDED, emitted after ENFORCED.
+"""A slow enforce call: the in-call ACK is kept, judged after ENFORCED.
 
 Prod v0.6.0-beta1 ("All Lights OFF"): a light GROUP whose blocking turn_off
 only returns once a dead member's integration gives up (~13 s). The verify
@@ -8,12 +8,14 @@ automation's later re-light -> a forced corrective that bypassed the rule's
 conditions and delay.
 
 Contract (Italo): verify is always AFTER enforced. The initial enforce pre-arms
-a timer-less verify slot before the await; in-call target events (and external
-drops) RECORD a verdict, first one wins, later moves are not this cycle's. The
-status stays ENFORCING for the whole call. At the call's return: EVENT_ENFORCED,
-then the recorded verdict (VERIFIED attempts 1 / cancelled(reason)) with no
-deadline and no corrective; unresolved -> VERIFYING + the ~5 s deadline from the
-return. A failed / timed-out call discards the slot: only skipped fires.
+a timer-less verify slot before the await; an in-call target report of desired
+sets a sticky "reached" bit, nothing is judged in-call. The status stays
+ENFORCING for the whole call. At the call's return: EVENT_ENFORCED, then the
+normal judgement on LIVE state — a drop reason first (BEHAVIOR §4 order; forced
+bypasses suppressed / flags_unmet) → cancelled(reason), else reached (the bit or
+the live re-read) → VERIFIED attempts 1, with no deadline and no corrective; else
+VERIFYING + the ~5 s deadline from the return. A failed / timed-out call
+discards the slot: only skipped fires.
 """
 
 from __future__ import annotations
@@ -277,9 +279,9 @@ async def test_automatic_in_call_ack_verified_after_enforced_relight_per_rule(
     assert hass.states.get(TARGET).state == "off"
 
 
-async def test_obey_then_lapse_in_call_first_verdict_verified(harness):
-    """First recorded verdict wins: obey, then the conditions lapse in-call →
-    VERIFIED at the return."""
+async def test_automatic_obey_then_lapse_in_call_cancelled(harness):
+    """Judged at the return on live state: obey, then the conditions lapse
+    in-call → the drop reason outranks the reach → cancelled(flags_unmet)."""
     hass = harness.hass
     slow = await _setup(harness, flag="off")
     order = _Order(hass)
@@ -289,11 +291,29 @@ async def test_obey_then_lapse_in_call_first_verdict_verified(harness):
     await _release(harness, slow)
     await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
-    assert order.names == [EVENT_ENFORCED, EVENT_VERIFIED]
+    assert order.names == [EVENT_ENFORCED, EVENT_CANCELLED]
+    assert order.seen[1][1]["reason"] == "flags_unmet"
     assert len(harness.calls) == 1
 
 
-async def test_lapse_then_obey_in_call_first_verdict_cancelled(harness):
+async def test_forced_obey_then_lapse_in_call_verified(harness):
+    """Forced bypasses flags_unmet: obey, then the conditions lapse in-call →
+    VERIFIED(forced) at the return."""
+    hass = harness.hass
+    slow = await _setup(harness, flag="off")  # met at the press
+    order = _Order(hass)
+    press = await _press(harness, slow)
+    hass.states.async_set(FLAG, "on")
+    await _yield()
+    await _release(harness, slow, press)
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+
+    assert order.names == [EVENT_ENFORCED, EVENT_VERIFIED]
+    assert order.seen[1][1]["forced"] is True
+    assert len(harness.calls) == 1
+
+
+async def test_lapse_then_obey_in_call_cancelled(harness):
     """Conditions lapse, THEN the target obeys in-call → reached-but-dropped:
     ENFORCED then cancelled(flags_unmet) at the return; no deadline."""
 
@@ -312,11 +332,12 @@ async def test_lapse_then_obey_in_call_first_verdict_cancelled(harness):
     assert len(harness.calls) == 1
 
 
-async def test_disable_mid_call_success_enforced_then_cancelled(harness):
-    """Rule disabled while the call is parked, call succeeds → ENFORCED then
-    cancelled(disabled, forced) at the return."""
+async def test_obey_then_disable_mid_call_enforced_then_cancelled(harness):
+    """Target obeys in-call, THEN the rule is disabled, call succeeds → the
+    drop reason outranks the reach (BEHAVIOR §4): ENFORCED then
+    cancelled(disabled, forced) at the return — never VERIFIED."""
     hass = harness.hass
-    slow = await _setup(harness, flag="on", in_call=None)
+    slow = await _setup(harness, flag="on")
     order = _Order(hass)
     press = await _press(harness, slow)
     await hass.services.async_call(
@@ -336,9 +357,9 @@ async def test_disable_mid_call_success_enforced_then_cancelled(harness):
     assert _status(harness) == "disabled"
 
 
-async def test_offline_mid_call_success_enforced_then_cancelled(harness):
-    """Group goes offline while parked, call succeeds → ENFORCED then
-    cancelled(target_offline); never VERIFIED, no corrective."""
+async def test_offline_mid_call_still_offline_at_return_cancelled(harness):
+    """Group goes offline while parked and is still offline at the return →
+    ENFORCED then cancelled(target_offline); never VERIFIED, no corrective."""
 
     def _offline(h) -> None:
         h.states.async_set(TARGET, "unavailable", MEMBERS)
@@ -351,6 +372,24 @@ async def test_offline_mid_call_success_enforced_then_cancelled(harness):
 
     assert order.names == [EVENT_ENFORCED, EVENT_CANCELLED]
     assert order.seen[1][1]["reason"] == "target_offline"
+    assert len(harness.calls) == 1
+
+
+async def test_offline_mid_call_back_and_reached_at_return_verified(harness):
+    """Offline mid-call, then back online at desired before the return →
+    judged on live state → ENFORCED then VERIFIED."""
+
+    def _blip(h) -> None:
+        h.states.async_set(TARGET, "unavailable", MEMBERS)
+        _group(h, "off")
+
+    slow = await _setup(harness, flag="on", in_call=_blip)
+    order = _Order(harness.hass)
+    press = await _press(harness, slow)
+    await _release(harness, slow, press)
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+
+    assert order.names == [EVENT_ENFORCED, EVENT_VERIFIED]
     assert len(harness.calls) == 1
 
 
