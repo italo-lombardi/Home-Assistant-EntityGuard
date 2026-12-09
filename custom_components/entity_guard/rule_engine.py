@@ -150,6 +150,15 @@ class RuleEngine:
         # VERIFY-OUTCOME CONTRACT above _arm_verify). Mirrors _verify_attempts'
         # lifecycle: populated at arm, cleared wherever a cycle resolves/drops.
         self._forced_verifications: set[str] = set()
+        # Initial (non-corrective) commands in flight: ranks ENFORCING in
+        # _derive_idle_status for the whole call (BEHAVIOR: nothing verify-related
+        # shows before EVENT_ENFORCED). Added/discarded around the await.
+        self._in_flight: set[str] = set()
+        # Pre-armed in-call verify cycles: entity -> (forced, recorded verdict).
+        # verdict is None until the first in-call judgement, then "verified" or a
+        # drop reason; the first one wins. Emitted only at the call's return, AFTER
+        # EVENT_ENFORCED; discarded silently when the call fails.
+        self._in_call: dict[str, tuple[bool, str | None]] = {}
         self._consecutive_exhaustions: dict[str, int] = {}
         # Follow target stuck past its transit cap: last_changed of the transit
         # episode we already re-sent, so a long-but-healthy mover reporting
@@ -337,6 +346,7 @@ class RuleEngine:
         self._verify_attempts.clear()
         self._verify_sent.clear()
         self._forced_verifications.clear()
+        self._in_call.clear()
         self._consecutive_exhaustions.clear()
 
         for task in list(self._pending_eval_tasks.values()):
@@ -382,7 +392,11 @@ class RuleEngine:
         # no verify pending is a plain away-move: cancel the stale timer, the
         # reactive path re-evaluates. (Still-online-not-reached WITH a verify
         # pending is kept alive — see the group note below.)
-        if entity_id in self._config.target_entities:
+        if entity_id in self._in_call:
+            # The initial command is still in flight: RECORD the verdict, emit
+            # nothing (it is emitted after EVENT_ENFORCED at the call's return).
+            self._record_in_call(entity_id, new_state)
+        elif entity_id in self._config.target_entities:
             # A target still moving (TRANSIT_STATES) is never reached here; with
             # a verify pending it is kept alive below and the deadline waits.
             reached_desired = (
@@ -690,14 +704,16 @@ class RuleEngine:
 
         if not self._flags_match():
             prev_status = self._current_status
-            # Literal CONDITIONAL kept (unmet conditions cancel the pending below,
-            # so a derive would read the about-to-be-cancelled PENDING); only a
-            # sticky ERROR outranks it (F-011 / P-009). A pending verify
-            # (VERIFYING) outranks CONDITIONAL too, matching _derive_idle_status:
-            # a manual force bypasses the conditions, so a target/member event
-            # landing mid-verify must not repaint "waiting on conditions".
+            # Literal (not derived): unmet conditions cancel the pending below, so
+            # a derive would read the about-to-be-cancelled PENDING. Sticky ERROR
+            # (F-011 / P-009), then a command in flight (ENFORCING), then a pending
+            # verify (VERIFYING) outrank CONDITIONAL — same order as
+            # _derive_idle_status: a manual force bypasses the conditions, so a
+            # target event mid-cycle must not repaint "waiting on conditions".
             if self._in_error():
                 self._set_status(STATUS_ERROR)
+            elif self._in_flight:
+                self._set_status(STATUS_ENFORCING)
             elif self._pending_verifications:
                 self._set_status(STATUS_VERIFYING)
             else:
@@ -1417,6 +1433,12 @@ class RuleEngine:
         §9 self-heal streak (_consecutive_exhaustions): each call site owns that
         decision.
         """
+        if entity_id in self._in_call:
+            # Command still in flight: record (first verdict wins), emit at return.
+            forced, verdict = self._in_call[entity_id]
+            if verdict is None:
+                self._in_call[entity_id] = (forced, reason)
+            return
         had_pending = entity_id in self._pending_verifications
         was_forced = entity_id in self._forced_verifications
         self._cancel_verify(entity_id)
@@ -1424,6 +1446,40 @@ class RuleEngine:
         self._verify_sent.pop(entity_id, None)
         if had_pending and not self._is_unloaded:
             self._fire_cancelled(entity_id, reason, was_forced)
+
+    def _record_in_call(self, entity_id: str, new_state: Any) -> None:
+        """Judge a target event while its initial command is in flight.
+
+        Records (never emits) the in-call verdict: offline -> the drop reason
+        (target_offline unless an outranking one trips); reached desired -> the
+        drop reason if one trips, else "verified"; still online and not reached
+        (a group mid fan-out) -> nothing yet. The FIRST verdict wins: a later move
+        (e.g. an automation re-lighting the target) is not judged by this cycle —
+        no cancel, no corrective. The reactive path still evaluates the event.
+        """
+        # A real state event: the target moved, so it is reachable (same reset as
+        # the post-call event path).
+        self._consecutive_exhaustions.pop(entity_id, None)
+        forced, verdict = self._in_call[entity_id]
+        if verdict is not None:
+            return
+        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            verdict = self._verify_drop_reason(entity_id) or "target_offline"
+        elif (
+            self._target_transit_cap(entity_id, new_state) is None
+            and not self._trigger_decision(entity_id, new_state)[0]
+        ):
+            verdict = self._verify_drop_reason(entity_id) or "verified"
+        else:
+            return
+        self._in_call[entity_id] = (forced, verdict)
+        _LOGGER.debug(
+            "Verify recorded in-call: rule=%s target=%s verdict=%s forced=%s",
+            self._config.name,
+            entity_id,
+            verdict,
+            forced,
+        )
 
     def _verify_reached(self, entity_id: str) -> bool:
         """True when entity_id's live state now matches the rule's desired state.
@@ -1637,12 +1693,13 @@ class RuleEngine:
         """Open the initial enforce's verify cycle BEFORE its service await.
 
         Registers a timer-less marker in _pending_verifications (plus the cycle's
-        forced bit and sent count) so the event path confirms VERIFIED — or drops
-        it — at ACK time, while the call is still in flight, and the card paints
-        VERIFYING instead of falling back to CONDITIONAL mid-call. The deadline
-        timer is started only at the call's return (_arm_verify in the enforce
-        tail) when nothing resolved the cycle in-call, so no corrective can run
-        while the original command is in flight. Returns the marker (identity
+        forced bit, sent count and an _in_call slot) so the event path and the
+        external drops (set_enabled / master off) RECORD the in-call verdict
+        instead of losing the ACK. The enforce tail emits it after EVENT_ENFORCED.
+        The deadline timer is started only at the call's return (_arm_verify in
+        the enforce tail) when nothing resolved the cycle in-call, so no
+        corrective can run while the original command is in flight. Returns the
+        marker (identity
         token for the tail / _release_pre_arm), or None when no verify applies:
         a corrective (its cycle already holds its handle), verify off, a non-state
         mode, a disabled rule / master off, or a cycle already in flight.
@@ -1668,6 +1725,7 @@ class RuleEngine:
         else:
             self._forced_verifications.discard(entity_id)
         self._pending_verifications[entity_id] = marker
+        self._in_call[entity_id] = (forced, None)
         _LOGGER.debug(
             "Verify pre-armed (in-call): rule=%s target=%s forced=%s",
             self._config.name,
@@ -1685,6 +1743,7 @@ class RuleEngine:
         A cycle already resolved in-call (VERIFIED / cancelled) is not ours any
         more and is left alone.
         """
+        self._in_call.pop(entity_id, None)
         if marker is None or self._pending_verifications.get(entity_id) is not marker:
             return
         self._pending_verifications.pop(entity_id, None)
@@ -2225,11 +2284,14 @@ class RuleEngine:
             pending_cancel = False
             # PRE-ARM the verify cycle before the await (initial enforce only;
             # a corrective's cycle already holds its handle). A timer-less marker in
-            # _pending_verifications lets the event path confirm VERIFIED (or drop)
-            # AT ACK TIME: a slow call (light group waiting on a dead member) must
-            # not defer the verdict to the call's return, nor judge a third-party
-            # move that lands before it. The deadline starts only at the return.
+            # _pending_verifications + an _in_call slot let the event path RECORD
+            # the verdict at ACK time: a slow call (light group waiting on a dead
+            # member) must not lose its in-call ACK, nor judge a third-party move
+            # that lands before the return. The verdict is EMITTED at the return,
+            # after EVENT_ENFORCED; the deadline starts there only if unresolved.
             pre_arm = self._pre_arm_verify(entity_id, forced, is_corrective)
+            if not is_corrective:
+                self._in_flight.add(entity_id)
             try:
                 # Bound the call: a hung integration would otherwise block here
                 # forever while holding reentrance_lock, freezing the rule without
@@ -2239,17 +2301,6 @@ class RuleEngine:
                 # integration ignoring cancellation may still finish its side effect
                 # in the background (not a leak this wrapper introduces).
                 try:
-                    if pre_arm is not None:
-                        # Send dispatched: paint VERIFYING for the in-call window,
-                        # LITERAL, not derived. A derive would show CONDITIONAL
-                        # rank-wise fine, but SUPPRESSED / STARTING outrank
-                        # VERIFYING there, and a forced press bypasses both — the
-                        # card must read the live cycle. Only a sticky ERROR wins
-                        # (BEHAVIOR §10). Inside this try so a raising paint
-                        # releases the marker below.
-                        self._set_status(
-                            STATUS_ERROR if self._in_error() else STATUS_VERIFYING
-                        )
                     while True:
                         try:
                             await asyncio.shield(call)
@@ -2265,10 +2316,15 @@ class RuleEngine:
                             continue
                 except BaseException:
                     # Failed / timed-out / aborted call: drop the pre-arm marker
-                    # silently (no verdict: the cycle never armed) BEFORE the
+                    # AND any recorded in-call verdict silently (BEHAVIOR §5: a
+                    # failed command fires only skipped, no cycle arms) BEFORE the
                     # handlers below paint status, so no stuck VERIFYING.
                     self._release_pre_arm(entity_id, pre_arm)
                     raise
+                finally:
+                    # Leave the in-flight ENFORCING rank before any handler/tail
+                    # re-derives the status.
+                    self._in_flight.discard(entity_id)
             except TimeoutError:
                 # 3.11+: TimeoutError is an alias of asyncio.TimeoutError. str() of it
                 # is empty, so synthesize a non-empty message for the card/last_error.
@@ -2392,6 +2448,24 @@ class RuleEngine:
                     "error": None,
                     "at": now,
                 }
+            # In-call verdict: emitted NOW, after EVENT_ENFORCED (verify never
+            # precedes enforced). A cycle resolved in-call takes no deadline and
+            # no corrective; the identity check below then skips the arm.
+            if pre_arm is not None:
+                in_forced, verdict = self._in_call.pop(entity_id, (forced, None))
+                if (
+                    verdict is not None
+                    and self._pending_verifications.get(entity_id) is pre_arm
+                ):
+                    self._pending_verifications.pop(entity_id, None)
+                    self._forced_verifications.discard(entity_id)
+                    if verdict == "verified":
+                        self._confirm_verified(entity_id, in_forced)
+                    else:
+                        self._verify_attempts.pop(entity_id, None)
+                        self._verify_sent.pop(entity_id, None)
+                        # ("unloaded" never lands here: unload clears _in_call.)
+                        self._fire_cancelled(entity_id, verdict, in_forced)
             # Verify-after-enforce: on a NORMAL successful enforce of a verify-enabled
             # state rule, arm a one-shot re-read. Not for corrective enforces (the
             # verify cycle owns the retry). The
@@ -2421,13 +2495,13 @@ class RuleEngine:
                 # reached event confirms+pops in ~100ms); carry a cycle-id on the
                 # pending entry if that attribution ever needs to be exact.
                 # Pre-arm identity: only OUR still-unresolved marker starts the
-                # deadline (measured from the call's return). An in-call ACK that
-                # already resolved the cycle (VERIFIED, or a cancelled drop) popped
-                # it → no deadline, no corrective. Counters were set at pre-arm.
+                # deadline (measured from the call's return). A cycle resolved
+                # in-call was emitted + popped just above → no deadline, no
+                # corrective. Counters were set at pre-arm.
                 self._arm_verify(
                     entity_id, trigger_context_id, forced=forced, user_id=user_id
                 )
-                # Fast-confirm: the event path confirms an in-call ACK through the
+                # Fast-confirm: the event path records an in-call ACK through the
                 # pre-arm marker; this re-read covers a target that reads reached
                 # now without a qualifying event (e.g. state set without a
                 # state_changed the listener judged reached), which would otherwise
@@ -3319,6 +3393,7 @@ class RuleEngine:
         Priority (highest first):
           1. Master switch off -> MASTER_DISABLED.
           2. Per-rule disabled -> DISABLED.
+          2b. Initial command in flight -> ENFORCING (sticky ERROR outranks).
           3. Inside startup grace -> STARTING (grace end repaints).
           4. STATUS_ERROR sticky -> ERROR (only when rule is active).
           5. Active suppression -> SUPPRESSED.
@@ -3330,6 +3405,11 @@ class RuleEngine:
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
+        if self._in_flight:
+            # Initial command in flight: ENFORCING for the whole call (nothing
+            # verify-related shows before EVENT_ENFORCED); only a sticky ERROR
+            # outranks it. Above STARTING/SUPPRESSED: a force bypasses both.
+            return STATUS_ERROR if self._in_error() else STATUS_ENFORCING
         if not self._startup_complete:
             return STATUS_STARTING
         if self._in_error():

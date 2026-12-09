@@ -1324,9 +1324,9 @@ async def test_reported_attempts_cleared_by_drop_next_cycle_starts_at_1(
 
 async def test_in_call_drop_clears_reported_attempts(harness):
     """In-call drop: the rule's flag lapses during the await, THEN the device
-    obeys → the ACK is judged at ACK time (pre-armed cycle) as reached-but-
-    dropped → cancelled(flags_unmet), and the cycle's reported counter is gone
-    at once."""
+    obeys → the in-call ACK is recorded as reached-but-dropped and emitted at
+    the call's return → cancelled(flags_unmet), and the cycle's reported
+    counter is gone at once."""
     hass = harness.hass
     hass.states.async_set(FLAG, "on")
     hass.states.async_set(TARGET, "off")
