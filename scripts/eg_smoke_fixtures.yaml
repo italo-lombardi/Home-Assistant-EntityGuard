@@ -13,6 +13,18 @@ input_boolean:
   # a wall-clock race.
   eg_smoke_confirm:
     name: EG Smoke Confirm
+  # Backing state for the template lock / cover (F-002 native-service leg):
+  # on = locked / open. The lock and cover actions flip these, so the fixture
+  # state only follows when Entity Guard's lock.* / cover.* call really ran.
+  eg_smoke_lock_bolt:
+    name: EG Smoke Lock Bolt
+  eg_smoke_cover_open:
+    name: EG Smoke Cover Open
+  # Backing state for the slow / second switches (panic_stop mid-force leg).
+  eg_smoke_slow_state:
+    name: EG Smoke Slow State
+  eg_smoke_second_state:
+    name: EG Smoke Second State
 
 input_number:
   # Current-temperature source for the generic_thermostat.
@@ -106,6 +118,63 @@ template:
         turn_off:
           - service: entity_guard.nonexistent_service_to_force_raise
             data: {}
+
+  # F-002: Follow drives these with their own services (lock.lock / unlock,
+  # cover.open_cover / close_cover), not homeassistant.turn_on/off.
+  - lock:
+      - name: EG Smoke Lock
+        unique_id: eg_smoke_lock
+        state: "{{ 'locked' if is_state('input_boolean.eg_smoke_lock_bolt', 'on') else 'unlocked' }}"
+        lock:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.eg_smoke_lock_bolt
+        unlock:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.eg_smoke_lock_bolt
+
+  - cover:
+      - name: EG Smoke Cover
+        unique_id: eg_smoke_cover
+        state: "{{ 'open' if is_state('input_boolean.eg_smoke_cover_open', 'on') else 'closed' }}"
+        open_cover:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.eg_smoke_cover_open
+        close_cover:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.eg_smoke_cover_open
+
+  - switch:
+      # SLOW TARGET for the panic_stop-mid-force leg: turn_on holds the
+      # blocking call ~4 s before flipping its state, so a panic_stop sent
+      # during it lands while a multi-target force is mid fan-out.
+      - name: EG Smoke Slow
+        unique_id: eg_smoke_slow
+        state: "{{ is_state('input_boolean.eg_smoke_slow_state', 'on') }}"
+        turn_on:
+          - delay: "00:00:04"
+          - service: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.eg_smoke_slow_state
+        turn_off:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.eg_smoke_slow_state
+      # Queued behind EG Smoke Slow: must NOT be commanded after panic_stop.
+      - name: EG Smoke Second
+        unique_id: eg_smoke_second
+        state: "{{ is_state('input_boolean.eg_smoke_second_state', 'on') }}"
+        turn_on:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.eg_smoke_second_state
+        turn_off:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.eg_smoke_second_state
 
 climate:
   # generic_thermostat: a disposable climate entity we MAY actuate (unlike the
