@@ -340,7 +340,7 @@ _OFF_VOCAB = {
         r"(?i)ask.ya",
     ),  # "askiya alinir"; suppress is "bastirmak"
     "hu.json": (r"(?i)felfüggeszt",),  # suppress is "elnyom"
-    "el.json": (r"(?i)αναστέλλ",),  # suppress is "καταστέλλ"
+    "el.json": (r"(?i)αναστέλλ|ανεστάλ",),  # suppress is "καταστέλλ" / "κατεστάλη"
 }
 
 

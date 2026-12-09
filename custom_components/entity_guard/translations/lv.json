@@ -358,10 +358,10 @@
       "message": "**Noteikums:** ja stāvoklis ir {triggers} → piespiest `{target_state}`"
     },
     "summary_rule_follow_mirror": {
-      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (atspoguļot)"
+      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (atspoguļojot)"
     },
     "summary_rule_follow_invert": {
-      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (apgriezt pretēji)"
+      "message": "**Noteikums:** dinamisks stāvoklis — seko {source} (apgriežot pretēji)"
     },
     "summary_rule_follow_attribute": {
       "message": "**Noteikums:** dinamisks atribūts — `{attribute}` seko {source}"
@@ -661,7 +661,7 @@
       "loop_detected": "Noteikums konstatēja piemērošanas cilpu",
       "verified": "Noteikums pārbaudīja, ka mērķis sasniedza vēlamo stāvokli",
       "unreachable": "Noteikums piemēroja, bet mērķis nesasniedza vēlamo stāvokli",
-      "cancelled": "Noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejams)",
+      "cancelled": "Noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejama)",
       "suppressed": "Noteikums tika apturēts manuāli (pakalpojums, kartīte vai panikas apturēšana)"
     }
   },
@@ -717,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejams)",
-      "description": "Nostrādā, kad noteikums bez rezultāta pārtrauc sākto pārbaudes ciklu, jo mainījās ārējs nosacījums (noteikums tika apturēts, atspējots, galvenais slēdzis tika izslēgts, tā nosacījumi vairs netiek izpildīti vai arī mērķis vai avota entītija kļuva nepieejams).",
+      "name": "Entity Guard: noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejama)",
+      "description": "Nostrādā, kad noteikums bez rezultāta pārtrauc sākto pārbaudes ciklu, jo mainījās ārējs nosacījums (noteikums tika apturēts, atspējots, galvenais slēdzis tika izslēgts, tā nosacījumi vairs netiek izpildīti vai arī mērķis vai avota entītija kļuva nepieejama).",
       "fields": {
         "config_entry_id": {
           "name": "Noteikums (atstājiet tukšu jebkuram noteikumam)",

@@ -355,7 +355,7 @@
       "message": "**대상:**"
     },
     "summary_rule_fixed_state": {
-      "message": "**규칙:** {triggers} 상태일 때 → `{target_state}` 적용"
+      "message": "**규칙:** {triggers} 상태일 때 → `{target_state}`(으)로 강제 전환"
     },
     "summary_rule_follow_mirror": {
       "message": "**규칙:** 동적 상태 — {source}을(를) 따라감 (미러링)"

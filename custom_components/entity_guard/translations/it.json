@@ -358,10 +358,10 @@
       "message": "**Regola:** quando lo stato è {triggers} → forza `{target_state}`"
     },
     "summary_rule_follow_mirror": {
-      "message": "**Regola:** stato dinamico — segue {source} (rispecchia)"
+      "message": "**Regola:** stato dinamico — segue {source} (rispecchiato)"
     },
     "summary_rule_follow_invert": {
-      "message": "**Regola:** stato dinamico — segue {source} (inverti)"
+      "message": "**Regola:** stato dinamico — segue {source} (invertito)"
     },
     "summary_rule_follow_attribute": {
       "message": "**Regola:** attributo dinamico — `{attribute}` segue {source}"

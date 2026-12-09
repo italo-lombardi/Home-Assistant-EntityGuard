@@ -355,7 +355,7 @@
       "message": "**Целеви обекти:**"
     },
     "summary_rule_fixed_state": {
-      "message": "**Правило:** когато състоянието е {triggers} → принуждава `{target_state}`"
+      "message": "**Правило:** когато състоянието е {triggers} → налага `{target_state}`"
     },
     "summary_rule_follow_mirror": {
       "message": "**Правило:** динамично състояние — следва {source} (огледално)"
@@ -367,7 +367,7 @@
       "message": "**Правило:** динамичен атрибут — `{attribute}` следва {source}"
     },
     "summary_rule_color": {
-      "message": "**Правило:** когато `{attribute}` се различава от `{target_value}` → прилага съответствие"
+      "message": "**Правило:** когато `{attribute}` се различава от `{target_value}` → привежда в съответствие"
     },
     "summary_rule_clamp": {
       "message": "**Правило:** когато `{attribute}` {operator} `{threshold}` → ограничава до `{target_value}`"
@@ -403,7 +403,7 @@
       "message": "**Дебаунс:** изключен"
     },
     "summary_loop": {
-      "message": "**Защита срещу зациклане:** автоматично потискане за {minutes} мин при над {rate}/мин"
+      "message": "**Защита срещу зациклане:** автоматично потискане за {minutes} мин при повече от {rate}/мин"
     },
     "summary_loop_off": {
       "message": "**Защита срещу зациклане:** изключена"

@@ -346,7 +346,7 @@
       "message": "Несколько правил Entity Guard носят имя {rule_id}; используйте вместо этого UUID правила (состояние его датчика «ID правила»)."
     },
     "summary_name": {
-      "message": "**Название:** {name}"
+      "message": "**Имя:** {name}"
     },
     "summary_target": {
       "message": "**Цель:** {target}"

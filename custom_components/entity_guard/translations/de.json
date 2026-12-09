@@ -355,7 +355,7 @@
       "message": "**Ziele:**"
     },
     "summary_rule_fixed_state": {
-      "message": "**Regel:** wenn Status {triggers} ist → `{target_state}` erzwingen"
+      "message": "**Regel:** wenn der Status {triggers} ist → `{target_state}` erzwingen"
     },
     "summary_rule_follow_mirror": {
       "message": "**Regel:** dynamischer Status — folgt {source} (gespiegelt)"
