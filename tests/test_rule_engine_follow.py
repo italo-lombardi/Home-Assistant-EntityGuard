@@ -1338,3 +1338,18 @@ async def test_dynamic_numeric_off_light_schedules_no_delayed_enforce(
     assert engine.pending_enforcement_due() == {}
     assert [e.data["reason"] for e in skipped] == ["light_off"]
     service.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "word", ["heating", "cooling", "drying", "fan", "preheating", "defrosting"]
+)
+def test_value_is_on_attribute_running_words(word):
+    """S9: running words are ON only with the attribute on-word set; the default
+    (state path) set keeps them OFF."""
+    from custom_components.entity_guard.const import FOLLOW_ATTRIBUTE_ON_STATES
+
+    assert _value_is_on(word, FOLLOW_ATTRIBUTE_ON_STATES) is True
+    assert _value_is_on(word.upper(), FOLLOW_ATTRIBUTE_ON_STATES) is True
+    assert _value_is_on(word) is False
+    assert _value_is_on("idle", FOLLOW_ATTRIBUTE_ON_STATES) is False
+    assert _value_is_on("off", FOLLOW_ATTRIBUTE_ON_STATES) is False

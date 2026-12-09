@@ -52,6 +52,7 @@ from .const import (
     EVENT_SUPPRESSED,
     EVENT_UNREACHABLE,
     EVENT_VERIFIED,
+    FOLLOW_ATTRIBUTE_ON_STATES,
     FOLLOW_ON_STATES,
     FOLLOW_STATE_ALIASES,
     INT_ATTRIBUTES,
@@ -649,7 +650,7 @@ class RuleEngine:
                 # A skipped target (e.g. light_off / target_off) is not judged:
                 # it has not recovered, so keep its outcome.
                 if not triggered and skip is None:
-                    self._clear_target_outcome_if_live(entity_id, new_state, now)
+                    self._clear_target_outcome_if_live(entity_id, now)
                     if self._state.target_outcomes.get(entity_id) is not before:
                         self._broadcast_status()
             return
@@ -762,7 +763,7 @@ class RuleEngine:
             # offline target is NOT falsely marked healthy, and only written when
             # an outcome actually needs clearing (avoid broadcast churn).
             before = self._state.target_outcomes.get(entity_id)
-            self._clear_target_outcome_if_live(entity_id, new_state, now)
+            self._clear_target_outcome_if_live(entity_id, now)
             # If the clear actually overwrote the outcome object, repaint — the
             # _set_or_force_broadcast below derives ARMED and dedupes on an
             # already-ARMED rule, which would leave the recovered target latched in
@@ -826,22 +827,19 @@ class RuleEngine:
         triggered, _skip_reason = self._trigger_decision(entity_id, new_state)
         return triggered
 
-    def _clear_target_outcome_if_live(
-        self, entity_id: str, new_state: Any, now: datetime
-    ) -> None:
+    def _clear_target_outcome_if_live(self, entity_id: str, now: datetime) -> None:
         """Clear a stale non-ok target outcome once the target is live + compliant.
 
         Called from the not-triggered branch: a target that no longer triggers the
         rule and is reachable has reached its desired state on its own (e.g. it
         recovered from the offline failure that latched target_outcomes[...] =
         failed). Overwrite that to ok so "Targets needing attention" drops it.
-        Skips offline targets (None / unavailable / unknown) and no-ops when there
+        Only a target judged compliant (_target_compliant is True) clears: an
+        offline target, or a follow rule whose source is offline / missing its
+        value (not judged → null), keeps the latched outcome. No-ops when there
         is nothing non-ok to clear, so it never writes/broadcasts needlessly.
         """
-        if new_state is None or getattr(new_state, "state", None) in (
-            STATE_UNAVAILABLE,
-            STATE_UNKNOWN,
-        ):
+        if self._target_compliant(entity_id) is not True:
             return
         prev = self._state.target_outcomes.get(entity_id)
         if prev is None or prev.get("outcome") == "ok":
@@ -934,7 +932,7 @@ class RuleEngine:
             value = src.attributes.get(name)
             if value is None:
                 return None
-            on = _value_is_on(value)
+            on = _value_is_on(value, FOLLOW_ATTRIBUTE_ON_STATES)
         else:
             domain = source_id.split(".", 1)[0]
             on = (
@@ -1014,7 +1012,10 @@ class RuleEngine:
         all see the same number (a '127.6' source sends 128 and the device's 128 reads
         compliant — no retrigger loop). Unusable (nan/inf/non-numeric) → None →
         not-triggered / source_value_unavailable skip, never a raise out of _enforce.
-        Float kwargs (volume_level, temperature) are left raw: HA coerces them.
+        Float kwargs (volume_level, temperature) are left raw (HA coerces them)
+        once they parse as a finite number; else None, like the int kwargs.
+        rgb_color is normalised to a 3-int tuple (_normalize_rgb_color); a State
+        text or wrong-shape value → None.
         """
         source_id = self._config.source_entity
         if not source_id:
@@ -1031,12 +1032,18 @@ class RuleEngine:
             value = src.attributes.get(name)
         else:
             value = src.state
-        if value is None or self._config.attribute not in INT_ATTRIBUTES:
+        attr = self._config.attribute
+        if value is None or attr is None:  # attr None: dynamic_state (raw source)
             return value
+        if attr == ATTR_RGB_COLOR:
+            return _normalize_rgb_color(value)
         try:
-            return round(float(value))
-        except (TypeError, ValueError, OverflowError):
+            f = float(value)
+        except (TypeError, ValueError):
             return None
+        if not math.isfinite(f):
+            return None
+        return round(f) if attr in INT_ATTRIBUTES else value
 
     def _dynamic_attribute_trigger_decision(
         self, entity_id: str, new_state: Any
@@ -1059,8 +1066,11 @@ class RuleEngine:
         attr = self._config.attribute
         if attr is None:
             return False, None
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        if new_state is None:
             return False, None
+        if new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # Colour rule: light_unavailable, same as fixed colour; numeric: silent.
+            return False, ("light_unavailable" if attr in COLOR_ATTRIBUTES else None)
         if self._off_by_own_write(entity_id, new_state):
             # Switched off by our own 0 (or a negative): back on only for > 0.
             # (brightness / percentage: always an int, _dynamic_source_value.)
@@ -1071,6 +1081,8 @@ class RuleEngine:
         tgt_val = (
             new_state.attributes.get(attr) if hasattr(new_state, "attributes") else None
         )
+        if tgt_val is None:
+            return False, None  # no value to compare: hold, like fixed numeric
         if self._attr_values_match(attr, value, tgt_val):
             return False, None
         return True, None
@@ -3640,7 +3652,7 @@ def _never_reached(domain: str, state: str) -> bool:
     return state in NEVER_REACHED_STATES.get(domain, ())
 
 
-def _value_is_on(value: Any) -> bool:
+def _value_is_on(value: Any, on_words: frozenset[str] = FOLLOW_ON_STATES) -> bool:
     """Reduce an arbitrary LIVE source value to on/off for dynamic_state.
 
     Called when dynamic_state reads a source ATTRIBUTE, or a source STATE whose
@@ -3657,6 +3669,8 @@ def _value_is_on(value: Any) -> bool:
                            the state path (not-in-FOLLOW_ON_STATES = off), NOT a
                            generic non-empty-truthy.
       4. other non-None  → Python truthiness (e.g. a non-empty list/tuple).
+    on_words: the on-ish set for strings; the source ATTRIBUTE path passes
+    FOLLOW_ATTRIBUTE_ON_STATES (adds running words such as hvac_action heating).
     """
     if isinstance(value, bool):
         return value
@@ -3668,12 +3682,12 @@ def _value_is_on(value: Any) -> bool:
         try:
             f = float(s)
         except ValueError:
-            return s in FOLLOW_ON_STATES
+            return s in on_words
         # A numeric string that parsed to nan/inf falls through to the on-ish
         # check (so a literal "nan"/"inf" is not on unless it is in FOLLOW_ON_STATES,
         # which it is not) rather than reading as on.
         if not math.isfinite(f):
-            return s in FOLLOW_ON_STATES
+            return s in on_words
         return f != 0
     return bool(value)
 

@@ -318,3 +318,317 @@ def test_normalize_kelvin_float_strings():
     assert _normalize_kelvin("inf") is None
     assert _normalize_kelvin(float("inf")) is None
     assert _normalize_kelvin("nan") is None
+
+
+# ------------------------------------------------------- 0.6.0 follow-up: values
+
+
+async def test_dynamic_brightness_missing_target_attr_holds(hass: HomeAssistant):
+    """DA-4: an ON light with no brightness attribute holds silently (like fixed
+    numeric) — no command per tick; once it publishes a different value, one call.
+    Pre-fix the None compared unequal and every tick re-sent."""
+    calls = async_mock_service(hass, "light", "turn_on")
+    skips = await _skips(hass)
+    hass.states.async_set("input_number.level", "128")
+    hass.states.async_set("light.lamp", "on")  # on, no brightness
+    engine = _engine(hass, _attr_config("brightness", "light.lamp"))
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        hass.states.async_set("light.lamp", "on", {"friendly_name": "Lamp"})
+        await hass.async_block_till_done()
+        assert calls == []
+        assert skips == []
+        hass.states.async_set("light.lamp", "on", {"brightness": 50})
+        await hass.async_block_till_done()
+        assert [c.data["brightness"] for c in calls] == [128]
+    finally:
+        await engine.async_unload()
+
+
+async def test_dynamic_rgb_missing_target_attr_holds(hass: HomeAssistant):
+    """DA-4: an ON light with no rgb_color (e.g. in colour-temp mode) holds silently."""
+    calls = async_mock_service(hass, "light", "turn_on")
+    skips = await _skips(hass)
+    hass.states.async_set("sensor.colour", "x", {"rgb": [255, 0, 0]})
+    hass.states.async_set("light.strip", "on")  # on, no rgb_color
+    engine = _engine(
+        hass,
+        _attr_config(
+            "rgb_color",
+            "light.strip",
+            source="sensor.colour",
+            source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE,
+            source_attribute="rgb",
+        ),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert calls == []
+        assert skips == []
+        hass.states.async_set("light.strip", "on", {"rgb_color": [0, 255, 0]})
+        await hass.async_block_till_done()
+        assert [tuple(c.data["rgb_color"]) for c in calls] == [(255, 0, 0)]
+    finally:
+        await engine.async_unload()
+
+
+@pytest.mark.parametrize("offline", ["unavailable", "unknown"])
+async def test_dynamic_colour_unavailable_light_skips(hass: HomeAssistant, offline):
+    """DA-9: a Follow colour rule on an offline light skips light_unavailable, the
+    same as a fixed colour rule (BEHAVIOR 'color rule only'). Pre-fix: silent."""
+    calls = async_mock_service(hass, "light", "turn_on")
+    skips = await _skips(hass)
+    hass.states.async_set("sensor.colour", "x", {"rgb": [255, 0, 0]})
+    hass.states.async_set("light.strip", offline)
+    engine = _engine(
+        hass,
+        _attr_config(
+            "rgb_color",
+            "light.strip",
+            source="sensor.colour",
+            source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE,
+            source_attribute="rgb",
+        ),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert calls == []
+        assert skips == ["light_unavailable"]
+        assert engine.target_compliance() == {"light.strip": None}
+    finally:
+        await engine.async_unload()
+
+
+async def test_dynamic_numeric_unavailable_target_stays_silent(hass: HomeAssistant):
+    """DA-9 control: a Follow numeric rule on an offline light stays silent."""
+    calls = async_mock_service(hass, "light", "turn_on")
+    skips = await _skips(hass)
+    hass.states.async_set("input_number.level", "128")
+    hass.states.async_set("light.lamp", "unavailable")
+    engine = _engine(hass, _attr_config("brightness", "light.lamp"))
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert calls == []
+        assert skips == []
+    finally:
+        await engine.async_unload()
+
+
+@pytest.mark.parametrize(
+    ("attribute", "target", "service", "target_state"),
+    [
+        ("volume_level", "media_player.tv", "media_player.volume_set", "on"),
+        ("temperature", "climate.living", "climate.set_temperature", "heat"),
+    ],
+)
+@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "playing"])
+async def test_unusable_float_source_holds(
+    hass: HomeAssistant, attribute, target, service, target_state, bad
+):
+    """DA-7: volume_level / temperature with a non-numeric / inf / nan source hold
+    quietly like the int attrs; a forced run skips source_value_unavailable.
+    Pre-fix the raw string was sent (HA rejects it → ERROR after 3)."""
+    domain, name = service.split(".")
+    calls = async_mock_service(hass, domain, name)
+    skips = await _skips(hass)
+    hass.states.async_set("input_text.level", bad)
+    hass.states.async_set(target, target_state, {attribute: 0.2})
+    engine = _engine(hass, _attr_config(attribute, target, source="input_text.level"))
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert calls == []
+        assert engine.attribute_desired_value() is None
+        await engine.async_test_enforce()
+        await hass.async_block_till_done()
+        assert calls == []
+        assert skips == ["source_value_unavailable"]
+    finally:
+        await engine.async_unload()
+
+
+@pytest.mark.parametrize(
+    ("source_state", "attrs"),
+    [
+        ("red", {}),  # State text: never a colour
+        ("255,0,0", {}),
+        ("x", {"rgb": [255, 0]}),  # wrong shape
+        ("x", {"rgb": [0.5, 0.5]}),
+        ("x", {"rgb": "red"}),
+    ],
+)
+async def test_unusable_rgb_source_holds(hass: HomeAssistant, source_state, attrs):
+    """DA-8: a Follow rgb_color rule whose source value is not a 3-number colour
+    holds quietly; a forced run skips source_value_unavailable. Pre-fix the raw
+    value was sent and failed the real light schema."""
+    calls = async_mock_service(hass, "light", "turn_on", schema=LIGHT_SCHEMA)
+    skips = await _skips(hass)
+    hass.states.async_set("sensor.colour", source_state, attrs)
+    hass.states.async_set("light.strip", "on", {"rgb_color": [0, 255, 0]})
+    overrides = (
+        {"source_value_from": SOURCE_VALUE_FROM_ATTRIBUTE, "source_attribute": "rgb"}
+        if attrs
+        else {}
+    )
+    engine = _engine(
+        hass,
+        _attr_config("rgb_color", "light.strip", source="sensor.colour", **overrides),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert calls == []
+        assert engine.attribute_desired_value() is None
+        await engine.async_test_enforce()
+        await hass.async_block_till_done()
+        assert calls == []
+        assert skips == ["source_value_unavailable"]
+        assert engine.current_status() != STATUS_ENFORCING
+    finally:
+        await engine.async_unload()
+
+
+async def test_rgb_source_normalised_passes_real_schema(hass: HomeAssistant):
+    """DA-8: a usable rgb source (list of floats) is normalised once and sent as
+    ints the real light schema accepts."""
+    calls = async_mock_service(hass, "light", "turn_on", schema=LIGHT_SCHEMA)
+    hass.states.async_set("sensor.colour", "x", {"rgb": [255.0, 0.0, 0.0]})
+    hass.states.async_set("light.strip", "on", {"rgb_color": [0, 255, 0]})
+    engine = _engine(
+        hass,
+        _attr_config(
+            "rgb_color",
+            "light.strip",
+            source="sensor.colour",
+            source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE,
+            source_attribute="rgb",
+        ),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert [tuple(c.data["rgb_color"]) for c in calls] == [(255, 0, 0)]
+    finally:
+        await engine.async_unload()
+
+
+@pytest.mark.parametrize(
+    "action", ["heating", "cooling", "drying", "fan", "preheating", "defrosting"]
+)
+async def test_follow_hvac_action_attribute_running_is_on(hass: HomeAssistant, action):
+    """S9: a source ATTRIBUTE word for an actively-running device (hvac_action
+    heating/…) is ON; idle turns the target back OFF. Pre-fix every one read OFF."""
+    on = async_mock_service(hass, "switch", "turn_on")
+    off = async_mock_service(hass, "switch", "turn_off")
+    hass.states.async_set("climate.living", "heat", {"hvac_action": action})
+    hass.states.async_set("switch.pump", "off")
+    engine = _engine(
+        hass,
+        _config(
+            source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE,
+            source_attribute="hvac_action",
+        ),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert [c.data["entity_id"] for c in on] == ["switch.pump"]
+        hass.states.async_set("switch.pump", "on")
+        hass.states.async_set("climate.living", "heat", {"hvac_action": "idle"})
+        await hass.async_block_till_done()
+        assert [c.data["entity_id"] for c in off] == ["switch.pump"]
+    finally:
+        await engine.async_unload()
+
+
+async def test_follow_state_path_running_word_unchanged(hass: HomeAssistant):
+    """S9 scope: the source STATE path keeps FOLLOW_ON_STATES — a sensor STATE
+    'heating' still reads OFF (the extra words are attribute-only)."""
+    on = async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "switch", "turn_off")
+    hass.states.async_set("sensor.mode", "heating")
+    hass.states.async_set("switch.pump", "off")
+    engine = _engine(hass, _config(source_entity="sensor.mode"))
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        assert engine.follow_desired_on() is False
+        assert on == []
+    finally:
+        await engine.async_unload()
+
+
+_FAILED = {"outcome": "failed", "reason": "service_call_failed", "error": "boom"}
+
+
+@pytest.mark.parametrize("suppressed", [False, True])
+async def test_latched_outcome_kept_while_follow_source_offline(
+    hass: HomeAssistant, suppressed
+):
+    """S8 (dynamic_state): a failed target outcome is not reset to ok while the
+    source is offline (target not judged); it clears once the source is back and
+    the target matches. Covers the not-triggered and the suppressed paths."""
+    async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "switch", "turn_off")
+    hass.states.async_set("binary_sensor.motion", "on")
+    hass.states.async_set("switch.pump", "on")
+    engine = _engine(hass, _config(source_entity="binary_sensor.motion"))
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        if suppressed:
+            engine.state.suppressed_until = dt_util.now() + timedelta(hours=1)
+        engine.state.target_outcomes["switch.pump"] = {
+            **_FAILED,
+            "at": dt_util.now(),
+        }
+        hass.states.async_set("binary_sensor.motion", "unavailable")
+        await hass.async_block_till_done()
+        hass.states.async_set("switch.pump", "on", {"tick": 1})
+        await hass.async_block_till_done()
+        assert engine.state.target_outcomes["switch.pump"]["outcome"] == "failed"
+        hass.states.async_set("binary_sensor.motion", "on")
+        await hass.async_block_till_done()
+        hass.states.async_set("switch.pump", "on", {"tick": 2})
+        await hass.async_block_till_done()
+        assert engine.state.target_outcomes["switch.pump"]["outcome"] == "ok"
+    finally:
+        await engine.async_unload()
+
+
+async def test_latched_outcome_kept_while_attribute_source_missing(
+    hass: HomeAssistant,
+):
+    """S8 (dynamic_attribute): source value missing → the failed outcome stays;
+    back and matching → clears to ok."""
+    async_mock_service(hass, "light", "turn_on")
+    hass.states.async_set("sensor.level", "x", {"lvl": 128})
+    hass.states.async_set("light.lamp", "on", {"brightness": 128})
+    engine = _engine(
+        hass,
+        _attr_config(
+            "brightness",
+            "light.lamp",
+            source="sensor.level",
+            source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE,
+            source_attribute="lvl",
+        ),
+    )
+    await engine.async_setup()
+    try:
+        await _end_grace(hass)
+        engine.state.target_outcomes["light.lamp"] = {**_FAILED, "at": dt_util.now()}
+        hass.states.async_set("sensor.level", "x", {})
+        await hass.async_block_till_done()
+        hass.states.async_set("light.lamp", "on", {"brightness": 128, "tick": 1})
+        await hass.async_block_till_done()
+        assert engine.state.target_outcomes["light.lamp"]["outcome"] == "failed"
+        hass.states.async_set("sensor.level", "x", {"lvl": 128})
+        await hass.async_block_till_done()
+        assert engine.state.target_outcomes["light.lamp"]["outcome"] == "ok"
+    finally:
+        await engine.async_unload()

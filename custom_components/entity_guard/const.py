@@ -420,6 +420,18 @@ FOLLOW_ON_STATES = frozenset(
     }
 )
 
+# Follow source ATTRIBUTE only: words for an actively-running device (climate
+# hvac_action heating/cooling/...) also count as on; idle/off stay off. The source
+# STATE path and target checks keep FOLLOW_ON_STATES.
+FOLLOW_ATTRIBUTE_ON_STATES = FOLLOW_ON_STATES | {
+    "heating",
+    "cooling",
+    "drying",
+    "fan",
+    "preheating",
+    "defrosting",
+}
+
 # States explicitly forbidden as trigger or target — entity is offline / state is undefined.
 FORBIDDEN_STATES = frozenset({"unavailable", "unknown", "none", ""})
 
