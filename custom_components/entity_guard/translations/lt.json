@@ -584,7 +584,7 @@
       "loop_detected": "Taisyklė aptiko taikymo ciklą",
       "verified": "Taisyklė patvirtino, kad tikslas pasiekė norimą būseną",
       "unreachable": "Taisyklė nepajėgė priversti tikslą pasiekti norimos būsenos",
-      "cancelled": "Taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinis tapo nepasiekiamas)",
+      "cancelled": "Taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė tapo nepasiekiami)",
       "suppressed": "Taisyklė nuslopinta rankiniu būdu (paslauga, kortelė arba avarinis stabdymas)"
     }
   },
@@ -640,8 +640,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinis tapo nepasiekiamas)",
-      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar sekamas šaltinis tapo nepasiekiamas).",
+      "name": "Entity Guard: taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė tapo nepasiekiami)",
+      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar šaltinio esybė tapo nepasiekiami).",
       "fields": {
         "config_entry_id": {
           "name": "Taisyklė (palikite tuščią bet kuriai taisyklei)",
