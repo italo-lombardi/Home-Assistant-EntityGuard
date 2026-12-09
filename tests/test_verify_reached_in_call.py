@@ -573,3 +573,131 @@ async def test_failed_call_releases_pre_arm_silently(harness):
     assert harness.events[EVENT_VERIFIED] == []
     assert harness.events[EVENT_CANCELLED] == []
     assert _status(harness) == "conditional"
+
+
+# ---------------------------------------------------------------------------
+# Review batch: indeterminate follow reach, mid-window paint, grace derive,
+# streak reset, silent-target lapse
+# ---------------------------------------------------------------------------
+
+
+async def test_follow_source_blip_in_call_sets_no_reach(harness):
+    """Follow rule, turn_on in flight, device ignores it; the SOURCE blips
+    offline and the target ticks (still off) during the blip. "Not triggered"
+    there means desired is unknown, not reached → no bit: at the return the
+    target is off with desired on → no VERIFIED, deadline + corrective."""
+    from tests.test_verify_lifecycle import FOLLOW_RULE, SOURCE
+
+    hass = harness.hass
+    hass.states.async_set(SOURCE, "on")
+    hass.states.async_set(TARGET, "off")
+    entered, release = asyncio.Event(), asyncio.Event()
+    _PARKED.append(release)
+
+    async def _turn_on(call: ServiceCall) -> None:
+        harness.calls.append(call)
+        if len(harness.calls) > 1:
+            hass.states.async_set(TARGET, "on")
+            return
+        hass.states.async_set(SOURCE, "unavailable")
+        hass.states.async_set(TARGET, "off", {"brightness": 0})  # tick, still off
+        hass.states.async_set(SOURCE, "on")
+        entered.set()
+        await release.wait()
+
+    hass.services.async_register("light", "turn_on", _turn_on)
+    await harness.setup(**FOLLOW_RULE)
+    order = _Order(hass)
+    press = hass.async_create_task(
+        hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": harness.test_enforce_button},
+            blocking=True,
+        )
+    )
+    await asyncio.wait_for(entered.wait(), BOUND)
+    await _yield()
+    release.set()
+    await asyncio.wait_for(press, BOUND)
+    await harness.settle()
+
+    assert order.names == [EVENT_ENFORCED]  # no false VERIFIED at the return
+    assert TARGET in harness.engine._pending_verifications  # deadline armed
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+    assert len(harness.calls) == 2  # corrective
+    assert [v["attempts"] for v in harness.events[EVENT_VERIFIED]] == [2]
+
+
+async def test_target_event_after_return_keeps_verifying_not_conditional(harness):
+    """Forced press, conditions unmet, deaf target: after the return the
+    cycle is VERIFYING (deadline armed); a target attribute event then runs
+    async_evaluate's flags-unmet branch → still VERIFYING, not CONDITIONAL."""
+    slow = await _setup(harness, flag="on", in_call=None)
+    press = await _press(harness, slow)
+    await _release(harness, slow, press)
+    assert _status(harness) == "verifying"
+    assert TARGET in harness.engine._pending_verifications
+
+    harness.hass.states.async_set(TARGET, "on", {**MEMBERS, "brightness": 42})
+    await harness.settle()
+    assert _status(harness) == "verifying"
+
+
+async def test_derive_mid_call_during_grace_reads_enforcing(harness):
+    """A real derive mid-call inside the startup grace (a suppress lands while
+    the forced call is parked) → ENFORCING: the in-flight rank outranks
+    STARTING (and SUPPRESSED)."""
+    hass = harness.hass
+    hass.states.async_set(FLAG, "on")
+    hass.states.async_set("light.dead", "unavailable")
+    _group(hass, "off")
+    slow = _Slow(harness, in_call=None)
+    await harness.setup(flags=[{"entity": FLAG, "match_state": "off"}])
+    assert _status(harness) == "starting"
+    seen = _status_recorder(harness)
+    press = await _press(harness, slow)
+    # A suppress lands while the call is parked: its derive runs mid-call. Not
+    # _suppress(): its settle would wait out the parked call.
+    await hass.services.async_call(
+        "entity_guard",
+        "suppress",
+        {"rule_id": "verify-lifecycle-uuid", "duration_minutes": 5},
+        blocking=True,
+    )
+    await _yield()
+    assert seen[-1] == "enforcing"
+    assert set(_from_press(seen)) == {"enforcing"}
+    await _release(harness, slow, press)
+
+
+async def test_in_call_target_report_resets_self_heal_streak(harness):
+    """A real target state event mid-call clears the self-heal streak (the
+    target moved, so it is reachable), same as the post-call event path."""
+    slow = await _setup(harness, flag="on", in_call=None)
+    press = await _press(harness, slow)
+    harness.engine._consecutive_exhaustions[TARGET] = 2  # seeded streak
+    harness.hass.states.async_set(TARGET, "on", {**MEMBERS, "brightness": 3})
+    await _yield()
+    assert TARGET not in harness.engine._consecutive_exhaustions
+    await _release(harness, slow, press)
+
+
+async def test_automatic_lapse_in_call_silent_target_cancelled_at_return(harness):
+    """Automatic cycle, the condition lapses in-call, target silent →
+    cancelled(flags_unmet) right after ENFORCED at the return, not at the
+    deadline; no corrective."""
+
+    def _lapse(h) -> None:
+        h.states.async_set(FLAG, "on")
+
+    slow = await _setup(harness, flag="off", in_call=_lapse)
+    order = _Order(harness.hass)
+    await _auto_enforce(harness, slow)
+    await _release(harness, slow)
+
+    assert order.names == [EVENT_ENFORCED, EVENT_CANCELLED]  # before any advance
+    assert order.seen[1][1]["reason"] == "flags_unmet"
+    assert harness.engine._pending_verifications == {}
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+    assert len(harness.calls) == 1

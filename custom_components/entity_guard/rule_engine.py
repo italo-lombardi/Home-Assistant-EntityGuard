@@ -349,6 +349,7 @@ class RuleEngine:
         self._verify_sent.clear()
         self._forced_verifications.clear()
         self._in_call.clear()
+        self._in_flight.clear()
         self._consecutive_exhaustions.clear()
 
         for task in list(self._pending_eval_tasks.values()):
@@ -1452,7 +1453,11 @@ class RuleEngine:
         """Note a target event while its initial command is in flight.
 
         Sets the sticky reached bit when the target reports desired (online, not
-        in transit, not triggered). Judges nothing: drop reasons are read at the
+        in transit, not triggered) AND that judgement is determinate: a follow
+        rule whose source is offline reads "not triggered" because desired is
+        unknown, not because the target reached it, so it sets no bit (else a
+        source blip mid-call would VERIFY a target that never moved). Judges
+        nothing else: drop reasons are read at the
         call's return on live state (BEHAVIOR §4 order), so obey-then-disable
         still ends cancelled(disabled). The bit only keeps an in-call ACK that a
         later move (e.g. an automation re-light) overwrote — that move is not
@@ -1465,6 +1470,10 @@ class RuleEngine:
             new_state is not None
             and new_state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
             and self._target_transit_cap(entity_id, new_state) is None
+            and not (
+                self._config.mode == MODE_DYNAMIC_STATE
+                and self._follow_desired_on() is None
+            )
             and not self._trigger_decision(entity_id, new_state)[0]
         ):
             self._in_call[entity_id] = True

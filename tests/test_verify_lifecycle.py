@@ -1322,11 +1322,12 @@ async def test_reported_attempts_cleared_by_drop_next_cycle_starts_at_1(
     assert harness.engine._verify_sent == {}
 
 
-async def test_in_call_drop_clears_reported_attempts(harness):
-    """In-call drop: the rule's flag lapses during the await, THEN the device
-    obeys → the in-call ACK is recorded as reached-but-dropped and emitted at
-    the call's return → cancelled(flags_unmet), and the cycle's reported
-    counter is gone at once."""
+@pytest.mark.parametrize("lapse_first", [True, False], ids=["lapse-obey", "obey-lapse"])
+async def test_in_call_drop_clears_reported_attempts(harness, lapse_first):
+    """In-call drop: the rule's flag lapses during the await and the device
+    obeys, in either order → judged at the call's return on live state, the
+    drop reason outranks the reach → cancelled(flags_unmet), and the cycle's
+    reported counter is gone at once."""
     hass = harness.hass
     hass.states.async_set(FLAG, "on")
     hass.states.async_set(TARGET, "off")
@@ -1335,8 +1336,10 @@ async def test_in_call_drop_clears_reported_attempts(harness):
 
     async def _obey_and_drop_flag(call: ServiceCall) -> None:
         harness.calls.append(call)
-        hass.states.async_set(FLAG, "off")
+        if lapse_first:
+            hass.states.async_set(FLAG, "off")
         hass.states.async_set(TARGET, "off")
+        hass.states.async_set(FLAG, "off")
 
     hass.services.async_register("light", "turn_off", _obey_and_drop_flag)
     await _set(harness, TARGET, "on")
