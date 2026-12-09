@@ -193,13 +193,15 @@ async def test_foreign_domain_target_is_skipped(
 @pytest.mark.parametrize(("target", "attr", "svc"), FOREIGN)
 @pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
 async def test_foreign_domain_repair_only_for_unmapped_domain(
-    hass: HomeAssistant, target, attr, svc, mode
+    hass: HomeAssistant, engines, target, attr, svc, mode
 ):
     """A legacy attribute rule on a domain Entity Guard DOES drive (brightness on a
     fan, volume_level on a climate) only skips: no "can't control the fan domain"
     repair card. group.* (in neither service map) still raises it."""
     hass.services.async_register(*svc, AsyncMock())
-    engine, skipped, _ = _attr_engine(hass, mode, target, attr, "0.5", ("gt", 0.1))
+    engine, skipped, _ = _attr_engine(
+        hass, engines, mode, target, attr, "0.5", ("gt", 0.1)
+    )
     hass.states.async_set(target, "on", {attr: 0.9})
 
     await engine.async_evaluate(target, hass.states.get(target))
@@ -220,11 +222,11 @@ async def test_foreign_domain_repair_only_for_unmapped_domain(
 @pytest.mark.parametrize(("target", "attr", "svc"), FOREIGN)
 @pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
 async def test_foreign_domain_target_compliance_is_null(
-    hass: HomeAssistant, target, attr, svc, mode
+    hass: HomeAssistant, engines, target, attr, svc, mode
 ):
     """The rule can never drive this target, so it is not judged: null, not a
     ⚠ that no enforce can ever clear."""
-    engine, _, _ = _attr_engine(hass, mode, target, attr, "0.5", ("gt", 0.1))
+    engine, _, _ = _attr_engine(hass, engines, mode, target, attr, "0.5", ("gt", 0.1))
     hass.states.async_set(target, "on", {attr: 0.9})
 
     assert engine.target_compliance() == {target: None}
@@ -237,14 +239,20 @@ UNPARSABLE = ["abc", 10**400]
 
 @pytest.mark.parametrize("bad", UNPARSABLE)
 async def test_fixed_numeric_trigger_holds_on_unparsable_target_value(
-    hass: HomeAssistant, bad
+    hass: HomeAssistant, engines, bad
 ):
     """fixed_attribute numeric trigger: unparsable target value → hold (no call,
     no skip), never an exception out of async_evaluate."""
     light = AsyncMock()
     hass.services.async_register("light", "turn_on", light)
     engine, skipped, enforced = _attr_engine(
-        hass, MODE_FIXED_ATTRIBUTE, "light.lamp", "brightness", "0.5", ("gt", 0.1)
+        hass,
+        engines,
+        MODE_FIXED_ATTRIBUTE,
+        "light.lamp",
+        "brightness",
+        "0.5",
+        ("gt", 0.1),
     )
     hass.states.async_set("light.lamp", "on", {"brightness": bad})
 
@@ -258,14 +266,20 @@ async def test_fixed_numeric_trigger_holds_on_unparsable_target_value(
 
 @pytest.mark.parametrize("bad", UNPARSABLE)
 async def test_follow_attribute_enforces_on_unparsable_target_value(
-    hass: HomeAssistant, bad
+    hass: HomeAssistant, engines, bad
 ):
     """dynamic_attribute: an unparsable target value never equals the source
     value (string compare), so the rule enforces — no exception."""
     light = AsyncMock()
     hass.services.async_register("light", "turn_on", light)
     engine, skipped, enforced = _attr_engine(
-        hass, MODE_DYNAMIC_ATTRIBUTE, "light.lamp", "brightness", "50", ("gt", 0.1)
+        hass,
+        engines,
+        MODE_DYNAMIC_ATTRIBUTE,
+        "light.lamp",
+        "brightness",
+        "50",
+        ("gt", 0.1),
     )
     hass.states.async_set("light.lamp", "on", {"brightness": bad})
 
@@ -277,9 +291,17 @@ async def test_follow_attribute_enforces_on_unparsable_target_value(
     assert len(enforced) == 1
 
 
-def test_attr_values_match_huge_int_falls_back_to_string_compare(hass: HomeAssistant):
+async def test_attr_values_match_huge_int_falls_back_to_string_compare(
+    hass: HomeAssistant, engines
+):
     engine, _, _ = _attr_engine(
-        hass, MODE_DYNAMIC_ATTRIBUTE, "light.lamp", "brightness", "50", ("gt", 0.1)
+        hass,
+        engines,
+        MODE_DYNAMIC_ATTRIBUTE,
+        "light.lamp",
+        "brightness",
+        "50",
+        ("gt", 0.1),
     )
     assert engine._attr_values_match("brightness", 10**400, 10**400) is True
     assert engine._attr_values_match("brightness", 50, 10**400) is False
@@ -289,10 +311,10 @@ def test_attr_values_match_huge_int_falls_back_to_string_compare(hass: HomeAssis
 @pytest.mark.parametrize("bad", UNPARSABLE)
 @pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
 async def test_target_compliance_null_on_unparsable_target_value(
-    hass: HomeAssistant, bad, mode
+    hass: HomeAssistant, engines, bad, mode
 ):
     engine, _, _ = _attr_engine(
-        hass, mode, "light.lamp", "brightness", "50", ("gt", 0.1)
+        hass, engines, mode, "light.lamp", "brightness", "50", ("gt", 0.1)
     )
     hass.states.async_set("light.lamp", "on", {"brightness": bad})
 
