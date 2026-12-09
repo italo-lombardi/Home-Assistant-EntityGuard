@@ -363,3 +363,36 @@ async def test_sticky_error_outranks_verifying_in_call(harness):
     press = await _press(harness, slow)
     assert seen == ["enforcing", "error"]  # in-call: error, not verifying
     await _release(harness, slow, press)
+
+
+async def test_member_event_mid_verify_never_repaints_conditional(harness):
+    """Deaf call, conditions unmet: a target event while the pre-armed verify
+    is pending runs async_evaluate's flags-unmet branch; it must keep VERIFYING
+    (not paint CONDITIONAL) until the cycle resolves."""
+    slow = await _setup(harness, flag="on", ack=False)
+    seen = _status_recorder(harness)
+    press = await _press(harness, slow)
+    assert seen[-1] == "verifying"
+    start = seen.index("enforcing")  # skip the pre-press idle paint
+
+    harness.hass.states.async_set(
+        TARGET, "on", {**MEMBERS, "brightness": 99}
+    )  # attr event
+    await _yield()
+    assert "conditional" not in seen[start:]
+    assert seen[-1] == "verifying"
+    await _release(harness, slow, press)
+
+
+async def test_no_verifying_after_verified_on_in_call_ack(harness):
+    """ACK mid-call resolves VERIFIED; from then on the card never shows
+    verifying again (the late-verify flicker), only the idle status."""
+    slow = await _setup(harness, flag="on")
+    seen = _status_recorder(harness)
+    press = await _press(harness, slow)
+    assert len(harness.events[EVENT_VERIFIED]) == 1
+    at_verified = len(seen)
+    await _release(harness, slow, press)
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+    assert "verifying" not in seen[at_verified:]
+    assert _status(harness) == "conditional"

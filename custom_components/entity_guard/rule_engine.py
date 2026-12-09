@@ -692,8 +692,16 @@ class RuleEngine:
             prev_status = self._current_status
             # Literal CONDITIONAL kept (unmet conditions cancel the pending below,
             # so a derive would read the about-to-be-cancelled PENDING); only a
-            # sticky ERROR outranks it (F-011 / P-009).
-            self._set_status(STATUS_ERROR if self._in_error() else STATUS_CONDITIONAL)
+            # sticky ERROR outranks it (F-011 / P-009). A pending verify
+            # (VERIFYING) outranks CONDITIONAL too, matching _derive_idle_status:
+            # a manual force bypasses the conditions, so a target/member event
+            # landing mid-verify must not repaint "waiting on conditions".
+            if self._in_error():
+                self._set_status(STATUS_ERROR)
+            elif self._pending_verifications:
+                self._set_status(STATUS_VERIFYING)
+            else:
+                self._set_status(STATUS_CONDITIONAL)
             # A flag entity OR a dynamic-mode source changed but overall status
             # stayed CONDITIONAL: _set_status dedupes the broadcast, so the status
             # sensor's extra_state_attributes (flags[].current, follow_desired_on,
