@@ -331,9 +331,16 @@ _OFF_VOCAB = {
         r"\busa en su lugar\b",
         r"\bElimínala y vuelve\b",
         r"(?i)\bdestino",  # target is "objetivo" everywhere else
+        r"(?i)suspend",  # suppress is "suprimir"/"suprimida" everywhere else
+        r"anadir",  # accent: "añadir"
     ),
     "ru.json": (r"(?i)объект",),
-    "tr.json": (r"(?i)zorunlu tut",),
+    "tr.json": (
+        r"(?i)zorunlu tut",
+        r"(?i)ask.ya",
+    ),  # "askiya alinir"; suppress is "bastirmak"
+    "hu.json": (r"(?i)felfüggeszt",),  # suppress is "elnyom"
+    "el.json": (r"(?i)αναστέλλ",),  # suppress is "καταστέλλ"
 }
 
 
