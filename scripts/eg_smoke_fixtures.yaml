@@ -25,6 +25,9 @@ input_boolean:
     name: EG Smoke Slow State
   eg_smoke_second_state:
     name: EG Smoke Second State
+  # Backing state for the slow-ack switch (in-call-ACK leg).
+  eg_smoke_slow_ack_state:
+    name: EG Smoke Slow Ack State
 
 input_number:
   # Current-temperature source for the generic_thermostat.
@@ -163,6 +166,23 @@ template:
           - service: input_boolean.turn_off
             target:
               entity_id: input_boolean.eg_smoke_slow_state
+      # SLOW-ACK TARGET for the in-call-ACK leg (smoke_slow_ack_force.py):
+      # turn_off flips the state FIRST, then holds the blocking call ~8 s, so
+      # the target reports desired while Entity Guard's service call is still
+      # in flight (the prod shape: a light group waiting on slow members).
+      # turn_on is fast (stands in for the user's re-light automation).
+      - name: EG Smoke Slow Ack
+        unique_id: eg_smoke_slow_ack
+        state: "{{ is_state('input_boolean.eg_smoke_slow_ack_state', 'on') }}"
+        turn_on:
+          - service: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.eg_smoke_slow_ack_state
+        turn_off:
+          - service: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.eg_smoke_slow_ack_state
+          - delay: "00:00:08"
       # Queued behind EG Smoke Slow: must NOT be commanded after panic_stop.
       - name: EG Smoke Second
         unique_id: eg_smoke_second
