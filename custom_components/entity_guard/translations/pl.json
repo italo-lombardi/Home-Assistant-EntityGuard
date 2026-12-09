@@ -439,7 +439,7 @@
         "name": "Aktywna"
       },
       "in_cooldown": {
-        "name": "W trakcie odnowienia"
+        "name": "W czasie odnowienia"
       },
       "pending": {
         "name": "Oczekujące"
@@ -466,7 +466,7 @@
           "master_disabled": "Master wyłączony",
           "suppressed": "Wstrzymana",
           "enforcing": "Wymusza",
-          "cooldown": "Odnowienie",
+          "cooldown": "Czas odnowienia",
           "armed": "Uzbrojona",
           "conditional": "Oczekuje na warunki",
           "starting": "Uruchamianie",
@@ -490,10 +490,10 @@
         "name": "Pominięcia łącznie"
       },
       "cooldown_remaining": {
-        "name": "Pozostałe odnowienie"
+        "name": "Pozostały czas odnowienia"
       },
       "cooldown_ends": {
-        "name": "Koniec odnowienia"
+        "name": "Koniec czasu odnowienia"
       },
       "safety_status": {
         "name": "Status bezpieczeństwa",
@@ -542,7 +542,7 @@
     },
     "button": {
       "reset": {
-        "name": "Resetuj odnowienia"
+        "name": "Resetuj czasy odnowienia"
       },
       "test_enforce": {
         "name": "Testuj wymuszenie"

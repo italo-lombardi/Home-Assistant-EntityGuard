@@ -53,7 +53,7 @@
           "add_flags": "Cochez pour exiger des conditions supplémentaires (par ex. n'appliquer que lorsque personne n'est à la maison, uniquement après le coucher du soleil). Laissez décoché pour appliquer à chaque déclenchement.",
           "custom_rate_limit": "La protection anti-boucle supprime automatiquement la règle si elle se déclenche plus de 10 fois par minute (par défaut). Laissez décoché pour utiliser la valeur par défaut. Cochez pour définir votre propre nombre, ou pour désactiver totalement la protection anti-boucle dans un écran ultérieur.",
           "add_debounce": "Cochez pour ajouter un temps de récupération après chaque application : une fois que la règle a appliqué une cible, elle retient les applications suivantes sur cette cible pendant la durée définie sur un écran ultérieur, puis revérifie la cible une fois à la fin de la fenêtre. Cela ne retarde pas la première application ; utilisez plutôt le délai. Laissez décoché pour agir à chaque changement.",
-          "verify_enabled": "Cochez pour confirmer que la cible a réellement atteint l'état souhaité après l'application. La règle surveille le propre changement d'état de l'appareil (généralement en une seconde) et continue de réappliquer jusqu'à ce qu'il soit atteint si la commande a été acceptée mais que rien n'a changé ; un délai limite de quelques secondes sert de filet de sécurité pour un appareil silencieux. Une cible qui ne se rétablit jamais est automatiquement suspendue par la protection anti-boucle, puis réessayée. Affiché uniquement pour les règles en mode État."
+          "verify_enabled": "Cochez pour confirmer que la cible a réellement atteint l'état souhaité après l'application. La règle surveille le propre changement d'état de l'appareil (généralement en une seconde) et continue de réappliquer jusqu'à ce qu'il soit atteint si la commande a été acceptée mais que rien n'a changé ; un délai limite de quelques secondes sert de filet de sécurité pour un appareil silencieux. Une cible qui ne se rétablit jamais est automatiquement supprimée par la protection anti-boucle, puis réessayée. Affiché uniquement pour les règles en mode État."
         }
       },
       "flags": {
@@ -253,7 +253,7 @@
           "debounce_seconds": "Fenêtre en secondes. Min 0, max 86400 (24 h).",
           "rate_limit_enabled": "Cochez pour conserver la protection anti-boucle activée (recommandé). Décochez pour la désactiver pour cette règle — les boucles incontrôlées ne seront pas arrêtées automatiquement.",
           "max_enforcements_per_minute": "Combien d'applications par minute sont autorisées avant que la règle ne s'auto-supprime pendant 15 minutes. Min 1, max 600. Ignoré si la protection anti-boucle est décochée ci-dessus.",
-          "verify_enabled": "Cochez pour confirmer que la cible a réellement atteint l'état souhaité après l'application. La règle surveille le propre changement d'état de l'appareil (généralement en une seconde) et continue de réappliquer jusqu'à ce qu'il soit atteint si la commande a été acceptée mais que rien n'a changé ; un délai limite de quelques secondes sert de filet de sécurité pour un appareil silencieux. Une cible qui ne se rétablit jamais est automatiquement suspendue par la protection anti-boucle, puis réessayée. Affiché uniquement pour les règles en mode État."
+          "verify_enabled": "Cochez pour confirmer que la cible a réellement atteint l'état souhaité après l'application. La règle surveille le propre changement d'état de l'appareil (généralement en une seconde) et continue de réappliquer jusqu'à ce qu'il soit atteint si la commande a été acceptée mais que rien n'a changé ; un délai limite de quelques secondes sert de filet de sécurité pour un appareil silencieux. Une cible qui ne se rétablit jamais est automatiquement supprimée par la protection anti-boucle, puis réessayée. Affiché uniquement pour les règles en mode État."
         }
       },
       "edit_attribute_params": {
@@ -641,7 +641,7 @@
     },
     "cancelled": {
       "name": "Entity Guard : une règle a abandonné une vérification (une condition a changé)",
-      "description": "Se déclenche lorsqu'une règle abandonne une vérification en cours sans verdict parce qu'une condition externe a changé (la règle a été suspendue, désactivée, l'interrupteur principal a été coupé ou ses conditions ne sont plus remplies).",
+      "description": "Se déclenche lorsqu'une règle abandonne une vérification en cours sans verdict parce qu'une condition externe a changé (la règle a été supprimée, désactivée, l'interrupteur principal a été coupé ou ses conditions ne sont plus remplies).",
       "fields": {
         "config_entry_id": {
           "name": "Règle (laisser vide pour n'importe quelle règle)",

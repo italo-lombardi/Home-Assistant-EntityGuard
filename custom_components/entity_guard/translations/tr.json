@@ -574,7 +574,7 @@
     },
     "target_entity_missing": {
       "title": "\"{rule_name}\" kuralında varlık eksik",
-      "description": "Kuralın kullandığı aşağıdaki varlıklar artık mevcut değil: {missing_entities}. Bir hedef veya kaynak yeniden adlandırılır ya da kaldırılırsa kural geçersiz bir varlığı izlemeye devam eder ve artık durumu zorunlu tutamaz. Bu sorunu gidermek için kuralı güncelleyin veya kaldırın."
+      "description": "Kuralın kullandığı aşağıdaki varlıklar artık mevcut değil: {missing_entities}. Bir hedef veya kaynak yeniden adlandırılır ya da kaldırılırsa kural geçersiz bir varlığı izlemeye devam eder ve artık durumu uygulayamaz. Bu sorunu gidermek için kuralı güncelleyin veya kaldırın."
     }
   },
   "device_automation": {

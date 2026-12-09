@@ -53,7 +53,7 @@
           "add_flags": "Seleziona per richiedere condizioni aggiuntive (es. applicare solo quando nessuno è in casa, solo dopo il tramonto). Lascia deselezionato per applicare ogni volta che il trigger si attiva.",
           "custom_rate_limit": "La protezione anti-loop sopprime automaticamente la regola se si attiva più di 10 volte al minuto (predefinito). Lascia deselezionato per usare il valore predefinito. Seleziona per impostare un valore personalizzato o per disattivare completamente la protezione anti-loop in una schermata successiva.",
           "add_debounce": "Seleziona per aggiungere un cooldown dopo ogni applicazione: quando la regola applica una destinazione, trattiene le ulteriori applicazioni su quella destinazione per il tempo impostato in una schermata successiva e, allo scadere della finestra, ricontrolla la destinazione una volta. Non ritarda la prima applicazione: per questo usa il ritardo. Lascia deselezionato per agire ad ogni cambiamento.",
-          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene sospesa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
+          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene soppressa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
         }
       },
       "flags": {
@@ -253,7 +253,7 @@
           "debounce_seconds": "Finestra in secondi. Min 0, max 86400 (24h).",
           "rate_limit_enabled": "Seleziona per mantenere attiva la protezione anti-loop (consigliato). Deseleziona per disabilitarla per questa regola — i loop incontrollati non verranno fermati automaticamente.",
           "max_enforcements_per_minute": "Quante applicazioni al minuto sono consentite prima che la regola venga auto-soppressa per 15 minuti. Min 1, max 600. Ignorato quando la protezione anti-loop è deselezionata sopra.",
-          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene sospesa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
+          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene soppressa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
         }
       },
       "edit_attribute_params": {
@@ -439,7 +439,7 @@
         "name": "Attiva"
       },
       "in_cooldown": {
-        "name": "In pausa"
+        "name": "In cooldown"
       },
       "pending": {
         "name": "In attesa"
@@ -641,7 +641,7 @@
     },
     "cancelled": {
       "name": "Entity Guard: una regola ha abbandonato un ciclo di verifica (una condizione è cambiata)",
-      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata sospesa, disabilitata, l'interruttore principale è stato spento o le sue condizioni non sono più soddisfatte).",
+      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata soppressa, disabilitata, l'interruttore principale è stato spento o le sue condizioni non sono più soddisfatte).",
       "fields": {
         "config_entry_id": {
           "name": "Regola (lasciare vuoto per qualsiasi regola)",

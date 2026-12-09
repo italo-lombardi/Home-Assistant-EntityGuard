@@ -310,24 +310,39 @@ def test_forbidden_state_mentions_conditions(english: dict[str, str], key: str) 
     )
 
 
-# Per-locale wording that contradicts the file's own canonical term: fr/it name
-# the suppress action "Supprimer"/"Sopprimi" everywhere else (service name,
-# status label, suppressed_until, clear_suppression), and fi names the loop
-# "valvontasilmukka" in the loop_detected label the suppressed description quotes.
+# Per-locale wording that contradicts the file's own canonical term, checked
+# across every value of the locale (regex, case-sensitive):
+# - fr/it name the suppress action "Supprimer"/"Sopprimi" everywhere else
+#   (service name, status label, suppressed_until, clear_suppression).
+# - fi names the loop "valvontasilmukka" in the loop_detected label the
+#   suppressed description quotes.
+# - it/nl call the cooldown "cooldown" (status, remaining, ends, reset button).
+# - pl calls the cooldown "czas odnowienia"; a bare "odnowienie" means renewal.
+# - es addresses the user as "usted" (Elija, Marque, Deje); no tu imperatives.
+# - ru names an entity "сущность"; tr names enforcing "uygulamak".
 _OFF_VOCAB = {
-    "fr.json": ("suspen",),
-    "it.json": ("sospe",),
-    "fi.json": ("pakotussilmuk",),
+    "fr.json": (r"(?i)suspen",),
+    "it.json": (r"(?i)sospe", r"(?i)\bin pausa\b"),
+    "fi.json": (r"(?i)pakotussilmuk",),
+    "nl.json": (r"(?i)afkoel",),
+    "pl.json": (r"(?i)(?<!czas )(?<!czasie )(?<!czasu )(?<!czasy )odnowie",),
+    "es.json": (
+        r"\b(Elige|Marca esta|Configura|Actualiza|Haz)\b",
+        r"\busa en su lugar\b",
+        r"\bElimínala y vuelve\b",
+        r"(?i)\bdestino",  # target is "objetivo" everywhere else
+    ),
+    "ru.json": (r"(?i)объект",),
+    "tr.json": (r"(?i)zorunlu tut",),
 }
 
 
 @pytest.mark.parametrize("name", sorted(_OFF_VOCAB))
-def test_suppressed_trigger_uses_locale_canonical_terms(name: str) -> None:
-    locale = _load(name)
+def test_locale_uses_its_own_canonical_terms(name: str) -> None:
     hits = [
-        (k, term)
-        for k in _SUPPRESSED_KEYS
-        for term in _OFF_VOCAB[name]
-        if term in locale[k].lower()
+        (k, pattern)
+        for k, value in _load(name).items()
+        for pattern in _OFF_VOCAB[name]
+        if re.search(pattern, value)
     ]
     assert not hits, f"{name} off-vocabulary terms: {hits}"
