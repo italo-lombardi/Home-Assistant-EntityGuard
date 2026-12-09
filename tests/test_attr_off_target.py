@@ -327,6 +327,10 @@ async def _listener_rule(
             hass.states.async_set(target, "on", {attr: 20}, context=ctx)
         elif v <= 0 and echo == "slow":  # still fading when the next write lands
             later(0.3, "off", {}, ctx)
+        elif v > 0 and echo == "failpos" and sum(c > 0 for c in calls) == 1:
+            # first positive write dropped by the device: HA already stamped
+            # the entity with our context, then the call raises
+            raise RuntimeError("device dropped turn_on")
         elif v <= 0:
             off_attrs = {attr: 0} if cell == "fan" else {}
             hass.states.async_set(target, "off", off_attrs, context=ctx)
@@ -366,6 +370,29 @@ async def test_listener_own_zero_write_fires_no_skip(hass: HomeAssistant, cell):
     await settle()
     assert calls == [0, 70] and hass.states.get(target).state == "on"
     assert skipped == []
+    await engine.async_unload()
+
+
+@pytest.mark.parametrize("cell", ["light", "fan"])
+async def test_listener_failed_positive_write_keeps_own_off(hass: HomeAssistant, cell):
+    """Entity Guard switched the target off (source 0); its first turn-back-on
+    write fails (the device drops it). The target is still off by us, so the
+    next source tick turns it on instead of waiting for a person."""
+    engine, target, calls, skipped, settle = await _listener_rule(
+        hass, cell, echo="failpos"
+    )
+    hass.states.async_set(SRC, "0")
+    await settle()
+    assert hass.states.get(target).state == "off"
+
+    hass.states.async_set(SRC, "50")  # write fails
+    await settle()
+    assert calls[-1] == 50 and hass.states.get(target).state == "off"
+
+    hass.states.async_set(SRC, "60")
+    await settle()
+    assert calls[-1] == 60 and hass.states.get(target).state == "on"
+    assert "light_off" not in skipped and "target_off" not in skipped
     await engine.async_unload()
 
 

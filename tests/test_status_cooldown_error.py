@@ -631,9 +631,10 @@ async def test_error_sticky_on_dynamic_attribute_source_unavailable(
 
 
 async def test_error_sticky_on_color_skips(hass: HomeAssistant, freezer):
-    """Color skip in async_evaluate keeps ERROR. (A forced press always sends,
-    so it is not a skip path; the automatic _enforce re-check is covered in
-    tests/test_attr_off_target.py.)"""
+    """Color skips keep ERROR: in async_evaluate, and inside _enforce on a
+    forced press. Force bypasses only the off-target skip (light_off), not
+    light_unavailable / attribute_unavailable: HA would drop a call to an
+    unavailable light, and a no-op must not clear ERROR."""
     light = FakeLight(hass)
     await _set(hass, "light.test", "on", {"rgb_color": [255, 0, 0]})
     await _setup(
@@ -654,6 +655,15 @@ async def test_error_sticky_on_color_skips(hass: HomeAssistant, freezer):
 
     await _set(hass, "light.test", "off")  # evaluate skip: light_off
     assert _status(hass) == STATUS_ERROR
+
+    sent = light.count()
+    await _set(hass, "light.test", "unavailable")
+    await _press(hass, FORCE)  # _enforce color skip: light_unavailable
+    assert _status(hass) == STATUS_ERROR
+    await _set(hass, "light.test", "on")  # on, no rgb_color
+    await _press(hass, FORCE)  # _enforce color skip: attribute_unavailable
+    assert _status(hass) == STATUS_ERROR
+    assert light.count() == sent
 
 
 async def test_error_sticky_on_no_service_mapping(hass: HomeAssistant, freezer):
