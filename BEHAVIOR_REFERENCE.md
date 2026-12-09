@@ -84,7 +84,7 @@ enforce (verify on)
 ```
 
 **Confirmed fast or slow, same verdict.** A cycle confirms the instant the
-target reports it reached desired, or at a short fallback deadline (~5 s) if no
+target reports it reached desired (for a slow command, the instant the command returns — see below), or at a short fallback deadline (~5 s) if no
 report arrives first. A fast device confirms immediately; a slow one confirms at
 the deadline. Either way the verdict is the same — timing changes only how long
 it takes, never the outcome. Manual force is no different: a forced run verifies
@@ -117,6 +117,19 @@ verdict instead of dropping `cancelled(flags_unmet)`. Shown below as
 
 Same outcome (`VERIFIED`); the only difference is whether `verifying` is
 visible — it parks **only** when a target doesn't confirm in-tick.
+
+*Slow command* — the device reports desired while Entity Guard's service call is still running (e.g. a light group whose call waits on slow cloud or Bluetooth members):
+
+| step | status sensor | card badge |
+|---|---|---|
+| before press | `conditional` | Waiting on conditions |
+| force fires enforce, call in flight | `enforcing` | Enforcing |
+| device reports desired mid-call | `enforcing` | Enforcing |
+| call returns: `enforced`, then `verified` | — | — |
+| done, conditions still unmet | `conditional` | Waiting on conditions |
+
+**Verify never starts before the enforce is reported.** While the command is in flight the status stays `enforcing` — never `conditional` or `verifying`, also for a forced run on a rule whose conditions are unmet. A target that reports desired during the call is remembered. When the call returns, `enforced` fires first and the cycle is judged at once: the drop reasons (§4) on the live state first, then `verified` (attempts 1) if the target reached desired during the call or reads it now. A change in between (e.g. an automation switching the light back on) does not reopen the cycle and gets no corrective. If the target reported nothing, the cycle parks at `verifying` and the ~5 s deadline starts when the call returns. A call that fails or times out fires only `skipped`; no cycle arms.
+
 **Turning verify on or off reloads the rule.** You change it in the rule's
 options or with its **Verify enforcement worked** switch
 (`switch.<rule>_verify_enforcement_worked`, state-mode rules only). Either way
