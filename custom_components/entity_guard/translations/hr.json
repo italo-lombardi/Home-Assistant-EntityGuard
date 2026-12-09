@@ -659,7 +659,7 @@
       "loop_detected": "Pravilo je otkrilo petlju provedbe",
       "verified": "Pravilo je potvrdilo da je cilj dosegao željeno stanje",
       "unreachable": "Pravilo nije uspjelo dovesti cilj do željenog stanja",
-      "cancelled": "Pravilo je napustilo ciklus provjere (uvjet se promijenio)",
+      "cancelled": "Pravilo je napustilo ciklus provjere (uvjet se promijenio ili su cilj ili izvor izvan mreže)",
       "suppressed": "Pravilo je ručno potisnuto (usluga, kartica ili hitno zaustavljanje)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: pravilo je napustilo ciklus provjere (uvjet se promijenio)",
-      "description": "Aktivira se kada pravilo napusti započeti ciklus provjere bez ishoda jer se promijenio vanjski uvjet (pravilo je potisnuto, onemogućeno, glavni prekidač je isključen ili njegovi uvjeti više nisu ispunjeni).",
+      "name": "Entity Guard: pravilo je napustilo ciklus provjere (uvjet se promijenio ili su cilj ili izvor izvan mreže)",
+      "description": "Aktivira se kada pravilo napusti započeti ciklus provjere bez ishoda jer se promijenio vanjski uvjet (pravilo je potisnuto, onemogućeno, glavni prekidač je isključen, njegovi uvjeti više nisu ispunjeni ili su cilj ili izvor koji se prati izvan mreže).",
       "fields": {
         "config_entry_id": {
           "name": "Pravilo (ostavite prazno za bilo koje pravilo)",

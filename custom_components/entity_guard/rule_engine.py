@@ -903,7 +903,7 @@ class RuleEngine:
             )
             try:
                 value_f = float(value)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return False, None
             return _compare(value_f, op, threshold), None
 
@@ -1044,7 +1044,7 @@ class RuleEngine:
             return _normalize_rgb_color(value)
         try:
             f = float(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if not math.isfinite(f):
             return None
@@ -1123,7 +1123,7 @@ class RuleEngine:
         # Numeric best-effort: compare as floats when both coerce, else as strings.
         try:
             return float(desired) == float(current)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return str(desired) == str(current)
 
     def _color_trigger_decision(self, new_state: Any) -> tuple[bool, str | None]:
@@ -1225,18 +1225,7 @@ class RuleEngine:
             if self._is_unloaded or self._hass.is_stopping:
                 return
             self._apply_idle_status()
-            # F-010: the cooldown lockout dropped any drift that happened inside
-            # it, so re-check the target once now that it has ended. async_evaluate
-            # owns the enabled / master / startup-grace / suppression / conditions
-            # gates. Only for a current target: a cooldown restored for an entity
-            # an options edit removed from the rule must never be commanded.
-            # A pending verify cycle owns the entity: its deadline re-judges it,
-            # and an extra command here would skew the reported attempts.
-            if (
-                _eid in self._config.target_entities
-                and _eid not in self._pending_verifications
-            ):
-                self._schedule_eval_task(_eid, self._hass.states.get(_eid))
+            self._recheck_after_cooldown(_eid)
 
         # HassJob(cancel_on_shutdown): test-harness lingering-timer tolerance; the
         # prod core-shutdown guard is the is_stopping check above. See async_setup.
@@ -1250,6 +1239,22 @@ class RuleEngine:
             ),
         )
         self._cooldown_broadcast_unsubs[entity_id] = unsub
+
+    def _recheck_after_cooldown(self, entity_id: str) -> None:
+        """Re-check one target once its cooldown has ended (F-010).
+
+        The cooldown lockout dropped any drift that happened inside it.
+        async_evaluate owns the enabled / master / startup-grace / suppression /
+        conditions gates. Only for a current target: a cooldown restored for an
+        entity an options edit removed from the rule must never be commanded.
+        A pending verify cycle owns the entity: its deadline re-judges it, and an
+        extra command here would skew the reported attempts.
+        """
+        if (
+            entity_id in self._config.target_entities
+            and entity_id not in self._pending_verifications
+        ):
+            self._schedule_eval_task(entity_id, self._hass.states.get(entity_id))
 
     def _rearm_cooldown_broadcasts(self, now: datetime) -> None:
         """Re-arm expiry timers for every still-live cooldown.
@@ -1994,9 +1999,10 @@ class RuleEngine:
                 #     specific state has no mapping / isn't in the device's valid
                 #     set (climate→"banana"). Entity Guard controls the domain, just
                 #     not this state.
-                # Only the state modes can produce a state-level miss; an attribute
-                # miss (e.g. a target outside the attribute service's domain)
-                # carries no meaningful state string → always Card A.
+                # Only the state modes can produce a state-level miss. An attribute
+                # miss (a target outside the attribute service's domain) has no
+                # state string: Card A only when the domain is unmapped (group.*);
+                # a mapped domain (legacy brightness rule on a fan) just skips.
                 domain = entity_id.split(".", 1)[0]
                 if self._config.mode == MODE_FIXED_STATE:
                     bad_state: str | None = self._config.target_state
@@ -2004,16 +2010,19 @@ class RuleEngine:
                     bad_state = state_override
                 else:
                     bad_state = None
-                if bad_state is not None and (
-                    domain in DOMAIN_SERVICE_MAP or domain in DOMAIN_MODE_SERVICE_MAP
+                if (
+                    domain not in DOMAIN_SERVICE_MAP
+                    and domain not in DOMAIN_MODE_SERVICE_MAP
                 ):
-                    self.raised_issue_ids.add(
-                        async_raise_unsupported_state(self._hass, domain, bad_state)
-                    )
-                else:
                     self.raised_issue_ids.add(
                         async_raise_unsupported_domain(self._hass, domain)
                     )
+                elif bad_state is not None:
+                    self.raised_issue_ids.add(
+                        async_raise_unsupported_state(self._hass, domain, bad_state)
+                    )
+                # else: a domain Entity Guard drives, hit by an attribute rule of
+                # another domain (legacy brightness rule on a fan): only the skip.
                 self._set_status(self._derive_idle_status(now))
                 return
 
@@ -2779,13 +2788,15 @@ class RuleEngine:
             self._schedule_suppression_timer()
 
     async def async_reset_cooldowns(self) -> None:
-        """Clear all per-entity cooldowns immediately.
+        """Clear all per-entity cooldowns immediately and re-check those targets.
 
         Suppression state is preserved (use async_unsuppress to clear it). The
         EG-4 expiry timer is re-armed so a pending suppression window still
         fires its expiry callback after this reset.
         """
         _LOGGER.info("Resetting cooldowns for rule '%s'", self._config.name)
+        now = dt_util.now()
+        live = [e for e, end in self._state.cooldowns.items() if end > now]
         self._state.cooldowns.clear()
         for cancel in list(self._cooldown_broadcast_unsubs.values()):
             try:
@@ -2823,6 +2834,10 @@ class RuleEngine:
         # sensors reflecting recently_enforced refresh.
         if had_recently_enforced and self._current_status == prev_status:
             self._broadcast_status()
+        # The reset ends every live cooldown early: re-check those targets once,
+        # exactly like a natural expiry (drift inside the lockout was dropped).
+        for entity_id in live:
+            self._recheck_after_cooldown(entity_id)
 
     async def async_suppress(
         self, duration_minutes: float, user_id: str | None = None
@@ -3089,6 +3104,8 @@ class RuleEngine:
         if self._off_by_own_write(entity_id, st):
             return None  # off (by our own 0), like any off target
         if self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
+            if self._resolve_attribute_service(entity_id, attr, 0) is None:
+                return None  # not driven by this rule's service (value irrelevant)
             # Q4: a missing value (an OFF light publishes None) or a non-numeric
             # numeric attr can't be judged → null. An OFF target is nulled by
             # the light_off / target_off skip of the decision below.
@@ -3098,7 +3115,7 @@ class RuleEngine:
             if attr not in COLOR_ATTRIBUTES:
                 try:
                     float(value)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     return None
         if self._moving(entity_id, st):
             return None  # still moving: neither compliant nor violating yet
@@ -3696,7 +3713,12 @@ def _value_is_on(value: Any, on_words: frozenset[str] = FOLLOW_ON_STATES) -> boo
         return value
     if isinstance(value, (int, float)):
         # Non-finite (nan/inf) is not a meaningful on signal → off.
-        return math.isfinite(value) and value != 0
+        # An int is always finite (math.isfinite raises OverflowError on 10**400).
+        return (
+            value != 0
+            if isinstance(value, int)
+            else math.isfinite(value) and value != 0
+        )
     if isinstance(value, str):
         s = value.strip().lower()
         try:

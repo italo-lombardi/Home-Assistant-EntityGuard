@@ -659,7 +659,7 @@
       "loop_detected": "Kural bir uygulama döngüsü algıladı",
       "verified": "Kural bir hedefin istenen duruma ulaştığını doğruladı",
       "unreachable": "Kural bir hedefi istenen duruma ulaştıramadı",
-      "cancelled": "Kural bir doğrulama döngüsünden vazgeçti (koşul değişti)",
+      "cancelled": "Kural bir doğrulama döngüsünden vazgeçti (koşul değişti veya hedef ya da kaynak varlık kullanılamıyor)",
       "suppressed": "Kural elle bastırıldı (hizmet, kart veya panik durdurma)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: bir kural bir doğrulama döngüsünden vazgeçti (bir koşul değişti)",
-      "description": "Bir kural, harici bir koşul değiştiği için başlatılan bir doğrulama döngüsünü sonuç vermeden terk ettiğinde tetiklenir (kural bastırıldı, devre dışı bırakıldı, ana anahtar kapatıldı veya koşulları artık karşılanmıyor).",
+      "name": "Entity Guard: bir kural bir doğrulama döngüsünden vazgeçti (bir koşul değişti veya hedef ya da kaynak varlık kullanılamıyor)",
+      "description": "Bir kural, harici bir koşul değiştiği için başlatılan bir doğrulama döngüsünü sonuç vermeden terk ettiğinde tetiklenir (kural bastırıldı, devre dışı bırakıldı, ana anahtar kapatıldı, koşulları artık karşılanmıyor veya hedef ya da kaynak varlık kullanılamaz hale geldi).",
       "fields": {
         "config_entry_id": {
           "name": "Kural (herhangi bir kural için boş bırakın)",

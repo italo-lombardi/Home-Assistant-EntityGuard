@@ -659,7 +659,7 @@
       "loop_detected": "Regel hat eine Durchsetzungsschleife erkannt",
       "verified": "Regel hat bestätigt, dass ein Ziel den gewünschten Zustand erreicht hat",
       "unreachable": "Regel konnte ein Ziel nicht in den gewünschten Zustand bringen",
-      "cancelled": "Regel hat eine Überprüfung verworfen (Bedingung geändert)",
+      "cancelled": "Regel hat eine Überprüfung verworfen (Bedingung geändert oder Ziel bzw. Quelle nicht verfügbar)",
       "suppressed": "Regel wurde manuell unterdrückt (Dienst, Karte oder Notfall-Stopp)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: Eine Regel hat eine Überprüfung abgebrochen (eine Bedingung hat sich geändert)",
-      "description": "Wird ausgelöst, wenn eine Regel eine begonnene Überprüfung ohne Ergebnis abbricht, weil sich eine externe Bedingung geändert hat (die Regel wurde unterdrückt, deaktiviert, der Hauptschalter wurde ausgeschaltet oder ihre Bedingungen sind nicht mehr erfüllt).",
+      "name": "Entity Guard: Eine Regel hat eine Überprüfung abgebrochen (eine Bedingung hat sich geändert oder das Ziel bzw. die Quelle ist nicht verfügbar)",
+      "description": "Wird ausgelöst, wenn eine Regel eine begonnene Überprüfung ohne Ergebnis abbricht, weil sich eine externe Bedingung geändert hat (die Regel wurde unterdrückt, deaktiviert, der Hauptschalter wurde ausgeschaltet, ihre Bedingungen sind nicht mehr erfüllt oder das Ziel bzw. die Quellentität ist nicht mehr verfügbar).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (leer lassen für jede Regel)",

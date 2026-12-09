@@ -353,3 +353,20 @@ def test_locale_uses_its_own_canonical_terms(name: str) -> None:
         if re.search(pattern, value)
     ]
     assert not hits, f"{name} off-vocabulary terms: {hits}"
+
+
+def test_lt_cancelled_texts_use_canonical_terms() -> None:
+    """lt says "nuslopinta" for suppressed ("sustabdyta" drifted in) and "šaltinio
+    esybė" for the follow source (not "sekamas šaltinis"). Key-scoped: lt
+    legitimately uses "sustabdyti" (stopped) in the rate-limit help."""
+    lt = _load("lt.json")
+    description = lt["triggers.cancelled.description"]
+    assert "nuslopinta" in description
+    assert "sustabdyta" not in description
+    for key in (
+        "triggers.cancelled.name",
+        "triggers.cancelled.description",
+        "device_automation.trigger_type.cancelled",
+    ):
+        assert "šaltinio esybė" in lt[key], key
+        assert "sekamas" not in lt[key], key

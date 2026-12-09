@@ -659,7 +659,7 @@
       "loop_detected": "Sääntö havaitsi valvontasilmukan",
       "verified": "Sääntö varmisti, että kohde saavutti halutun tilan",
       "unreachable": "Sääntö ei saanut kohdetta saavuttamaan haluttua tilaa",
-      "cancelled": "Varmistus raukesi (ehto muuttui)",
+      "cancelled": "Varmistus raukesi (ehto muuttui tai kohde tai lähde ei ollut saatavilla)",
       "suppressed": "Sääntö estettiin manuaalisesti (palvelu, kortti tai hätäpysäytys)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: Sääntö hylkäsi varmistuskierroksen (ehto muuttui)",
-      "description": "Laukeaa, kun sääntö hylkää aloitetun varmistuskierroksen ilman tulosta, koska ulkoinen ehto muuttui (sääntö estettiin, poistettiin käytöstä, pääkytkin sammutettiin tai sen ehdot eivät enää täyty).",
+      "name": "Entity Guard: Sääntö hylkäsi varmistuskierroksen (ehto muuttui tai kohde tai lähde ei ollut saatavilla)",
+      "description": "Laukeaa, kun sääntö hylkää aloitetun varmistuskierroksen ilman tulosta, koska ulkoinen ehto muuttui (sääntö estettiin, poistettiin käytöstä, pääkytkin sammutettiin, sen ehdot eivät enää täyty tai kohde tai seurattava lähde ei ollut saatavilla).",
       "fields": {
         "config_entry_id": {
           "name": "Sääntö (jätä tyhjäksi mille tahansa säännölle)",

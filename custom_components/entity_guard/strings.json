@@ -659,7 +659,7 @@
       "loop_detected": "Rule detected an enforcement loop",
       "verified": "Rule verified a target reached the desired state",
       "unreachable": "Rule could not make a target reach the desired state",
-      "cancelled": "Rule abandoned a verify cycle (condition changed)",
+      "cancelled": "Rule abandoned a verify cycle (condition changed, or target or source offline)",
       "suppressed": "Rule suppressed manually (service, card or panic stop)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: a rule abandoned a verify cycle (a condition changed)",
-      "description": "Fires when a rule abandons an armed verify cycle with no verdict because an external condition changed (the rule was suppressed, disabled, the hub master switched off, or its conditions lapsed).",
+      "name": "Entity Guard: a rule abandoned a verify cycle (condition changed, or target or source offline)",
+      "description": "Fires when a rule abandons an armed verify cycle with no verdict because an external condition changed (the rule was suppressed, disabled, the hub master switched off, its conditions lapsed, or the target or follow source went offline).",
       "fields": {
         "config_entry_id": {
           "name": "Rule (leave empty for any rule)",

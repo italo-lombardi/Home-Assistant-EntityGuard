@@ -659,7 +659,7 @@
       "loop_detected": "Noteikums konstatēja piemērošanas cilpu",
       "verified": "Noteikums pārbaudīja, ka mērķis sasniedza vēlamo stāvokli",
       "unreachable": "Noteikums piemēroja, bet mērķis nesasniedza vēlamo stāvokli",
-      "cancelled": "Noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās)",
+      "cancelled": "Noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejams)",
       "suppressed": "Noteikums tika apturēts manuāli (pakalpojums, kartīte vai panikas apturēšana)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās)",
-      "description": "Nostrādā, kad noteikums bez rezultāta pārtrauc sākto pārbaudes ciklu, jo mainījās ārējs nosacījums (noteikums tika apturēts, atspējots, galvenais slēdzis tika izslēgts vai tā nosacījumi vairs netiek izpildīti).",
+      "name": "Entity Guard: noteikums pārtrauca pārbaudes ciklu (nosacījums mainījās, vai arī mērķis vai avota entītija kļuva nepieejams)",
+      "description": "Nostrādā, kad noteikums bez rezultāta pārtrauc sākto pārbaudes ciklu, jo mainījās ārējs nosacījums (noteikums tika apturēts, atspējots, galvenais slēdzis tika izslēgts, tā nosacījumi vairs netiek izpildīti vai arī mērķis vai avota entītija kļuva nepieejams).",
       "fields": {
         "config_entry_id": {
           "name": "Noteikums (atstājiet tukšu jebkuram noteikumam)",

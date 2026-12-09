@@ -186,6 +186,20 @@ async def _skips(hass):
     return out
 
 
+def _set_bad_source(hass, entity_id, bad):
+    """Publish an unusable source value. A state is always a string; an int too
+    big for float() (OverflowError, not ValueError) can only arrive as an
+    ATTRIBUTE, so it returns the config overrides that read it from there."""
+    if isinstance(bad, int):
+        hass.states.async_set(entity_id, "on", {"v": bad})
+        return {
+            "source_value_from": SOURCE_VALUE_FROM_ATTRIBUTE,
+            "source_attribute": "v",
+        }
+    hass.states.async_set(entity_id, bad)
+    return {}
+
+
 @pytest.mark.parametrize(
     ("source_state", "sent"),
     [("128.0", 128), ("127.6", 128), ("128", 128)],
@@ -285,7 +299,7 @@ async def test_float_kwarg_left_to_ha(hass: HomeAssistant):
         await engine.async_unload()
 
 
-@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "bright"])
+@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "bright", 10**400])
 async def test_unusable_int_source_skips_not_stuck(hass: HomeAssistant, bad):
     """'inf'/'nan'/non-numeric for an int kwarg → no command, a forced run skips
     with source_value_unavailable, and the rule never strands in ENFORCING.
@@ -295,9 +309,9 @@ async def test_unusable_int_source_skips_not_stuck(hass: HomeAssistant, bad):
     """
     calls = async_mock_service(hass, "light", "turn_on", schema=LIGHT_SCHEMA)
     skips = await _skips(hass)
-    hass.states.async_set("input_number.level", bad)
+    source = _set_bad_source(hass, "input_number.level", bad)
     hass.states.async_set("light.lamp", "on", {"brightness": 50})
-    engine = _engine(hass, _attr_config("brightness", "light.lamp"))
+    engine = _engine(hass, _attr_config("brightness", "light.lamp", **source))
     await engine.async_setup()
     try:
         await _end_grace(hass)
@@ -425,7 +439,7 @@ async def test_dynamic_numeric_unavailable_target_stays_silent(hass: HomeAssista
         ("temperature", "climate.living", "climate.set_temperature", "heat"),
     ],
 )
-@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "playing"])
+@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "playing", 10**400])
 async def test_unusable_float_source_holds(
     hass: HomeAssistant, attribute, target, service, target_state, bad
 ):
@@ -435,9 +449,11 @@ async def test_unusable_float_source_holds(
     domain, name = service.split(".")
     calls = async_mock_service(hass, domain, name)
     skips = await _skips(hass)
-    hass.states.async_set("input_text.level", bad)
+    source = _set_bad_source(hass, "input_text.level", bad)
     hass.states.async_set(target, target_state, {attribute: 0.2})
-    engine = _engine(hass, _attr_config(attribute, target, source="input_text.level"))
+    engine = _engine(
+        hass, _attr_config(attribute, target, source="input_text.level", **source)
+    )
     await engine.async_setup()
     try:
         await _end_grace(hass)

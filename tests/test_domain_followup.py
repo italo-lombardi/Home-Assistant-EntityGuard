@@ -14,13 +14,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.entity_guard.const import (
+    DOMAIN,
     EVENT_ENFORCED,
     EVENT_SKIPPED,
     MODE_DYNAMIC_ATTRIBUTE,
     MODE_FIXED_ATTRIBUTE,
 )
+from custom_components.entity_guard.issue_helpers import unsupported_domain_issue_id
 
 from .test_rule_engine_follow import _make_config, _make_engine
 
@@ -162,3 +165,112 @@ async def test_foreign_domain_target_is_skipped(hass: HomeAssistant, target, att
         service.assert_not_awaited()
         assert [e.data["reason"] for e in skipped] == ["no_service_mapping"] * 2
         assert enforced == []
+
+
+@pytest.mark.parametrize(("target", "attr", "svc"), FOREIGN)
+@pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
+async def test_foreign_domain_repair_only_for_unmapped_domain(
+    hass: HomeAssistant, target, attr, svc, mode
+):
+    """A legacy attribute rule on a domain Entity Guard DOES drive (brightness on a
+    fan, volume_level on a climate) only skips: no "can't control the fan domain"
+    repair card. group.* (in neither service map) still raises it."""
+    hass.services.async_register(*svc, AsyncMock())
+    engine, skipped, _ = _attr_engine(hass, mode, target, attr, "0.5", ("gt", 0.1))
+    hass.states.async_set(target, "on", {attr: 0.9})
+
+    await engine.async_evaluate(target, hass.states.get(target))
+    await engine.async_test_enforce()
+    await hass.async_block_till_done()
+
+    assert [e.data["reason"] for e in skipped] == ["no_service_mapping"] * 2
+    registry = ir.async_get(hass)
+    issue_id = unsupported_domain_issue_id(target.split(".")[0])
+    if target.startswith("group."):
+        assert engine.raised_issue_ids == {issue_id}
+        assert registry.async_get_issue(DOMAIN, issue_id) is not None
+    else:
+        assert engine.raised_issue_ids == set()
+        assert registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.parametrize(("target", "attr", "svc"), FOREIGN)
+@pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
+async def test_foreign_domain_target_compliance_is_null(
+    hass: HomeAssistant, target, attr, svc, mode
+):
+    """The rule can never drive this target, so it is not judged: null, not a
+    ⚠ that no enforce can ever clear."""
+    engine, _, _ = _attr_engine(hass, mode, target, attr, "0.5", ("gt", 0.1))
+    hass.states.async_set(target, "on", {attr: 0.9})
+
+    assert engine.target_compliance() == {target: None}
+
+
+# A non-numeric target attribute ("abc") and a huge int (HA stores any attribute
+# value; float(10**400) raises OverflowError, not ValueError) must behave the same.
+UNPARSABLE = ["abc", 10**400]
+
+
+@pytest.mark.parametrize("bad", UNPARSABLE)
+async def test_fixed_numeric_trigger_holds_on_unparsable_target_value(
+    hass: HomeAssistant, bad
+):
+    """fixed_attribute numeric trigger: unparsable target value → hold (no call,
+    no skip), never an exception out of async_evaluate."""
+    light = AsyncMock()
+    hass.services.async_register("light", "turn_on", light)
+    engine, skipped, enforced = _attr_engine(
+        hass, MODE_FIXED_ATTRIBUTE, "light.lamp", "brightness", "0.5", ("gt", 0.1)
+    )
+    hass.states.async_set("light.lamp", "on", {"brightness": bad})
+
+    await engine.async_evaluate("light.lamp", hass.states.get("light.lamp"))
+    await hass.async_block_till_done()
+
+    light.assert_not_awaited()
+    assert skipped == []
+    assert enforced == []
+
+
+@pytest.mark.parametrize("bad", UNPARSABLE)
+async def test_follow_attribute_enforces_on_unparsable_target_value(
+    hass: HomeAssistant, bad
+):
+    """dynamic_attribute: an unparsable target value never equals the source
+    value (string compare), so the rule enforces — no exception."""
+    light = AsyncMock()
+    hass.services.async_register("light", "turn_on", light)
+    engine, skipped, enforced = _attr_engine(
+        hass, MODE_DYNAMIC_ATTRIBUTE, "light.lamp", "brightness", "50", ("gt", 0.1)
+    )
+    hass.states.async_set("light.lamp", "on", {"brightness": bad})
+
+    await engine.async_evaluate("light.lamp", hass.states.get("light.lamp"))
+    await hass.async_block_till_done()
+
+    light.assert_awaited_once()
+    assert skipped == []
+    assert len(enforced) == 1
+
+
+def test_attr_values_match_huge_int_falls_back_to_string_compare(hass: HomeAssistant):
+    engine, _, _ = _attr_engine(
+        hass, MODE_DYNAMIC_ATTRIBUTE, "light.lamp", "brightness", "50", ("gt", 0.1)
+    )
+    assert engine._attr_values_match("brightness", 10**400, 10**400) is True
+    assert engine._attr_values_match("brightness", 50, 10**400) is False
+    assert engine._attr_values_match("brightness", 10**400, 50) is False
+
+
+@pytest.mark.parametrize("bad", UNPARSABLE)
+@pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
+async def test_target_compliance_null_on_unparsable_target_value(
+    hass: HomeAssistant, bad, mode
+):
+    engine, _, _ = _attr_engine(
+        hass, mode, "light.lamp", "brightness", "50", ("gt", 0.1)
+    )
+    hass.states.async_set("light.lamp", "on", {"brightness": bad})
+
+    assert engine.target_compliance() == {"light.lamp": None}
