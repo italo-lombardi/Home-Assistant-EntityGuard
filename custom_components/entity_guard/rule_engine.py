@@ -32,6 +32,7 @@ from .const import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
+    ATTR_TEMPERATURE,
     ATTRIBUTE_SERVICE_MAP,
     COLOR_ATTRIBUTES,
     COLOR_RGB_TOLERANCE,
@@ -1989,9 +1990,9 @@ class RuleEngine:
                 #     specific state has no mapping / isn't in the device's valid
                 #     set (climate→"banana"). Entity Guard controls the domain, just
                 #     not this state.
-                # Only the state modes can produce a state-level miss; attribute
-                # modes resolve via _resolve_attribute_service (dead-defensive) and
-                # carry no meaningful state string → always Card A.
+                # Only the state modes can produce a state-level miss; an attribute
+                # miss (e.g. a target outside the attribute service's domain)
+                # carries no meaningful state string → always Card A.
                 domain = entity_id.split(".", 1)[0]
                 if self._config.mode == MODE_FIXED_STATE:
                     bad_state: str | None = self._config.target_state
@@ -2521,6 +2522,14 @@ class RuleEngine:
             return None
         full, kwarg = mapping
         svc_domain, svc_name = full.split(".", 1)
+        # Per-target domain: a water_heater takes its own set_temperature; any
+        # other target outside the service's domain (fan in a brightness rule,
+        # legacy group.*) is not driven → None = skipped no_service_mapping.
+        tgt_domain = entity_id.split(".", 1)[0]
+        if tgt_domain == "water_heater" and attr == ATTR_TEMPERATURE:
+            svc_domain = tgt_domain
+        elif tgt_domain != svc_domain:
+            return None
         return svc_domain, svc_name, {"entity_id": entity_id, kwarg: value}
 
     def _resolve_state_service(
@@ -3640,7 +3649,11 @@ def _attr_target_off_reason(entity_id: str, state: str) -> str | None:
     return "target_off" if off else None
 
 
-_ATTR_OFF_STATES = {"media_player": ("off", "standby"), "climate": ("off",)}
+_ATTR_OFF_STATES = {
+    "media_player": ("off", "standby"),
+    "climate": ("off",),
+    "water_heater": ("off",),
+}
 
 
 def _never_reached(domain: str, state: str) -> bool:

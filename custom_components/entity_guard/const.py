@@ -400,7 +400,8 @@ TARGET_DOMAINS: list[str] = sorted(DOMAIN_STATE_OPTIONS)
 
 # Follow mode: which LIVE source states count as "on" (see DOMAIN_STATE_OPTIONS /
 # DOMAIN_SERVICE_MAP above for the domain vocab this draws from). Any live state NOT
-# in this set is treated as OFF. Ambiguous states are deliberately pinned OFF
+# in this set is treated as OFF (a DOMAIN_ON_STATES domain is judged by its own
+# set instead). Ambiguous states are deliberately pinned OFF
 # (paused/idle/standby/docked/stopped). Offline (STATE_UNAVAILABLE/STATE_UNKNOWN or
 # a missing source) is handled separately by the engine as not-triggered — it is NOT
 # "off". Flat set by design: a per-domain table is deferred until a real domain's
@@ -446,7 +447,7 @@ FORBIDDEN_STATES = frozenset({"unavailable", "unknown", "none", ""})
 # "on / at its active target" so `target_state_is_on` can judge the target correctly.
 #
 # Only domains whose running state is NOT a literal on-ish word need an entry.
-# Binary / pinned domains (light, switch, fan, media_player, humidifier, siren,
+# Binary / pinned domains (light, switch, fan, humidifier, siren,
 # input_boolean, …) and LOCK stay on FOLLOW_ON_STATES (lock: `unlocked` = on,
 # `locked` = off — a flat "not-off = on" would wrongly invert it, so lock is
 # deliberately absent here). Transient/error states (vacuum `returning`/`error`,
@@ -462,6 +463,8 @@ DOMAIN_ON_STATES: dict[str, frozenset[str]] = {
     "vacuum": frozenset({"cleaning"}),
     "cover": frozenset({"open"}),
     "lawn_mower": frozenset({"mowing"}),
+    # Decision 1: any powered-on player state is ON; only off/standby are OFF.
+    "media_player": frozenset({"on", "playing", "paused", "idle", "buffering"}),
 }
 
 
@@ -470,7 +473,7 @@ def target_state_is_on(domain: str, state: str) -> bool:
 
     Target-side reached-check for dynamic_state (follow) mode. A domain with a
     DOMAIN_ON_STATES entry (multi-state: climate, water_heater, vacuum, cover,
-    lawn_mower) is judged against that per-domain set; every other domain — binary
+    lawn_mower, media_player) is judged against that per-domain set; every other domain — binary
     or pinned, including lock — falls back to the flat FOLLOW_ON_STATES. Callers
     handle offline (STATE_UNAVAILABLE/STATE_UNKNOWN) separately BEFORE calling here;
     this only maps a real state to on/off.

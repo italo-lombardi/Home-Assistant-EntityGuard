@@ -3,7 +3,7 @@ target on automatically: it skips (light_off for lights, target_off
 otherwise) and compliance reads null. A forced press always sends.
 
 "Off" per domain: light / fan = any state but "on"; media_player = off or
-standby; climate = off.
+standby; climate / water_heater = off.
 """
 
 from __future__ import annotations
@@ -43,9 +43,17 @@ CELLS = {
         ("gt", 22, 22),
         "19",
     ),
+    "water_heater": (
+        "water_heater.t",
+        "temperature",
+        "water_heater",
+        "set_temperature",
+        ("gt", 55, 55),
+        "50",
+    ),
 }
 # Attribute value that would trigger the fixed rule (and differ from the source).
-TRIGGERING = {"light": 200, "fan": 0, "media": 0.1, "climate": 25}
+TRIGGERING = {"light": 200, "fan": 0, "media": 0.1, "climate": 25, "water_heater": 60}
 
 OFF = [
     ("light", "off", "light_off"),
@@ -53,6 +61,7 @@ OFF = [
     ("media", "off", "target_off"),
     ("media", "standby", "target_off"),
     ("climate", "off", "target_off"),
+    ("water_heater", "off", "target_off"),
 ]
 ON = [
     ("light", "on"),
@@ -60,6 +69,7 @@ ON = [
     ("media", "idle"),
     ("media", "playing"),
     ("climate", "heat"),
+    ("water_heater", "eco"),
 ]
 MODES = [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE]
 

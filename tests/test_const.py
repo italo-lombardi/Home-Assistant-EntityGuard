@@ -149,8 +149,15 @@ def test_target_state_is_on_binary_domains_unchanged() -> None:
     assert const.target_state_is_on("switch", "on")
     assert not const.target_state_is_on("switch", "off")
     assert const.target_state_is_on("light", "on")
-    assert not const.target_state_is_on("media_player", "idle")
-    assert not const.target_state_is_on("media_player", "paused")
+
+
+def test_target_state_is_on_media_player() -> None:
+    """Decision 1: a powered-on player (on/playing/paused/idle/buffering) is ON;
+    only off/standby are OFF."""
+    for state in ("on", "playing", "paused", "idle", "buffering"):
+        assert const.target_state_is_on("media_player", state), state
+    for state in ("off", "standby"):
+        assert not const.target_state_is_on("media_player", state), state
 
 
 def test_domain_on_states_subset_of_dropdown_options() -> None:
@@ -161,8 +168,15 @@ def test_domain_on_states_subset_of_dropdown_options() -> None:
         DOMAIN_STATE_OPTIONS,
     )
 
+    # media_player `buffering` is reported by HA but has no service, so it is
+    # deliberately not offered (the dropdown lists only drivable states).
+    report_only = {"media_player": {"buffering"}}
     for domain, on_states in DOMAIN_ON_STATES.items():
-        missing = on_states - set(DOMAIN_STATE_OPTIONS[domain])
+        missing = (
+            on_states
+            - set(DOMAIN_STATE_OPTIONS[domain])
+            - report_only.get(domain, set())
+        )
         assert not missing, f"{domain}: {sorted(missing)} not in DOMAIN_STATE_OPTIONS"
 
 
