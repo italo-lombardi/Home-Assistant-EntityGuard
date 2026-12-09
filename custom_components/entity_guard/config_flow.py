@@ -479,6 +479,14 @@ def _states_for_entities(entities: list[str], hass: Any = None) -> list[str]:
     return list(seen.keys())
 
 
+def _default_target_state(options: list[str]) -> str:
+    """Pre-filled target state: `off`, unless the capability filter dropped it
+    (climate without TURN_OFF, water_heater without ON_OFF) — then the first
+    state the device can reach, never an impossible pre-selection. ``options`` is
+    never empty (_states_for_entities falls back to on/off)."""
+    return DEFAULT_TARGET_STATE if DEFAULT_TARGET_STATE in options else options[0]
+
+
 def _attributes_for_entities(
     entities: list[str], hass: Any = None, keep: str | None = None
 ) -> list[str]:
@@ -1115,7 +1123,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_TRIGGER_STATES, default=DEFAULT_TRIGGER_STATES
                 ): _trigger_states_selector(state_options),
                 vol.Required(
-                    CONF_TARGET_STATE, default=DEFAULT_TARGET_STATE
+                    CONF_TARGET_STATE, default=_default_target_state(target_options)
                 ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS, default=DEFAULT_DELAY_SECONDS
@@ -1904,7 +1912,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 ): _trigger_states_selector(state_options),
                 vol.Required(
                     CONF_TARGET_STATE,
-                    default=self._working.get(CONF_TARGET_STATE, DEFAULT_TARGET_STATE),
+                    default=self._working.get(
+                        CONF_TARGET_STATE, _default_target_state(target_options)
+                    ),
                 ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS,
