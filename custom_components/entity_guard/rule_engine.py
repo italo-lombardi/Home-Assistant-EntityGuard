@@ -899,7 +899,7 @@ class RuleEngine:
             )
             try:
                 value_f = float(value)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return False, None
             return _compare(value_f, op, threshold), None
 
@@ -1119,7 +1119,7 @@ class RuleEngine:
         # Numeric best-effort: compare as floats when both coerce, else as strings.
         try:
             return float(desired) == float(current)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return str(desired) == str(current)
 
     def _color_trigger_decision(self, new_state: Any) -> tuple[bool, str | None]:
@@ -3100,7 +3100,7 @@ class RuleEngine:
             if attr not in COLOR_ATTRIBUTES:
                 try:
                     float(value)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     return None
         if self._moving(entity_id, st):
             return None  # still moving: neither compliant nor violating yet
@@ -3695,7 +3695,12 @@ def _value_is_on(value: Any, on_words: frozenset[str] = FOLLOW_ON_STATES) -> boo
         return value
     if isinstance(value, (int, float)):
         # Non-finite (nan/inf) is not a meaningful on signal → off.
-        return math.isfinite(value) and value != 0
+        # An int is always finite (math.isfinite raises OverflowError on 10**400).
+        return (
+            value != 0
+            if isinstance(value, int)
+            else math.isfinite(value) and value != 0
+        )
     if isinstance(value, str):
         s = value.strip().lower()
         try:
