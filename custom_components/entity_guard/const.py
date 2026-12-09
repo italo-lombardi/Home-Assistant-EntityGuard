@@ -403,8 +403,8 @@ TARGET_DOMAINS: list[str] = sorted(DOMAIN_STATE_OPTIONS)
 # Follow mode: which LIVE source states count as "on" (see DOMAIN_STATE_OPTIONS /
 # DOMAIN_SERVICE_MAP above for the domain vocab this draws from). Any live state NOT
 # in this set is treated as OFF (a DOMAIN_ON_STATES domain is judged by its own
-# set instead). Ambiguous states are deliberately pinned OFF
-# (paused/idle/standby/docked/stopped). Offline (STATE_UNAVAILABLE/STATE_UNKNOWN or
+# set instead, e.g. media_player paused/idle read on). Ambiguous states are
+# deliberately pinned OFF here (paused/idle/standby/docked/stopped). Offline (STATE_UNAVAILABLE/STATE_UNKNOWN or
 # a missing source) is handled separately by the engine as not-triggered — it is NOT
 # "off". Flat set by design: a per-domain table is deferred until a real domain's
 # semantics require it (ponytail). Engine-only; the config flow does not import this.
