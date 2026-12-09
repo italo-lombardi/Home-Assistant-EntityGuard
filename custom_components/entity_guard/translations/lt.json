@@ -358,10 +358,10 @@
       "message": "**Taisyklė:** kai būsena yra {triggers} → priverstinai nustatyti `{target_state}`"
     },
     "summary_rule_follow_mirror": {
-      "message": "**Taisyklė:** dinaminė būsena — seka {source} (atkartoti)"
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (atkartojant)"
     },
     "summary_rule_follow_invert": {
-      "message": "**Taisyklė:** dinaminė būsena — seka {source} (apversti)"
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (apverčiant)"
     },
     "summary_rule_follow_attribute": {
       "message": "**Taisyklė:** dinaminis atributas — `{attribute}` seka {source}"
@@ -661,7 +661,7 @@
       "loop_detected": "Taisyklė aptiko taikymo ciklą",
       "verified": "Taisyklė patvirtino, kad tikslas pasiekė norimą būseną",
       "unreachable": "Taisyklė nepajėgė priversti tikslą pasiekti norimos būsenos",
-      "cancelled": "Taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
+      "cancelled": "Taisyklė nutraukė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
       "suppressed": "Taisyklė nuslopinta rankiniu būdu (paslauga, kortelė arba avarinis stabdymas)"
     }
   },
@@ -717,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: taisyklė atmetė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
-      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar šaltinio esybė atsijungė).",
+      "name": "Entity Guard: taisyklė nutraukė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
+      "description": "Suveikia, kai taisyklė be rezultato nutraukia pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar šaltinio esybė atsijungė).",
       "fields": {
         "config_entry_id": {
           "name": "Taisyklė (palikite tuščią bet kuriai taisyklei)",

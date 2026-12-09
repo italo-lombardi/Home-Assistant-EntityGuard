@@ -391,7 +391,7 @@
       "message": "**Vertraging (uit):** {delay}s (direct)"
     },
     "summary_conditions": {
-      "message": "**Voorwaarden (alle moeten overeenkomen):**"
+      "message": "**Voorwaarden (aan alle moet worden voldaan):**"
     },
     "summary_conditions_none": {
       "message": "**Voorwaarden:** geen"
@@ -403,7 +403,7 @@
       "message": "**Debounce:** uitgeschakeld"
     },
     "summary_loop": {
-      "message": "**Lusbeveiliging:** automatisch onderdrukt voor {minutes} min boven {rate}/min"
+      "message": "**Lusbeveiliging:** automatisch onderdrukken gedurende {minutes} min boven {rate}/min"
     },
     "summary_loop_off": {
       "message": "**Lusbeveiliging:** uitgeschakeld"

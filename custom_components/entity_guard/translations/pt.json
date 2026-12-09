@@ -403,7 +403,7 @@
       "message": "**Debounce:** desativado"
     },
     "summary_loop": {
-      "message": "**Proteção contra ciclos:** suprimida automaticamente durante {minutes} min acima de {rate}/min"
+      "message": "**Proteção contra ciclos:** supressão automática durante {minutes} min acima de {rate}/min"
     },
     "summary_loop_off": {
       "message": "**Proteção contra ciclos:** desativada"

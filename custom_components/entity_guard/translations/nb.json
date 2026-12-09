@@ -361,7 +361,7 @@
       "message": "**Regel:** dynamisk tilstand — følger {source} (speil)"
     },
     "summary_rule_follow_invert": {
-      "message": "**Regel:** dynamisk tilstand — følger {source} (invertert)"
+      "message": "**Regel:** dynamisk tilstand — følger {source} (inverter)"
     },
     "summary_rule_follow_attribute": {
       "message": "**Regel:** dynamisk attributt — `{attribute}` følger {source}"
@@ -403,7 +403,7 @@
       "message": "**Debounce:** deaktivert"
     },
     "summary_loop": {
-      "message": "**Løkkebeskyttelse:** undertrykkes automatisk i {minutes} min over {rate}/min"
+      "message": "**Løkkebeskyttelse:** automatisk undertrykking i {minutes} min over {rate}/min"
     },
     "summary_loop_off": {
       "message": "**Løkkebeskyttelse:** deaktivert"

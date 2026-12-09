@@ -367,7 +367,7 @@
       "message": "**規則：** 動態屬性 — `{attribute}` 跟隨 {source}"
     },
     "summary_rule_color": {
-      "message": "**規則：** 當 `{attribute}` 與 `{target_value}` 不同 → 強制執行比對"
+      "message": "**規則：** 當 `{attribute}` 與 `{target_value}` 不同 → 強制使其一致"
     },
     "summary_rule_clamp": {
       "message": "**規則：** 當 `{attribute}` {operator} `{threshold}` → 限制為 `{target_value}`"
