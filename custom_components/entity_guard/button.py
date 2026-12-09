@@ -91,7 +91,9 @@ class EntityGuardTestEnforceButton(EntityGuardButtonBase):
 
     async def async_press(self) -> None:
         """Handle press: call test enforcement on the engine."""
-        await self._engine.async_test_enforce()
+        await self._engine.async_test_enforce(
+            user_id=self._context.user_id if self._context else None
+        )
 
 
 class EntityGuardClearSuppressionButton(EntityGuardButtonBase):

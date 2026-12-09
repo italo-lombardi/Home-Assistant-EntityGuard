@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Zaškrtněte, chcete-li vyžadovat další podmínky (např. vynucovat pouze když nikdo není doma, pouze po západu slunce). Nechte nezaškrtnuté pro vynucení pokaždé, když se spouštěč aktivuje.",
           "custom_rate_limit": "Ochrana proti smyčkám automaticky potlačí pravidlo, pokud se spustí více než 10krát za minutu (výchozí). Nechte nezaškrtnuté pro použití výchozí hodnoty. Zaškrtněte pro nastavení vlastního čísla nebo pro úplné vypnutí ochrany proti smyčkám na další obrazovce.",
-          "add_debounce": "Zaškrtněte pro ignorování rychlých změn tam a zpět. Pravidlo se aktivuje pouze tehdy, pokud spouštěč zůstane stejný po dobu, kterou nastavíte na další obrazovce. Nechte nezaškrtnuté pro reakci na každou změnu.",
+          "add_debounce": "Zaškrtněte pro přidání prodlevy po každém vynucení: jakmile pravidlo vynutí cíl, pozdrží další vynucení na tomto cíli po dobu, kterou nastavíte na další obrazovce, a po skončení okna cíl ještě jednou zkontroluje. Neodkládá první vynucení — k tomu slouží prodleva před vynucením. Nechte nezaškrtnuté pro reakci na každou změnu.",
           "verify_enabled": "Zaškrtněte, pokud chcete po vynucení potvrdit, že cíl skutečně dosáhl požadovaného stavu. Pravidlo sleduje vlastní změnu stavu zařízení (obvykle do sekundy) a vynucení opakuje tak dlouho, dokud cíl požadovaného stavu nedosáhne, pokud zařízení příkaz přijalo, ale ve skutečnosti se nic nezměnilo; několikasekundová lhůta slouží jen jako záložní termín pro zařízení, které mlčí. Cíl, který se nikdy neobnoví, ochrana proti smyčkám automaticky potlačí a poté se pokus zopakuje. Zobrazuje se pouze u pravidel v režimu stavu."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Prodleva musí být celé číslo mezi 0 a 86400 sekundami (24 h).",
       "invalid_rate": "Maximum vynucení za minutu musí být celé číslo mezi 1 a 600.",
       "target_in_triggers": "Cílový stav nemůže být zároveň spouštěcím stavem — vytvořilo by to vynucovací smyčku.",
-      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče ani cíle.",
+      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče, cíle ani stavy podmínek.",
       "incomplete_flag": "Musí být nastavena jak entita podmínky, tak požadovaný stav.",
       "safety_not_acknowledged": "Abyste mohli pokračovat, musíte potvrdit bezpečnostní riziko.",
       "name_already_exists": "Pravidlo s tímto názvem již existuje.",
       "invalid_rgb_color": "Barva RGB musí být seznam tří hodnot mezi 0 a 255.",
       "invalid_color_temp_kelvin": "Teplota barvy musí být mezi 2000 K a 6500 K.",
       "empty_source_entity": "Vyberte zdrojovou entitu, kterou má cíl sledovat.",
-      "source_in_targets": "Zdrojová entita nemůže být zároveň cílem. Vyberte jinou zdrojovou entitu.",
-      "attribute_invalid_for_target": "Tento atribut není podporován žádnou z domén cílových entit.",
+      "source_in_targets": "Zdrojová entita nemůže být zároveň cílem.",
+      "attribute_invalid_for_target": "Žádná z vybraných cílových entit nepodporuje atribut, který by Entity Guard mohl nastavit. Použijte místo toho pravidlo v režimu stavu.",
+      "stored_attribute_unsupported": "Vybrané cílové entity nepodporují atribut pravidla ({attribute}). Vyberte jeden z atributů, které podporují.",
       "source_attribute_required": "Vyberte zdrojový atribut ke čtení, nebo nastavte „Číst hodnotu z“ na Stav.",
-      "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zadejte název atributu, nebo se vraťte zpět a čtěte místo toho stav."
+      "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zvolte místo toho „Stav“."
     },
     "abort": {
       "single_instance_allowed": "Lze nakonfigurovat pouze jeden rozbočovač Entity Guard.",
-      "name_already_exists": "Pravidlo s tímto názvem již existuje.",
       "already_configured": "Toto pravidlo je již nakonfigurováno."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Ověřit, že vynucení proběhlo"
         },
         "data_description": {
-          "debounce_enabled": "Zaškrtněte pro ignorování rychlých změn tam a zpět. Pravidlo se aktivuje pouze tehdy, pokud spouštěč zůstane stejný po dobu odpovídající oknu potlačení zákmitů nastavenému níže. Nechte nezaškrtnuté pro reakci na každou změnu.",
+          "debounce_enabled": "Zaškrtněte pro přidání prodlevy po každém vynucení: jakmile pravidlo vynutí cíl, pozdrží další vynucení na tomto cíli po dobu okna potlačení zákmitů nastaveného níže a po skončení okna cíl ještě jednou zkontroluje. Neodkládá první vynucení — k tomu slouží prodleva před vynucením. Nechte nezaškrtnuté pro reakci na každou změnu.",
           "debounce_seconds": "Okno v sekundách. Min. 0, max. 86400 (24 h).",
           "rate_limit_enabled": "Zaškrtněte pro ponechání ochrany proti smyčkám zapnuté (doporučeno). Odškrtněte pro její vypnutí u tohoto pravidla — nekontrolované smyčky nebudou automaticky zastaveny.",
           "max_enforcements_per_minute": "Kolik vynucení za minutu je povoleno, než se pravidlo automaticky potlačí na 15 minut. Min. 1, max. 600. Ignoruje se, když je ochrana proti smyčkám výše odškrtnuta.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Cílový stav nesmí být prázdný.",
       "invalid_threshold": "Práh a cílová hodnota musí být číselné.",
       "invalid_delay": "Prodleva musí být celé číslo mezi 0 a 86400 sekundami (24 h).",
-      "invalid_rate": "Maximum vynucení za minutu musí být celé číslo mezi 1 a 600.",
       "target_in_triggers": "Cílový stav nemůže být zároveň spouštěcím stavem — vytvořilo by to vynucovací smyčku.",
-      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče ani cíle.",
+      "forbidden_state": "Stavy „unavailable“, „unknown“ a „none“ nelze použít jako spouštěče, cíle ani stavy podmínek.",
       "incomplete_flag": "Musí být nastavena jak entita podmínky, tak požadovaný stav.",
       "safety_not_acknowledged": "Abyste mohli pokračovat, musíte potvrdit bezpečnostní riziko.",
       "name_already_exists": "Pravidlo s tímto názvem již existuje.",
       "invalid_rgb_color": "Barva RGB musí být seznam tří hodnot mezi 0 a 255.",
       "invalid_color_temp_kelvin": "Teplota barvy musí být mezi 2000 K a 6500 K.",
       "empty_source_entity": "Vyberte zdrojovou entitu, kterou má cíl sledovat.",
-      "source_in_targets": "Zdrojová entita nemůže být zároveň cílem. Vyberte jinou zdrojovou entitu.",
-      "attribute_invalid_for_target": "Tento atribut není podporován žádnou z domén cílových entit.",
+      "source_in_targets": "Zdrojová entita nemůže být zároveň cílem.",
+      "attribute_invalid_for_target": "Žádná z vybraných cílových entit nepodporuje atribut, který by Entity Guard mohl nastavit. Použijte místo toho pravidlo v režimu stavu.",
+      "stored_attribute_unsupported": "Vybrané cílové entity nepodporují atribut pravidla ({attribute}). Vyberte jeden z atributů, které podporují.",
       "source_attribute_required": "Vyberte zdrojový atribut ke čtení, nebo nastavte „Číst hodnotu z“ na Stav.",
-      "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zadejte název atributu, nebo se vraťte zpět a čtěte místo toho stav."
+      "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zvolte místo toho „Stav“."
     },
     "abort": {
-      "name_already_exists": "Pravidlo s tímto názvem již existuje.",
       "hub_no_options": "Rozbočovač Entity Guard nemá žádné upravitelné možnosti."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Nebylo nalezeno žádné pravidlo Entity Guard odpovídající {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Více pravidel Entity Guard má název {rule_id}; použijte místo toho entry_id pravidla."
+      "message": "Více pravidel Entity Guard má název {rule_id}; použijte místo toho UUID pravidla (stav jeho senzoru „ID pravidla“)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Vypsat pravidla",
-      "description": "Vrátí konfiguraci a aktuální stav každého pravidla Entity Guard."
+      "description": "Vrátí souhrn stavu každého pravidla Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Vymazat historii pravidla",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Chyba",
-        "disabled": "Zakázáno",
-        "master_disabled": "Hlavní vypnuto",
-        "suppressed": "Potlačeno",
-        "enforcing": "Vynucuje se",
-        "cooldown": "Prodleva",
-        "armed": "Připraveno",
-        "conditional": "Čeká na podmínky",
-        "starting": "Spouští se",
-        "pending": "Chystá se vynutit",
-        "verifying": "Ověřuje se"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Pevný stav",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Stav"
+        "name": "Stav",
+        "state": {
+          "error": "Chyba",
+          "disabled": "Zakázáno",
+          "master_disabled": "Hlavní vypnuto",
+          "suppressed": "Potlačeno",
+          "enforcing": "Vynucuje se",
+          "cooldown": "Prodleva",
+          "armed": "Připraveno",
+          "conditional": "Čeká na podmínky",
+          "starting": "Spouští se",
+          "pending": "Chystá se vynutit",
+          "verifying": "Ověřuje se"
+        }
       },
       "last_enforced": {
         "name": "Naposledy vynuceno"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Zbývající prodleva"
       },
+      "cooldown_ends": {
+        "name": "Konec prodlevy"
+      },
       "safety_status": {
-        "name": "Bezpečnostní stav"
+        "name": "Bezpečnostní stav",
+        "state": {
+          "acknowledged": "Potvrzeno",
+          "not_acknowledged": "Nepotvrzeno"
+        }
       },
       "suppressed_until": {
         "name": "Potlačeno do"
@@ -569,8 +573,8 @@
       "description": "Pravidlo „{rule}“ bylo migrováno z předběžného režimu sledování (Follow mode) do dynamického stavu (Dynamic state), ale nemá žádnou zdrojovou entitu, takže nebude nic vynucovat. Smažte je a vytvořte znovu, tentokrát se zdrojovou entitou."
     },
     "target_entity_missing": {
-      "title": "Chybějící cílová entita v pravidle „{rule_name}“",
-      "description": "Následující cílová entita/entity již neexistují, ale jsou v pravidle použity: {missing_entities}. Pravidlo na nich již nemůže vynucovat stav (přejmenovaná nebo odstraněná cílová entita způsobí, že pravidlo nadále sleduje neexistující entitu). Vyřešte tento problém aktualizací nebo odstraněním pravidla."
+      "title": "Chybějící entita v pravidle „{rule_name}“",
+      "description": "Následující entita/entity použité v pravidle již neexistují: {missing_entities}. Pokud je cíl nebo zdroj přejmenován či odstraněn, pravidlo nadále sleduje neexistující entitu a už nemůže vynucovat stav. Vyřešte tento problém aktualizací nebo odstraněním pravidla."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Pravidlo ověřilo, že cíl dosáhl požadovaného stavu",
       "unreachable": "Pravidlo nedokázalo přimět cíl dosáhnout požadovaného stavu",
       "cancelled": "Pravidlo přerušilo ověřovací cyklus (změnila se podmínka)",
-      "suppressed": "Pravidlo potlačilo vynucení (ochrana proti smyčkám)"
+      "suppressed": "Pravidlo bylo ručně potlačeno (služba, karta nebo nouzové zastavení)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: pravidlo potlačilo vynucení (ochrana proti smyčkám)",
-      "description": "Spustí se, když pravidlo potlačí vynucení, aby ochránilo před smyčkou.",
+      "name": "Entity Guard: pravidlo bylo ručně potlačeno (služba, karta nebo nouzové zastavení)",
+      "description": "Spustí se, když je pravidlo ručně potlačeno: službou entity_guard.suppress, tlačítkem potlačení na kartě nebo nouzovým zastavením. Automatické potlačení po smyčce vynucení místo toho spustí spouštěč loop_detected („pravidlo zjistilo smyčku vynucení“).",
       "fields": {
         "config_entry_id": {
           "name": "Pravidlo (ponechte prázdné pro libovolné pravidlo)",

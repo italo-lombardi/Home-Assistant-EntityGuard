@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "追加条件を要求するにはチェックします（例: 誰も在宅していないときだけ強制、日没後だけ強制）。チェックしない場合はトリガーが発動するたびに強制します。",
           "custom_rate_limit": "ループ保護は、ルールが 1 分あたり 10 回を超えて発動すると自動的に抑制します（デフォルト）。デフォルトを使用する場合はチェックしないでください。独自の数値を設定するか、後の画面でループ保護を完全にオフにするにはチェックします。",
-          "add_debounce": "素早い行き来の変化を無視するにはチェックします。トリガーが後の画面で設定した時間だけ同じ状態を維持した場合にのみルールが動作します。チェックしない場合はすべての変化に対して動作します。",
+          "add_debounce": "強制のたびにクールダウンを設けるにはチェックします。ルールが対象を強制した後、後の画面で設定した時間はその対象へのさらなる強制を保留し、時間枠が終わった時点で対象をもう一度確認します。最初の強制を遅らせるものではありません（その場合は遅延を使用してください）。チェックしない場合はすべての変化に対して動作します。",
           "verify_enabled": "強制後に対象が実際に目的の状態へ到達したことを確認するにはチェックします。ルールはデバイス自身の状態変化（通常1秒以内）を監視し、コマンドは受け付けられたものの変化がなかった場合は到達するまで再強制を続けます。数秒の期限は、応答のないデバイスに対する予備の安全策です。まったく回復しない対象はループ保護により自動抑制され、その後再試行されます。状態モードのルールにのみ表示されます。"
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "遅延は 0 から 86400 秒（24 時間）までの整数である必要があります。",
       "invalid_rate": "1 分あたりの最大強制回数は 1 から 600 までの整数である必要があります。",
       "target_in_triggers": "ターゲット状態をトリガー状態にすることはできません — 強制ループが発生します。",
-      "forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガーまたはターゲットとして使用できません。",
+      "forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガー、ターゲット、または条件の状態として使用できません。",
       "incomplete_flag": "条件エンティティと必要な状態の両方を設定する必要があります。",
       "safety_not_acknowledged": "続行するには安全上のリスクを承認する必要があります。",
       "name_already_exists": "この名前のルールはすでに存在します。",
       "invalid_rgb_color": "RGB 色は 0 から 255 までの 3 つの値のリストである必要があります。",
       "invalid_color_temp_kelvin": "色温度は 2000 K から 6500 K の間である必要があります。",
       "empty_source_entity": "対象が追従するソースエンティティを選択してください。",
-      "source_in_targets": "ソースエンティティを対象にすることはできません。別のソースを選択してください。",
-      "attribute_invalid_for_target": "その属性はどの対象エンティティのドメインでもサポートされていません。",
+      "source_in_targets": "ソースエンティティを対象にすることはできません。",
+      "attribute_invalid_for_target": "選択した対象エンティティのいずれも、Entity Guard が設定できる属性をサポートしていません。代わりに状態モードのルールを使用してください。",
+      "stored_attribute_unsupported": "選択した対象エンティティはルールの属性（{attribute}）をサポートしていません。サポートされている属性のいずれかを選択してください。",
       "source_attribute_required": "読み取るソース属性を選択するか、「値の読み取り元」を状態に設定してください。",
-      "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。属性名を入力するか、戻って代わりに状態を読み取ってください。"
+      "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。代わりに「状態」を選択してください。"
     },
     "abort": {
       "single_instance_allowed": "設定できる Entity Guard ハブは 1 つだけです。",
-      "name_already_exists": "この名前のルールはすでに存在します。",
       "already_configured": "このルールはすでに設定されています。"
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "強制が効いたか検証"
         },
         "data_description": {
-          "debounce_enabled": "素早い行き来の変化を無視するにはチェックします。トリガーが下記で設定したデバウンスウィンドウの間だけ同じ状態を維持した場合にのみルールが動作します。チェックしない場合はすべての変化に対して動作します。",
+          "debounce_enabled": "強制のたびにクールダウンを設けるにはチェックします。ルールが対象を強制した後、下記で設定したデバウンスウィンドウの間はその対象へのさらなる強制を保留し、時間枠が終わった時点で対象をもう一度確認します。最初の強制を遅らせるものではありません（その場合は遅延を使用してください）。チェックしない場合はすべての変化に対して動作します。",
           "debounce_seconds": "秒単位のウィンドウ。最小 0、最大 86400（24 時間）。",
           "rate_limit_enabled": "ループ保護を有効に保つにはチェックします（推奨）。このルールで無効にするにはチェックを外します — 暴走するループは自動的に停止されません。",
           "max_enforcements_per_minute": "ルールが 15 分間自動抑制されるまでに 1 分あたり許可される強制回数。最小 1、最大 600。上記でループ保護のチェックを外した場合は無視されます。",
@@ -318,22 +318,21 @@
       "empty_target_state": "ターゲット状態を空にすることはできません。",
       "invalid_threshold": "しきい値とターゲット値は数値である必要があります。",
       "invalid_delay": "遅延は 0 から 86400 秒（24 時間）までの整数である必要があります。",
-      "invalid_rate": "1 分あたりの最大強制回数は 1 から 600 までの整数である必要があります。",
       "target_in_triggers": "ターゲット状態をトリガー状態にすることはできません — 強制ループが発生します。",
-      "forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガーまたはターゲットとして使用できません。",
+      "forbidden_state": "状態 'unavailable'、'unknown'、'none' はトリガー、ターゲット、または条件の状態として使用できません。",
       "incomplete_flag": "条件エンティティと必要な状態の両方を設定する必要があります。",
       "safety_not_acknowledged": "続行するには安全上のリスクを承認する必要があります。",
       "name_already_exists": "この名前のルールはすでに存在します。",
       "invalid_rgb_color": "RGB 色は 0 から 255 までの 3 つの値のリストである必要があります。",
       "invalid_color_temp_kelvin": "色温度は 2000 K から 6500 K の間である必要があります。",
       "empty_source_entity": "対象が追従するソースエンティティを選択してください。",
-      "source_in_targets": "ソースエンティティを対象にすることはできません。別のソースを選択してください。",
-      "attribute_invalid_for_target": "その属性はどの対象エンティティのドメインでもサポートされていません。",
+      "source_in_targets": "ソースエンティティを対象にすることはできません。",
+      "attribute_invalid_for_target": "選択した対象エンティティのいずれも、Entity Guard が設定できる属性をサポートしていません。代わりに状態モードのルールを使用してください。",
+      "stored_attribute_unsupported": "選択した対象エンティティはルールの属性（{attribute}）をサポートしていません。サポートされている属性のいずれかを選択してください。",
       "source_attribute_required": "読み取るソース属性を選択するか、「値の読み取り元」を状態に設定してください。",
-      "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。属性名を入力するか、戻って代わりに状態を読み取ってください。"
+      "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。代わりに「状態」を選択してください。"
     },
     "abort": {
-      "name_already_exists": "この名前のルールはすでに存在します。",
       "hub_no_options": "Entity Guard ハブには編集可能なオプションがありません。"
     }
   },
@@ -342,7 +341,7 @@
       "message": "{rule_id} に一致する Entity Guard ルールが見つかりません。"
     },
     "rule_name_ambiguous": {
-      "message": "{rule_id} という名前の Entity Guard ルールが複数あります。ルールの entry_id を使用してください。"
+      "message": "{rule_id} という名前の Entity Guard ルールが複数あります。代わりにルールの UUID（その「ルール ID」センサーの状態）を使用してください。"
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "ルール一覧",
-      "description": "すべての Entity Guard ルールの設定と現在のステータスを返します。"
+      "description": "すべての Entity Guard ルールのステータス概要を返します（rule_id, name, target_entities, mode, status, enabled, suppressed_until）。"
     },
     "clear_history": {
       "name": "ルール履歴をクリア",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "エラー",
-        "disabled": "無効",
-        "master_disabled": "マスター無効",
-        "suppressed": "抑制中",
-        "enforcing": "強制中",
-        "cooldown": "クールダウン",
-        "armed": "待機中",
-        "conditional": "条件待ち",
-        "starting": "起動中",
-        "pending": "強制直前",
-        "verifying": "検証中"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "固定状態",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "ステータス"
+        "name": "ステータス",
+        "state": {
+          "error": "エラー",
+          "disabled": "無効",
+          "master_disabled": "マスター無効",
+          "suppressed": "抑制中",
+          "enforcing": "強制中",
+          "cooldown": "クールダウン",
+          "armed": "待機中",
+          "conditional": "条件待ち",
+          "starting": "起動中",
+          "pending": "強制直前",
+          "verifying": "検証中"
+        }
       },
       "last_enforced": {
         "name": "最終強制"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "クールダウン残り"
       },
+      "cooldown_ends": {
+        "name": "クールダウン終了時刻"
+      },
       "safety_status": {
-        "name": "安全性ステータス"
+        "name": "安全性ステータス",
+        "state": {
+          "acknowledged": "承認済み",
+          "not_acknowledged": "未承認"
+        }
       },
       "suppressed_until": {
         "name": "抑制終了時刻"
@@ -569,8 +573,8 @@
       "description": "ルール「{rule}」はプレリリース版の追従モードからダイナミック状態へ移行されましたが、ソースエンティティがないため強制されません。このルールを削除し、ソースエンティティを選択して作成し直してください。"
     },
     "target_entity_missing": {
-      "title": "ルール「{rule_name}」の対象エンティティが存在しません",
-      "description": "次の対象エンティティは存在しませんが、ルールで参照されています: {missing_entities}。ルールはこれらに対して状態を強制できなくなりました (対象の名称変更または削除により、ルールが存在しないエンティティを監視したままになります)。この問題を解決するには、ルールを更新または削除してください。"
+      "title": "ルール「{rule_name}」のエンティティが存在しません",
+      "description": "このルールで使用されている次のエンティティは存在しません: {missing_entities}。対象またはソースの名称変更や削除により、ルールは存在しないエンティティを監視したままになり、状態を強制できなくなります。この問題を解決するには、ルールを更新または削除してください。"
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "ルールが対象の目的の状態への到達を確認したとき",
       "unreachable": "ルールが強制しても対象を目的の状態にできなかったとき",
       "cancelled": "ルールが条件の変化により検証サイクルを中止したとき",
-      "suppressed": "ルールがループ保護により強制を抑制したとき"
+      "suppressed": "ルールが手動で抑制されたとき（サービス、カード、または緊急停止）"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: ルールが強制を抑制しました（ループ保護）",
-      "description": "ルールがループから保護するために強制を抑制したときに発火します。",
+      "name": "Entity Guard: ルールが手動で抑制されました（サービス、カード、または緊急停止）",
+      "description": "ルールが手動で抑制されたとき（entity_guard.suppress サービス、カードの抑制ボタン、または緊急停止）に発火します。強制ループによる自動抑制では、代わりに loop_detected トリガー（「ルールが強制ループを検出しました」）が発火します。",
       "fields": {
         "config_entry_id": {
           "name": "ルール（任意のルールの場合は空欄）",

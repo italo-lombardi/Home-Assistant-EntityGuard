@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "勾选以要求额外条件（例如仅在无人在家时强制执行，仅在日落后强制执行）。不勾选则每次触发时都执行强制。",
           "custom_rate_limit": "循环保护会在规则每分钟触发超过 10 次时自动抑制它（默认）。不勾选则使用默认值。勾选可自行设置数值，或在后续界面完全关闭循环保护。",
-          "add_debounce": "勾选以忽略快速来回的变化。仅当触发在您设定的时长内保持不变时规则才会执行操作（时长在后续界面设置）。不勾选则每次变化都执行操作。",
+          "add_debounce": "勾选以在每次强制执行后加入冷却期：规则对目标强制执行后，会在您于后续界面设定的时长内暂缓对该目标的后续强制执行，并在时间窗结束时再检查一次该目标。它不会推迟首次强制执行；如需推迟，请使用延迟。不勾选则每次变化都执行操作。",
           "verify_enabled": "勾选后，将在强制执行后确认目标是否真正达到了期望状态。规则会监听设备自身的状态变化（通常在一秒内）；如果命令已被接受但状态并未改变，则持续重新强制执行，直到达到期望状态；对于不作响应的设备，还设有几秒钟的截止时限作为兜底保障。对于始终无法恢复的目标，循环保护会将其自动抑制，随后再次重试。仅对状态模式规则显示。"
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "延迟必须是 0 到 86400 秒（24 小时）之间的整数。",
       "invalid_rate": "每分钟最大强制执行次数必须是 1 到 600 之间的整数。",
       "target_in_triggers": "目标状态不能同时是触发状态 — 这会造成强制执行循环。",
-      "forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态或目标状态。",
+      "forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态、目标状态或条件状态。",
       "incomplete_flag": "必须同时设置条件实体和所需状态。",
       "safety_not_acknowledged": "您必须确认安全风险才能继续。",
       "name_already_exists": "已存在同名规则。",
       "invalid_rgb_color": "RGB 颜色必须是三个 0 到 255 之间的值组成的列表。",
       "invalid_color_temp_kelvin": "色温必须在 2000 K 到 6500 K 之间。",
       "empty_source_entity": "请为目标实体选择一个要跟随的源实体。",
-      "source_in_targets": "源实体不能同时是目标实体。请选择其他源实体。",
-      "attribute_invalid_for_target": "任一目标实体的域都不支持该属性。",
+      "source_in_targets": "源实体不能同时是目标实体。",
+      "attribute_invalid_for_target": "所选目标实体均不支持 Entity Guard 可设置的属性。请改用状态模式规则。",
+      "stored_attribute_unsupported": "所选目标实体不支持该规则的属性（{attribute}）。请选择它们支持的属性之一。",
       "source_attribute_required": "请选择要读取的源属性，或将“读取值来源”设为状态。",
-      "source_has_no_attributes": "源实体没有可读取的属性。请输入属性名称，或返回并改为读取实体状态。"
+      "source_has_no_attributes": "源实体没有可读取的属性。请改为选择“状态”。"
     },
     "abort": {
       "single_instance_allowed": "只能配置一个 Entity Guard 中枢。",
-      "name_already_exists": "已存在同名规则。",
       "already_configured": "此规则已配置。"
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "验证强制执行是否生效"
         },
         "data_description": {
-          "debounce_enabled": "勾选以忽略快速来回的变化。仅当触发在您于下方设定的防抖窗口内保持不变时规则才会执行操作。不勾选则每次变化都执行操作。",
+          "debounce_enabled": "勾选以在每次强制执行后加入冷却期：规则对目标强制执行后，会在您于下方设定的防抖窗口内暂缓对该目标的后续强制执行，并在时间窗结束时再检查一次该目标。它不会推迟首次强制执行；如需推迟，请使用延迟。不勾选则每次变化都执行操作。",
           "debounce_seconds": "窗口时长（秒）。最小 0，最大 86400（24 小时）。",
           "rate_limit_enabled": "勾选以保持循环保护开启（推荐）。取消勾选可为此规则禁用它 — 失控循环将不会被自动阻止。",
           "max_enforcements_per_minute": "规则自动抑制 15 分钟前每分钟允许的强制执行次数。最小 1，最大 600。上方取消勾选循环保护时忽略此项。",
@@ -318,22 +318,21 @@
       "empty_target_state": "目标状态不能为空。",
       "invalid_threshold": "阈值和目标值必须为数值。",
       "invalid_delay": "延迟必须是 0 到 86400 秒（24 小时）之间的整数。",
-      "invalid_rate": "每分钟最大强制执行次数必须是 1 到 600 之间的整数。",
       "target_in_triggers": "目标状态不能同时是触发状态 — 这会造成强制执行循环。",
-      "forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态或目标状态。",
+      "forbidden_state": "状态 'unavailable'、'unknown' 和 'none' 不能用作触发状态、目标状态或条件状态。",
       "incomplete_flag": "必须同时设置条件实体和所需状态。",
       "safety_not_acknowledged": "您必须确认安全风险才能继续。",
       "name_already_exists": "已存在同名规则。",
       "invalid_rgb_color": "RGB 颜色必须是三个 0 到 255 之间的值组成的列表。",
       "invalid_color_temp_kelvin": "色温必须在 2000 K 到 6500 K 之间。",
       "empty_source_entity": "请为目标实体选择一个要跟随的源实体。",
-      "source_in_targets": "源实体不能同时是目标实体。请选择其他源实体。",
-      "attribute_invalid_for_target": "任一目标实体的域都不支持该属性。",
+      "source_in_targets": "源实体不能同时是目标实体。",
+      "attribute_invalid_for_target": "所选目标实体均不支持 Entity Guard 可设置的属性。请改用状态模式规则。",
+      "stored_attribute_unsupported": "所选目标实体不支持该规则的属性（{attribute}）。请选择它们支持的属性之一。",
       "source_attribute_required": "请选择要读取的源属性，或将“读取值来源”设为状态。",
-      "source_has_no_attributes": "源实体没有可读取的属性。请输入属性名称，或返回并改为读取实体状态。"
+      "source_has_no_attributes": "源实体没有可读取的属性。请改为选择“状态”。"
     },
     "abort": {
-      "name_already_exists": "已存在同名规则。",
       "hub_no_options": "Entity Guard 中枢没有可编辑的选项。"
     }
   },
@@ -342,7 +341,7 @@
       "message": "未找到与 {rule_id} 匹配的 Entity Guard 规则。"
     },
     "rule_name_ambiguous": {
-      "message": "存在多个名为 {rule_id} 的 Entity Guard 规则；请改用该规则的 entry_id。"
+      "message": "存在多个名为 {rule_id} 的 Entity Guard 规则；请改用该规则的 UUID（即其“规则 ID”传感器的状态）。"
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "列出规则",
-      "description": "返回每个 Entity Guard 规则的配置和当前状态。"
+      "description": "返回每个 Entity Guard 规则的状态摘要（rule_id, name, target_entities, mode, status, enabled, suppressed_until）。"
     },
     "clear_history": {
       "name": "清除规则历史",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "错误",
-        "disabled": "已禁用",
-        "master_disabled": "主开关已禁用",
-        "suppressed": "已抑制",
-        "enforcing": "正在强制执行",
-        "cooldown": "冷却中",
-        "armed": "已激活",
-        "conditional": "等待条件",
-        "starting": "正在启动",
-        "pending": "即将强制执行",
-        "verifying": "正在验证"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "固定状态",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "状态"
+        "name": "状态",
+        "state": {
+          "error": "错误",
+          "disabled": "已禁用",
+          "master_disabled": "主开关已禁用",
+          "suppressed": "已抑制",
+          "enforcing": "正在强制执行",
+          "cooldown": "冷却中",
+          "armed": "已激活",
+          "conditional": "等待条件",
+          "starting": "正在启动",
+          "pending": "即将强制执行",
+          "verifying": "正在验证"
+        }
       },
       "last_enforced": {
         "name": "上次强制执行"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "剩余冷却时间"
       },
+      "cooldown_ends": {
+        "name": "冷却结束时间"
+      },
       "safety_status": {
-        "name": "安全状态"
+        "name": "安全状态",
+        "state": {
+          "acknowledged": "已确认",
+          "not_acknowledged": "未确认"
+        }
       },
       "suppressed_until": {
         "name": "抑制至"
@@ -569,8 +573,8 @@
       "description": "规则“{rule}”已从预发布版的“跟随”模式迁移到“动态状态”模式，但它没有源实体，因此不会生效。请删除该规则并重新创建，创建时选择一个源实体。"
     },
     "target_entity_missing": {
-      "title": "规则“{rule_name}”中的目标实体缺失",
-      "description": "以下目标实体已不存在，但仍被该规则引用：{missing_entities}。规则无法再对其强制执行状态（目标被重命名或删除后，规则会一直监视一个已失效的实体）。请更新或删除该规则以解决此问题。"
+      "title": "规则“{rule_name}”中的实体缺失",
+      "description": "该规则使用的以下实体已不存在：{missing_entities}。目标或源实体被重命名或删除后，规则会一直监视一个已失效的实体，因而无法再强制执行状态。请更新或删除该规则以解决此问题。"
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "规则已确认目标达到期望状态",
       "unreachable": "规则无法使目标达到期望状态",
       "cancelled": "规则因外部条件变化而放弃了一次验证检查",
-      "suppressed": "规则已抑制强制执行（循环保护）"
+      "suppressed": "规则被手动抑制（服务、卡片或紧急停止）"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard：规则已抑制强制执行（循环保护）",
-      "description": "当规则为防止循环而抑制强制执行时触发。",
+      "name": "Entity Guard：规则被手动抑制（服务、卡片或紧急停止）",
+      "description": "当规则被手动抑制时触发：通过 entity_guard.suppress 服务、卡片上的抑制按钮或紧急停止。因强制执行循环而自动抑制时，触发的是 loop_detected 触发器（“规则检测到强制执行循环”）。",
       "fields": {
         "config_entry_id": {
           "name": "规则（留空表示任意规则）",

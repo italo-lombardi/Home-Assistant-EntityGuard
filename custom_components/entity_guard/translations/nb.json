@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Kryss av for å kreve ekstra betingelser (f.eks. håndhev kun når ingen er hjemme, kun etter solnedgang). La være å krysse av for å håndheve hver gang utløseren slår til.",
           "custom_rate_limit": "Løkkebeskyttelse undertrykker automatisk regelen hvis den utløses mer enn 10 ganger per minutt (standard). La være å krysse av for å bruke standard. Kryss av for å sette ditt eget tall, eller for å slå av løkkebeskyttelsen helt på et senere skjermbilde.",
-          "add_debounce": "Kryss av for å ignorere raske endringer frem og tilbake. Regelen utføres bare hvis utløseren forblir den samme i tiden du angir på et senere skjermbilde. La være å krysse av for å reagere på hver endring.",
+          "add_debounce": "Kryss av for å legge til en nedkjøling etter hver håndheving: når regelen har håndhevet et mål, holder den tilbake videre håndheving på det målet i tiden du angir på et senere skjermbilde, og sjekker målet én gang til når vinduet utløper. Den utsetter ikke den første håndhevingen – bruk forsinkelsen til det. La være å krysse av for å reagere på hver endring.",
           "verify_enabled": "Kryss av for å bekrefte at målet faktisk nådde ønsket tilstand etter håndheving. Regelen følger med på enhetens egen tilstandsendring (vanligvis innen ett sekund) og fortsetter å håndheve på nytt til målet lander, hvis kommandoen ble godtatt men ingenting endret seg; en frist på noen sekunder er bare et sikkerhetsnett for en enhet som er taus. Et mål som aldri kommer seg, blir automatisk undertrykt av løkkebeskyttelsen og deretter forsøkt på nytt. Vises bare for regler i tilstandsmodus."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Forsinkelse må være et heltall mellom 0 og 86400 sekunder (24t).",
       "invalid_rate": "Maks håndhevinger per minutt må være et heltall mellom 1 og 600.",
       "target_in_triggers": "Måltilstand kan ikke også være en utløsertilstand — det ville skapt en håndhevingsløkke.",
-      "forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere eller mål.",
+      "forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere, mål eller betingelsestilstander.",
       "incomplete_flag": "Både betingelsesenhet og påkrevd tilstand må være satt.",
       "safety_not_acknowledged": "Du må bekrefte sikkerhetsrisikoen for å fortsette.",
       "name_already_exists": "En regel med dette navnet finnes allerede.",
       "invalid_rgb_color": "RGB-farge må være en liste med tre verdier mellom 0 og 255.",
       "invalid_color_temp_kelvin": "Fargetemperaturen må være mellom 2000 K og 6500 K.",
       "empty_source_entity": "Velg en kildeenhet som målet skal følge.",
-      "source_in_targets": "Kildeenheten kan ikke også være et mål. Velg en annen kilde.",
-      "attribute_invalid_for_target": "Det attributtet støttes ikke av noen av målenhetenes domener.",
+      "source_in_targets": "Kildeenheten kan ikke også være et mål.",
+      "attribute_invalid_for_target": "Ingen av de valgte målenhetene støtter et attributt som Entity Guard kan angi. Bruk en regel i tilstandsmodus i stedet.",
+      "stored_attribute_unsupported": "De valgte målenhetene støtter ikke regelens attributt ({attribute}). Velg et av attributtene de støtter.",
       "source_attribute_required": "Velg kildeattributtet som skal leses, eller sett «Les verdi fra» til Tilstand.",
-      "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Skriv inn et attributtnavn, eller gå tilbake og les tilstanden i stedet."
+      "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Velg «Tilstand» i stedet."
     },
     "abort": {
       "single_instance_allowed": "Bare én Entity Guard-hub kan konfigureres.",
-      "name_already_exists": "En regel med dette navnet finnes allerede.",
       "already_configured": "Denne regelen er allerede konfigurert."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Bekreft at håndheving fungerte"
         },
         "data_description": {
-          "debounce_enabled": "Kryss av for å ignorere raske endringer frem og tilbake. Regelen utføres bare hvis utløseren forblir den samme i debounce-vinduet som er satt nedenfor. La være å krysse av for å reagere på hver endring.",
+          "debounce_enabled": "Kryss av for å legge til en nedkjøling etter hver håndheving: når regelen har håndhevet et mål, holder den tilbake videre håndheving på det målet i debounce-vinduet som er satt nedenfor, og sjekker målet én gang til når vinduet utløper. Den utsetter ikke den første håndhevingen – bruk forsinkelsen til det. La være å krysse av for å reagere på hver endring.",
           "debounce_seconds": "Vindu i sekunder. Min 0, maks 86400 (24t).",
           "rate_limit_enabled": "Kryss av for å beholde løkkebeskyttelsen på (anbefalt). Fjern avkryssing for å deaktivere den for denne regelen — løpske løkker vil ikke bli stoppet automatisk.",
           "max_enforcements_per_minute": "Hvor mange håndhevinger per minutt som tillates før regelen automatisk undertrykkes i 15 minutter. Min 1, maks 600. Ignoreres når løkkebeskyttelsen er fjernet over.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Måltilstand kan ikke være tom.",
       "invalid_threshold": "Terskel og målverdi må være numeriske.",
       "invalid_delay": "Forsinkelse må være et heltall mellom 0 og 86400 sekunder (24t).",
-      "invalid_rate": "Maks håndhevinger per minutt må være et heltall mellom 1 og 600.",
       "target_in_triggers": "Måltilstand kan ikke også være en utløsertilstand — det ville skapt en håndhevingsløkke.",
-      "forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere eller mål.",
+      "forbidden_state": "Tilstandene «unavailable», «unknown» og «none» kan ikke brukes som utløsere, mål eller betingelsestilstander.",
       "incomplete_flag": "Både betingelsesenhet og påkrevd tilstand må være satt.",
       "safety_not_acknowledged": "Du må bekrefte sikkerhetsrisikoen for å fortsette.",
       "name_already_exists": "En regel med dette navnet finnes allerede.",
       "invalid_rgb_color": "RGB-farge må være en liste med tre verdier mellom 0 og 255.",
       "invalid_color_temp_kelvin": "Fargetemperaturen må være mellom 2000 K og 6500 K.",
       "empty_source_entity": "Velg en kildeenhet som målet skal følge.",
-      "source_in_targets": "Kildeenheten kan ikke også være et mål. Velg en annen kilde.",
-      "attribute_invalid_for_target": "Det attributtet støttes ikke av noen av målenhetenes domener.",
+      "source_in_targets": "Kildeenheten kan ikke også være et mål.",
+      "attribute_invalid_for_target": "Ingen av de valgte målenhetene støtter et attributt som Entity Guard kan angi. Bruk en regel i tilstandsmodus i stedet.",
+      "stored_attribute_unsupported": "De valgte målenhetene støtter ikke regelens attributt ({attribute}). Velg et av attributtene de støtter.",
       "source_attribute_required": "Velg kildeattributtet som skal leses, eller sett «Les verdi fra» til Tilstand.",
-      "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Skriv inn et attributtnavn, eller gå tilbake og les tilstanden i stedet."
+      "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Velg «Tilstand» i stedet."
     },
     "abort": {
-      "name_already_exists": "En regel med dette navnet finnes allerede.",
       "hub_no_options": "Entity Guard-huben har ingen redigerbare alternativer."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Fant ingen Entity Guard-regel som samsvarer med «{rule_id}»."
     },
     "rule_name_ambiguous": {
-      "message": "Flere Entity Guard-regler heter {rule_id}; bruk regelens entry_id i stedet."
+      "message": "Flere Entity Guard-regler heter {rule_id}; bruk regelens UUID i stedet (tilstanden til dens Regel-ID-sensor)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "List opp regler",
-      "description": "Returner konfigurasjon og gjeldende status for hver Entity Guard-regel."
+      "description": "Returner en statusoversikt for hver Entity Guard-regel (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Tøm regelhistorikk",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Feil",
-        "disabled": "Deaktivert",
-        "master_disabled": "Hoved deaktivert",
-        "suppressed": "Undertrykt",
-        "enforcing": "Håndhever",
-        "cooldown": "Nedkjøling",
-        "armed": "Aktivert",
-        "conditional": "Venter på betingelser",
-        "starting": "Starter",
-        "pending": "I ferd med å håndheve",
-        "verifying": "Verifiserer"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fast tilstand",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Feil",
+          "disabled": "Deaktivert",
+          "master_disabled": "Hoved deaktivert",
+          "suppressed": "Undertrykt",
+          "enforcing": "Håndhever",
+          "cooldown": "Nedkjøling",
+          "armed": "Aktivert",
+          "conditional": "Venter på betingelser",
+          "starting": "Starter",
+          "pending": "I ferd med å håndheve",
+          "verifying": "Verifiserer"
+        }
       },
       "last_enforced": {
         "name": "Sist håndhevet"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Gjenstående nedkjøling"
       },
+      "cooldown_ends": {
+        "name": "Nedkjøling slutter"
+      },
       "safety_status": {
-        "name": "Sikkerhetsstatus"
+        "name": "Sikkerhetsstatus",
+        "state": {
+          "acknowledged": "Bekreftet",
+          "not_acknowledged": "Ikke bekreftet"
+        }
       },
       "suppressed_until": {
         "name": "Undertrykt til"
@@ -569,8 +573,8 @@
       "description": "Regelen «{rule}» ble migrert fra en forhåndsversjon av Følgemodus til Dynamisk tilstand, men den har ingen kildeenhet og vil ikke håndheves. Slett den og opprett den på nytt, og velg en kildeenhet."
     },
     "target_entity_missing": {
-      "title": "Målenhet mangler i regelen «{rule_name}»",
-      "description": "Følgende målenhet(er) finnes ikke lenger, men blir referert til i regelen: {missing_entities}. Regelen kan ikke lenger håndheve tilstand på dem (når et mål får nytt navn eller fjernes, fortsetter regelen å overvåke en enhet som ikke lenger finnes). Oppdater eller fjern regelen for å løse dette problemet."
+      "title": "Enhet mangler i regelen «{rule_name}»",
+      "description": "Følgende enhet(er) som regelen bruker, finnes ikke lenger: {missing_entities}. Når et mål eller kilden får nytt navn eller fjernes, fortsetter regelen å overvåke en enhet som ikke lenger finnes, og kan ikke lenger håndheve tilstand. Oppdater eller fjern regelen for å løse dette problemet."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regel bekreftet at et mål nådde ønsket tilstand",
       "unreachable": "Regel klarte ikke å få et mål til ønsket tilstand",
       "cancelled": "Regel forlot en verifiseringssyklus (betingelse endret seg)",
-      "suppressed": "Regel undertrykte håndheving (løkkevern)"
+      "suppressed": "Regel ble undertrykt manuelt (tjeneste, kort eller panikkstopp)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: en regel undertrykte håndheving (løkkevern)",
-      "description": "Utløses når en regel undertrykker håndheving for å beskytte mot en løkke.",
+      "name": "Entity Guard: en regel ble undertrykt manuelt (tjeneste, kort eller panikkstopp)",
+      "description": "Utløses når en regel undertrykkes manuelt: via tjenesten entity_guard.suppress, kortets undertrykk-knapp eller panikkstopp. Automatisk undertrykking etter en håndhevingsløkke utløser i stedet utløseren loop_detected («en regel oppdaget en håndhevingsløkke»).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (la stå tom for alle regler)",

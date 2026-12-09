@@ -476,6 +476,9 @@ def test_status_sensor_target_outcomes_attr_serialized():
     assert "target_outcomes" in EntityGuardStatusSensor._unrecorded_attributes
     assert "pending_enforcement_due" in EntityGuardStatusSensor._unrecorded_attributes
     assert "cooldown_ends" in EntityGuardStatusSensor._unrecorded_attributes
+    # Moves on every target/source event; bounded but chatty → not recorded.
+    assert "target_compliance" in EntityGuardStatusSensor._unrecorded_attributes
+    assert "follow_desired_state" in EntityGuardStatusSensor._unrecorded_attributes
 
 
 def test_status_sensor_target_outcomes_empty_by_default():

@@ -216,3 +216,23 @@ def test_describe_cancelled_fallbacks():
     assert "light.x" in result["message"]
     assert "condition changed" in result["message"]
     assert result["entity_id"] == "light.x"
+
+
+def test_describe_loop_detected_branches_on_cause():
+    registered = {}
+    async_describe_events(MagicMock(), lambda d, e, f: registered.update({e: f}))
+    describe = registered[EVENT_LOOP_DETECTED]
+    rate = describe(_make_event({"rule_name": "R", "cause": "rate_limit"}))
+    dead = describe(_make_event({"rule_name": "R", "cause": "unreachable_loop"}))
+    assert "rate limit" in rate["message"]
+    assert "rate limit" not in dead["message"]
+    assert "never reached desired state" in dead["message"]
+
+
+def test_describe_suppressed_carries_entity_id():
+    registered = {}
+    async_describe_events(MagicMock(), lambda d, e, f: registered.update({e: f}))
+    result = registered[EVENT_SUPPRESSED](
+        _make_event({"rule_name": "R", "entity_id": "sensor.r_status"})
+    )
+    assert result["entity_id"] == "sensor.r_status"

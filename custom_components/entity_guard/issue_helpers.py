@@ -14,8 +14,8 @@ from homeassistant.helpers.issue_registry import (
 )
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 
-from .const import DOMAIN
-from .models import parse_rule_config
+from .const import DOMAIN, MODE_DYNAMIC_ATTRIBUTE, MODE_DYNAMIC_STATE
+from .models import RuleConfig, parse_rule_config
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +38,18 @@ _UNSUPPORTED_DOMAIN_TEMPLATE_QUERY = (
 _UNSUPPORTED_STATE_TEMPLATE_QUERY = (
     "/new?template=unsupported_state.yml&labels=enhancement,unsupported-state"
 )
+
+
+def source_entities(config: RuleConfig) -> list[str]:
+    """The followed source of a dynamic-mode rule ([] for fixed rules).
+
+    Mode-gated so a stale source_entity left in a fixed rule's data is ignored.
+    """
+    if config.mode in (MODE_DYNAMIC_STATE, MODE_DYNAMIC_ATTRIBUTE) and (
+        config.source_entity
+    ):
+        return [config.source_entity]
+    return []
 
 
 def missing_flags_issue_id(entry_id: str) -> str:
@@ -128,7 +140,10 @@ async def async_check_missing_target_entities(
         return
 
     issue_id = missing_targets_issue_id(entry_id)
-    if not config.target_entities:
+    # A dynamic rule's source is checked too: a renamed/removed source leaves
+    # the rule ARMED but never acting again — the same silent failure.
+    watched = [*config.target_entities, *source_entities(config)]
+    if not watched:
         _LOGGER.debug("No target entities configured for rule %s", entry_id)
         async_delete_issue(hass, DOMAIN, issue_id)
         return
@@ -139,7 +154,7 @@ async def async_check_missing_target_entities(
     # and must not be flagged missing just because it has no registry entry.
     missing_targets: list[str] = [
         target
-        for target in config.target_entities
+        for target in watched
         if ent_reg.async_get(target) is None and hass.states.get(target) is None
     ]
 
@@ -176,7 +191,7 @@ def unsupported_domain_issue_id(domain: str) -> str:
     return f"{ISSUE_UNSUPPORTED_DOMAIN}_{domain}"
 
 
-def async_raise_unsupported_domain(hass: HomeAssistant, domain: str) -> None:
+def async_raise_unsupported_domain(hass: HomeAssistant, domain: str) -> str:
     """Raise a repair issue when a rule targets a domain with no service mapping.
 
     Fires from the enforce path's no_service_mapping skip: the user built (by
@@ -185,9 +200,10 @@ def async_raise_unsupported_domain(hass: HomeAssistant, domain: str) -> None:
     "Learn more" link opens a GitHub issue-form template asking for the domain /
     desired state / example entity so the service map can be expanded.
 
-    No self-clear: an unmapped domain only becomes mapped via a code update +
-    restart, and a restart clears repair issues anyway (unlike the missing-entity
-    helpers, whose condition can flip at runtime). Add clearing only if it nags.
+    Returns the issue id. Cleared when the raising rule unloads (options reload
+    or removal) and no other loaded rule raised it — a user typo fixed in the
+    options must not leave the card behind; a still-broken rule re-raises it on
+    its next enforce.
     """
     learn_more_url: str | None = None
     # ponytail: the enforce path only runs while loaded, so the lookup normally
@@ -207,16 +223,18 @@ def async_raise_unsupported_domain(hass: HomeAssistant, domain: str) -> None:
             + f"&domain={quote(domain)}"
         )
 
+    issue_id = unsupported_domain_issue_id(domain)
     async_create_issue(
         hass,
         DOMAIN,
-        unsupported_domain_issue_id(domain),
+        issue_id,
         is_fixable=False,
         severity=IssueSeverity.WARNING,
         translation_key=ISSUE_UNSUPPORTED_DOMAIN,
         translation_placeholders={"domain": domain},
         learn_more_url=learn_more_url,
     )
+    return issue_id
 
 
 def unsupported_state_issue_id(domain: str, state: str) -> str:
@@ -230,7 +248,7 @@ def unsupported_state_issue_id(domain: str, state: str) -> str:
     return f"{ISSUE_UNSUPPORTED_STATE}_{domain}_{state}"
 
 
-def async_raise_unsupported_state(hass: HomeAssistant, domain: str, state: str) -> None:
+def async_raise_unsupported_state(hass: HomeAssistant, domain: str, state: str) -> str:
     """Raise a repair issue when a rule wants a state the domain can't be set to.
 
     Fires from the enforce path's no_service_mapping skip when the domain IS in a
@@ -241,8 +259,8 @@ def async_raise_unsupported_state(hass: HomeAssistant, domain: str, state: str) 
     the gap. The "Learn more" link opens a GitHub issue-form prefilled with the
     domain and the state.
 
-    No self-clear: the same rationale as async_raise_unsupported_domain — a new
-    state mapping lands via a code update + restart, which clears repair issues.
+    Returns the issue id; cleared on rule unload exactly like
+    async_raise_unsupported_domain.
     """
     learn_more_url: str | None = None
     # ponytail: the enforce path only runs while loaded; the guard covers the narrow
@@ -259,13 +277,15 @@ def async_raise_unsupported_state(hass: HomeAssistant, domain: str, state: str) 
             + f"&domain={quote(domain)}&state={quote(state)}"
         )
 
+    issue_id = unsupported_state_issue_id(domain, state)
     async_create_issue(
         hass,
         DOMAIN,
-        unsupported_state_issue_id(domain, state),
+        issue_id,
         is_fixable=False,
         severity=IssueSeverity.WARNING,
         translation_key=ISSUE_UNSUPPORTED_STATE,
         translation_placeholders={"domain": domain, "state": state},
         learn_more_url=learn_more_url,
     )
+    return issue_id

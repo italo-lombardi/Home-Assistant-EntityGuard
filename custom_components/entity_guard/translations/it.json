@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Seleziona per richiedere condizioni aggiuntive (es. applicare solo quando nessuno è in casa, solo dopo il tramonto). Lascia deselezionato per applicare ogni volta che il trigger si attiva.",
           "custom_rate_limit": "La protezione anti-loop sopprime automaticamente la regola se si attiva più di 10 volte al minuto (predefinito). Lascia deselezionato per usare il valore predefinito. Seleziona per impostare un valore personalizzato o per disattivare completamente la protezione anti-loop in una schermata successiva.",
-          "add_debounce": "Seleziona per ignorare i cambiamenti rapidi avanti e indietro. La regola agisce solo se il trigger rimane invariato per il tempo impostato in una schermata successiva. Lascia deselezionato per agire ad ogni cambiamento.",
+          "add_debounce": "Seleziona per aggiungere un cooldown dopo ogni applicazione: quando la regola applica una destinazione, trattiene le ulteriori applicazioni su quella destinazione per il tempo impostato in una schermata successiva e, allo scadere della finestra, ricontrolla la destinazione una volta. Non ritarda la prima applicazione: per questo usa il ritardo. Lascia deselezionato per agire ad ogni cambiamento.",
           "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene sospesa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Il ritardo deve essere un numero intero compreso tra 0 e 86400 secondi (24h).",
       "invalid_rate": "Il numero massimo di applicazioni al minuto deve essere un numero intero compreso tra 1 e 600.",
       "target_in_triggers": "Lo stato di destinazione non può essere anche uno stato di attivazione — questo creerebbe un loop di applicazione.",
-      "forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger o destinazioni.",
+      "forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger, destinazioni o stati delle condizioni.",
       "incomplete_flag": "Devono essere impostati sia l'entità della condizione sia lo stato richiesto.",
       "safety_not_acknowledged": "Devi confermare il rischio di sicurezza per continuare.",
       "name_already_exists": "Esiste già una regola con questo nome.",
       "invalid_rgb_color": "Il colore RGB deve essere un elenco di tre valori compresi tra 0 e 255.",
       "invalid_color_temp_kelvin": "La temperatura colore deve essere compresa tra 2000 K e 6500 K.",
       "empty_source_entity": "Scegli un'entità sorgente che la destinazione dovrà seguire.",
-      "source_in_targets": "L'entità sorgente non può essere anche una destinazione. Scegli una sorgente diversa.",
-      "attribute_invalid_for_target": "Quell'attributo non è supportato dai domini di nessuna delle entità di destinazione.",
+      "source_in_targets": "L'entità sorgente non può essere anche una destinazione.",
+      "attribute_invalid_for_target": "Nessuna delle entità di destinazione selezionate supporta un attributo che Entity Guard possa impostare. Usa invece una regola in modalità Stato.",
+      "stored_attribute_unsupported": "Le entità di destinazione selezionate non supportano l'attributo della regola ({attribute}). Scegli uno degli attributi che supportano.",
       "source_attribute_required": "Scegli l'attributo sorgente da leggere, oppure imposta 'Leggi il valore da' su Stato.",
-      "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Digita un nome di attributo, oppure torna indietro e leggi invece lo stato."
+      "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Scegli invece \"Stato\"."
     },
     "abort": {
       "single_instance_allowed": "Può essere configurato un solo hub Entity Guard.",
-      "name_already_exists": "Esiste già una regola con questo nome.",
       "already_configured": "Questa regola è già configurata."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verifica che l'applicazione abbia funzionato"
         },
         "data_description": {
-          "debounce_enabled": "Seleziona per ignorare i cambiamenti rapidi avanti e indietro. La regola agisce solo se il trigger rimane invariato per la finestra di debounce impostata sotto. Lascia deselezionato per agire ad ogni cambiamento.",
+          "debounce_enabled": "Seleziona per aggiungere un cooldown dopo ogni applicazione: quando la regola applica una destinazione, trattiene le ulteriori applicazioni su quella destinazione per la finestra di debounce impostata sotto e, allo scadere della finestra, ricontrolla la destinazione una volta. Non ritarda la prima applicazione: per questo usa il ritardo. Lascia deselezionato per agire ad ogni cambiamento.",
           "debounce_seconds": "Finestra in secondi. Min 0, max 86400 (24h).",
           "rate_limit_enabled": "Seleziona per mantenere attiva la protezione anti-loop (consigliato). Deseleziona per disabilitarla per questa regola — i loop incontrollati non verranno fermati automaticamente.",
           "max_enforcements_per_minute": "Quante applicazioni al minuto sono consentite prima che la regola venga auto-soppressa per 15 minuti. Min 1, max 600. Ignorato quando la protezione anti-loop è deselezionata sopra.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Lo stato di destinazione non può essere vuoto.",
       "invalid_threshold": "La soglia e il valore di destinazione devono essere numerici.",
       "invalid_delay": "Il ritardo deve essere un numero intero compreso tra 0 e 86400 secondi (24h).",
-      "invalid_rate": "Il numero massimo di applicazioni al minuto deve essere un numero intero compreso tra 1 e 600.",
       "target_in_triggers": "Lo stato di destinazione non può essere anche uno stato di attivazione — questo creerebbe un loop di applicazione.",
-      "forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger o destinazioni.",
+      "forbidden_state": "Gli stati 'unavailable', 'unknown' e 'none' non possono essere usati come trigger, destinazioni o stati delle condizioni.",
       "incomplete_flag": "Devono essere impostati sia l'entità della condizione sia lo stato richiesto.",
       "safety_not_acknowledged": "Devi confermare il rischio di sicurezza per continuare.",
       "name_already_exists": "Esiste già una regola con questo nome.",
       "invalid_rgb_color": "Il colore RGB deve essere un elenco di tre valori compresi tra 0 e 255.",
       "invalid_color_temp_kelvin": "La temperatura colore deve essere compresa tra 2000 K e 6500 K.",
       "empty_source_entity": "Scegli un'entità sorgente che la destinazione dovrà seguire.",
-      "source_in_targets": "L'entità sorgente non può essere anche una destinazione. Scegli una sorgente diversa.",
-      "attribute_invalid_for_target": "Quell'attributo non è supportato dai domini di nessuna delle entità di destinazione.",
+      "source_in_targets": "L'entità sorgente non può essere anche una destinazione.",
+      "attribute_invalid_for_target": "Nessuna delle entità di destinazione selezionate supporta un attributo che Entity Guard possa impostare. Usa invece una regola in modalità Stato.",
+      "stored_attribute_unsupported": "Le entità di destinazione selezionate non supportano l'attributo della regola ({attribute}). Scegli uno degli attributi che supportano.",
       "source_attribute_required": "Scegli l'attributo sorgente da leggere, oppure imposta 'Leggi il valore da' su Stato.",
-      "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Digita un nome di attributo, oppure torna indietro e leggi invece lo stato."
+      "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Scegli invece \"Stato\"."
     },
     "abort": {
-      "name_already_exists": "Esiste già una regola con questo nome.",
       "hub_no_options": "L'hub Entity Guard non ha opzioni modificabili."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Nessuna regola Entity Guard trovata corrispondente a '{rule_id}'."
     },
     "rule_name_ambiguous": {
-      "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'entry_id della regola."
+      "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'UUID della regola (lo stato del suo sensore «ID regola»)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Elenca regole",
-      "description": "Restituisce la configurazione e lo stato attuale di ogni regola Entity Guard."
+      "description": "Restituisce un riepilogo dello stato di ogni regola Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Cancella cronologia regola",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Errore",
-        "disabled": "Disabilitata",
-        "master_disabled": "Principale disabilitato",
-        "suppressed": "Soppressa",
-        "enforcing": "In applicazione",
-        "cooldown": "In cooldown",
-        "armed": "Armata",
-        "conditional": "In attesa di condizioni",
-        "starting": "In avvio",
-        "pending": "In procinto di applicare",
-        "verifying": "In verifica"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Stato fisso",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Stato"
+        "name": "Stato",
+        "state": {
+          "error": "Errore",
+          "disabled": "Disabilitata",
+          "master_disabled": "Principale disabilitato",
+          "suppressed": "Soppressa",
+          "enforcing": "In applicazione",
+          "cooldown": "In cooldown",
+          "armed": "Armata",
+          "conditional": "In attesa di condizioni",
+          "starting": "In avvio",
+          "pending": "In procinto di applicare",
+          "verifying": "In verifica"
+        }
       },
       "last_enforced": {
         "name": "Ultima applicazione"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Cooldown rimanente"
       },
+      "cooldown_ends": {
+        "name": "Fine del cooldown"
+      },
       "safety_status": {
-        "name": "Stato di sicurezza"
+        "name": "Stato di sicurezza",
+        "state": {
+          "acknowledged": "Confermato",
+          "not_acknowledged": "Non confermato"
+        }
       },
       "suppressed_until": {
         "name": "Soppressa fino a"
@@ -569,8 +573,8 @@
       "description": "La regola \\\"{rule}\\\" è stata migrata da una Modalità Segui pre-release a Stato dinamico, ma non ha un'entità sorgente e non verrà applicata. Eliminala e creala di nuovo, scegliendo un'entità sorgente."
     },
     "target_entity_missing": {
-      "title": "Entità di destinazione mancanti nella regola \"{rule_name}\"",
-      "description": "Le seguenti entità di destinazione non esistono più ma sono referenziate nella regola: {missing_entities}. La regola non può più applicare lo stato su di esse (una destinazione rinominata o rimossa lascia la regola in ascolto di un'entità inesistente). Aggiorna o rimuovi la regola per risolvere il problema."
+      "title": "Entità mancanti nella regola \"{rule_name}\"",
+      "description": "Le seguenti entità usate dalla regola non esistono più: {missing_entities}. Se una destinazione o la sorgente viene rinominata o rimossa, la regola resta in ascolto di un'entità inesistente e non può più applicare lo stato. Aggiorna o rimuovi la regola per risolvere il problema."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "La regola ha verificato che una destinazione ha raggiunto lo stato desiderato",
       "unreachable": "La regola non è riuscita a far raggiungere lo stato desiderato a una destinazione",
       "cancelled": "La regola ha abbandonato un ciclo di verifica (condizione cambiata)",
-      "suppressed": "La regola ha sospeso l'applicazione (protezione anti-loop)"
+      "suppressed": "La regola è stata soppressa manualmente (servizio, scheda o arresto di emergenza)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: una regola ha sospeso l'applicazione (protezione anti-loop)",
-      "description": "Si attiva quando una regola sospende l'applicazione per proteggersi da un loop.",
+      "name": "Entity Guard: una regola è stata soppressa manualmente (servizio, scheda o arresto di emergenza)",
+      "description": "Si attiva quando una regola viene soppressa manualmente: tramite il servizio entity_guard.suppress, il pulsante di soppressione della scheda o l'arresto di emergenza. La soppressione automatica dopo un loop di applicazione attiva invece il trigger loop_detected («una regola ha rilevato un loop di applicazione»).",
       "fields": {
         "config_entry_id": {
           "name": "Regola (lasciare vuoto per qualsiasi regola)",

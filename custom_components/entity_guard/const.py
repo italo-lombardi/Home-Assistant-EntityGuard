@@ -40,6 +40,10 @@ CONF_DEBOUNCE_SECONDS = "debounce_seconds"
 CONF_VERIFY_ENABLED = "verify_enabled"
 CONF_MAX_ENFORCEMENTS_PER_MINUTE = "max_enforcements_per_minute"
 CONF_SAFETY_ACKNOWLEDGED = "safety_acknowledged"
+# SAFE-1: safety domains the user acknowledged (list). Absent on rules saved
+# before per-domain tracking — those treat their current safety domains as
+# acknowledged when safety_acknowledged is True.
+CONF_SAFETY_ACKNOWLEDGED_DOMAINS = "safety_acknowledged_domains"
 CONF_DURATION_MINUTES = "duration_minutes"
 CONF_SOURCE_ENTITY = "source_entity"
 CONF_FOLLOW_INVERT = "follow_invert"
@@ -81,18 +85,23 @@ COLOR_ATTRIBUTES = [
     ATTR_COLOR_TEMP_KELVIN,
 ]
 
+# Attributes whose service kwarg is int-only (HA vol.Coerce(int) / positive_int
+# rejects a float-formatted string like '128.0'). dynamic_attribute coerces a live
+# source value for these once, in RuleEngine._dynamic_source_value.
+INT_ATTRIBUTES = frozenset({ATTR_BRIGHTNESS, ATTR_PERCENTAGE, ATTR_COLOR_TEMP_KELVIN})
+
 SUPPORTED_ATTRIBUTES = [
     *NUMERIC_ATTRIBUTES,
     *COLOR_ATTRIBUTES,
 ]
 
-# Human display names for the known attributes. MUST mirror the labels in
-# strings.json selector.attribute.options (the target-attribute dropdown resolves
-# those via translation_key). The source-attribute picker lists LIVE/arbitrary
-# attributes as SelectOptionDicts with explicit labels (which override
-# translation_key), so it reuses this map for the known ones and falls back to a
-# prettified key for anything live that is not listed here — keeping known attrs
-# reading identically in both dropdowns. Keep in sync if a label changes.
+# English display names for the known attributes. MUST mirror the labels in
+# strings.json selector.attribute.options. Both attribute dropdowns set
+# translation_key="attribute", and the frontend prefers that translation over an
+# explicit option label, so known attributes read in the user's language in both.
+# The source-attribute picker lists LIVE/arbitrary attributes with explicit
+# labels from this map (prettified key otherwise); those labels are only the
+# fallback where no translation exists. Keep in sync if a label changes.
 ATTRIBUTE_DISPLAY_NAMES: dict[str, str] = {
     ATTR_BRIGHTNESS: "Brightness",
     ATTR_VOLUME_LEVEL: "Volume level",
@@ -176,6 +185,32 @@ ENFORCE_TIMEOUT_SECONDS = 30
 VERIFY_DELAY_SECONDS = 5
 VERIFY_MAX_ATTEMPTS = 2
 
+# Verify-only TRANSIT states: a target still MOVING toward its end state. Under
+# verify it is neither reached (no VERIFIED / fast-confirm) nor a retry trigger
+# (no corrective at the deadline): the cycle waits for the end state, for at most
+# the cap (seconds from the cycle's arm, i.e. after the command returns). Past
+# the cap it counts as stuck → normal correctives → unreachable. Read only via rule_engine._transit_cap; the
+# non-verify trigger decision ignores this table. Shape: {domain: (states, cap)}.
+TRANSIT_STATES: dict[str, tuple[frozenset[str], int]] = {
+    "cover": (frozenset({"opening", "closing"}), 120),
+    "valve": (frozenset({"opening", "closing"}), 120),
+    "lock": (frozenset({"locking", "unlocking"}), 120),
+    "vacuum": (frozenset({"returning"}), 600),
+    "lawn_mower": (frozenset({"returning"}), 600),
+}
+
+# Direction each TRANSIT state heads in follow (dynamic_state) on/off terms:
+# opening/unlocking head ON (open / unlocked), closing/locking/returning head OFF
+# (closed / locked / docked). A follow target moving toward desired is not a
+# violation. Lockstep with TRANSIT_STATES (tests/test_const.py).
+TRANSIT_HEADING_ON: dict[str, bool] = {
+    "opening": True,
+    "unlocking": True,
+    "closing": False,
+    "locking": False,
+    "returning": False,
+}
+
 # Self-heal ceiling. A verify-enabled target that exhausts VERIFY_MAX_ATTEMPTS
 # re-enters the counted enforcing cycle instead of dead-ending. After this many
 # consecutive full exhaustions with no real recovery, trip loop protection
@@ -219,7 +254,7 @@ STATUS_VALUES = [
 # Error tracking
 ERROR_THRESHOLD = 3
 # Number of consecutive successful enforcements required to auto-recover from STATUS_ERROR.
-ERROR_RECOVERY_SUCCESS_THRESHOLD = 3
+ERROR_RECOVERY_SUCCESS_THRESHOLD = 1
 
 # Skip reason emitted when the enforcement service call itself raised (vs a
 # genuine skip). _fire_skipped routes this through the same path as real skips,
@@ -266,6 +301,32 @@ DOMAIN_SERVICE_MAP: dict[str, dict[str, str]] = {
     "lawn_mower": {"mowing": "lawn_mower.start_mowing", "docked": "lawn_mower.dock"},
 }
 
+# Follow-mode (dynamic_state) on/off → domain-native target STATE, for domains
+# that register no turn_on/turn_off (the bare on/off homeassistant.turn_* fallback
+# is a silent no-op there). Shape: {domain: (on_state, off_state)}. Values are
+# DOMAIN_SERVICE_MAP keys, so the service itself stays single-sourced above.
+# Lockstep: target_state_is_on(d, on_state) is True and (d, off_state) is False —
+# else the enforce/verify loop never settles (tests/test_follow_native_services).
+# Applied ONLY in the dynamic_state resolver branch; fixed_state is unchanged.
+FOLLOW_STATE_ALIASES: dict[str, tuple[str, str]] = {
+    "lock": ("unlocked", "locked"),
+    "cover": ("open", "closed"),
+    "valve": ("open", "closed"),
+    "vacuum": ("cleaning", "docked"),
+    "lawn_mower": ("mowing", "docked"),
+}
+
+# Target states that are at desired in NO direction (a jammed lock is neither
+# locked nor unlocked; a vacuum / lawn_mower in error is neither docked nor
+# working): a violation in follow AND fixed_state rules — always enforced, never
+# VERIFIED. Read only via rule_engine._never_reached (from _trigger_decision); the
+# card's compliance comes from the engine, so there is no JS twin to keep in step.
+NEVER_REACHED_STATES: dict[str, frozenset[str]] = {
+    "lock": frozenset({"jammed"}),
+    "vacuum": frozenset({"error"}),
+    "lawn_mower": frozenset({"error"}),
+}
+
 # Mode-style domains: ONE service for the whole domain, the target_state is passed
 # as a DATA KWARG value (e.g. climate heat/cool/auto → climate.set_hvac_mode
 # hvac_mode=<state>). Shape: {domain: (service, kwarg, valid_states_attr)}. The
@@ -309,7 +370,15 @@ DOMAIN_STATE_OPTIONS: dict[str, list[str]] = {
     "input_select": [],  # state is user-defined option list
     "vacuum": ["cleaning", "docked", "returning", "paused"],
     "humidifier": ["on", "off"],
-    "water_heater": ["off", "eco", "electric", "gas", "heat_pump", "high_demand"],
+    "water_heater": [
+        "off",
+        "eco",
+        "electric",
+        "gas",
+        "heat_pump",
+        "high_demand",
+        "performance",
+    ],
     "script": ["on", "off"],
     "automation": ["on", "off"],
     "remote": ["on", "off"],
@@ -371,7 +440,8 @@ FORBIDDEN_STATES = frozenset({"unavailable", "unknown", "none", ""})
 # deliberately absent here). Transient/error states (vacuum `returning`/`error`,
 # cover `opening`/`closing`/`stopped`, lawn_mower `error`) are deliberately NOT
 # listed: a device mid-transit or errored is not "at its active target", so it
-# reads not-on and the verify cycle holds rather than false-confirming.
+# reads not-on and the verify cycle holds rather than false-confirming. Not-on alone
+# would read `error` compliant when desired is OFF; NEVER_REACHED_STATES covers that.
 DOMAIN_ON_STATES: dict[str, frozenset[str]] = {
     "climate": frozenset({"heat", "cool", "auto", "heat_cool", "fan_only", "dry"}),
     "water_heater": frozenset(

@@ -30,6 +30,7 @@ from custom_components.entity_guard.const import (
     CONF_FOLLOW_INVERT,
     CONF_MODE,
     CONF_RULE_NAME,
+    CONF_SAFETY_ACKNOWLEDGED,
     CONF_SOURCE_ATTRIBUTE,
     CONF_SOURCE_ENTITY,
     CONF_SOURCE_VALUE_FROM,
@@ -130,7 +131,7 @@ def test_validate_dynamic_state_ok():
 def test_validate_dynamic_attribute_bad_target():
     assert _validate_dynamic_attribute(
         "binary_sensor.m", ["light.a"], "volume_level"
-    ) == {CONF_ATTRIBUTE: "attribute_invalid_for_target"}
+    ) == {CONF_ATTRIBUTE: "stored_attribute_unsupported"}
 
 
 def test_validate_dynamic_attribute_ok():
@@ -498,7 +499,8 @@ async def test_pick_requires_choice_handler(hass: HomeAssistant):
 
 
 async def test_create_dynamic_state_pick_no_attributes(hass: HomeAssistant):
-    # Source has no state → empty options, nothing stored → no-attributes hint.
+    # Source has no state → empty options, nothing stored → rejected on the
+    # params step (F-013), no dead-end pick screen.
     res = await _begin(hass, "DynStateNoAttr", MODE_DYNAMIC_STATE)
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"],
@@ -508,8 +510,8 @@ async def test_create_dynamic_state_pick_no_attributes(hass: HomeAssistant):
             CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_ATTRIBUTE,
         },
     )
-    assert res["step_id"] == "source_attribute_pick"
-    assert res["errors"]["base"] == "source_has_no_attributes"
+    assert res["step_id"] == "dynamic_state_params"
+    assert res["errors"] == {CONF_SOURCE_VALUE_FROM: "source_has_no_attributes"}
 
 
 async def test_create_dynamic_state_source_in_targets_handler(hass: HomeAssistant):
@@ -644,6 +646,9 @@ async def test_options_edit_dynamic_state_offline_source_preserves_attr(
         "EditOffline",
         MODE_DYNAMIC_STATE,
         extra={
+            # The rule's OWN source is offline (a different source would not
+            # inherit the stored attribute — NEW-3).
+            CONF_SOURCE_ENTITY: "sensor.offline",
             CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_ATTRIBUTE,
             CONF_SOURCE_ATTRIBUTE: "battery_level",
         },
@@ -703,7 +708,7 @@ async def test_options_edit_dynamic_attribute_from_state_one_step(hass: HomeAssi
 
 
 async def test_options_edit_pick_no_attributes(hass: HomeAssistant):
-    # Edit pick step, source offline AND nothing stored → no-attributes hint.
+    # Source offline AND nothing stored → rejected on the params step (F-013).
     e = _dyn_entry(
         hass,
         "EditPickNoAttr",
@@ -724,8 +729,8 @@ async def test_options_edit_pick_no_attributes(hass: HomeAssistant):
             CONF_DELAY_OFF_SECONDS: 5,
         },
     )
-    assert res["step_id"] == "edit_source_attribute_pick"
-    assert res["errors"]["base"] == "source_has_no_attributes"
+    assert res["step_id"] == "edit_dynamic_state_params"
+    assert res["errors"] == {CONF_SOURCE_VALUE_FROM: "source_has_no_attributes"}
 
 
 # ---------------------------------------------------------------------------
@@ -912,3 +917,102 @@ def test_dynamic_state_schema_no_exclude_when_empty():
         if getattr(key, "schema", key) == CONF_SOURCE_ENTITY:
             assert "exclude_entities" not in v.config
             break
+
+
+# ---------------------------------------------------------------------------
+# F-002: follow rules now actuate lock/cover/valve → the safety acknowledgement
+# must gate dynamic_state rules in BOTH create and options-edit flows.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "target", ["lock.front_door", "cover.garage", "valve.main_water"]
+)
+@pytest.mark.parametrize(
+    "value_from", [SOURCE_VALUE_FROM_STATE, SOURCE_VALUE_FROM_ATTRIBUTE]
+)
+async def test_create_dynamic_state_safety_target_requires_ack(
+    hass: HomeAssistant, target: str, value_from: str
+):
+    hass.states.async_set("binary_sensor.motion", "off", {"battery": 80})
+    res = await _begin(hass, "DynSafety", MODE_DYNAMIC_STATE, targets=[target])
+    res = await hass.config_entries.flow.async_configure(
+        res["flow_id"],
+        {
+            CONF_SOURCE_ENTITY: "binary_sensor.motion",
+            CONF_SOURCE_VALUE_FROM: value_from,
+        },
+    )
+    if value_from == SOURCE_VALUE_FROM_ATTRIBUTE:
+        assert res["step_id"] == "source_attribute_pick"
+        res = await hass.config_entries.flow.async_configure(
+            res["flow_id"], {CONF_SOURCE_ATTRIBUTE: "battery"}
+        )
+    assert res["step_id"] == "extras"
+    # Real extras defaults (submit nothing) → safety gate, never straight to preview.
+    res = await hass.config_entries.flow.async_configure(res["flow_id"], {})
+    assert res["step_id"] == "safety"
+    res = await hass.config_entries.flow.async_configure(
+        res["flow_id"], {CONF_SAFETY_ACKNOWLEDGED: False}
+    )
+    assert res["errors"][CONF_SAFETY_ACKNOWLEDGED] == "safety_not_acknowledged"
+    res = await hass.config_entries.flow.async_configure(
+        res["flow_id"], {CONF_SAFETY_ACKNOWLEDGED: True}
+    )
+    assert res["step_id"] == "preview"
+    res = await hass.config_entries.flow.async_configure(res["flow_id"], {})
+    assert res["type"] == FlowResultType.CREATE_ENTRY
+    assert res["data"][CONF_SAFETY_ACKNOWLEDGED] is True
+    assert res["data"][CONF_MODE] == MODE_DYNAMIC_STATE
+
+
+@pytest.mark.parametrize(
+    "target", ["lock.front_door", "cover.garage", "valve.main_water"]
+)
+async def test_options_edit_dynamic_state_add_safety_target_requires_ack(
+    hass: HomeAssistant, target: str
+):
+    e = _dyn_entry(hass, "DynEditSafety", MODE_DYNAMIC_STATE)
+    res = await hass.config_entries.options.async_init(e.entry_id)
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {"next_step_id": "edit_entities"}
+    )
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_TARGET_ENTITIES: [target]}
+    )
+    assert res["step_id"] == "edit_safety"
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_SAFETY_ACKNOWLEDGED: False}
+    )
+    assert res["errors"][CONF_SAFETY_ACKNOWLEDGED] == "safety_not_acknowledged"
+    assert e.options.get(CONF_TARGET_ENTITIES) is None  # nothing saved yet
+    res = await hass.config_entries.options.async_configure(
+        res["flow_id"], {CONF_SAFETY_ACKNOWLEDGED: True}
+    )
+    assert res["type"] == FlowResultType.CREATE_ENTRY
+    assert e.options[CONF_TARGET_ENTITIES] == [target]
+    assert e.options[CONF_SAFETY_ACKNOWLEDGED] is True
+
+
+async def test_create_dynamic_attribute_unsupported_attribute_has_placeholder(
+    hass: HomeAssistant,
+):
+    """PR #88 review m4: the create form can raise stored_attribute_unsupported
+    (its text carries {attribute}), so it must pass the placeholder."""
+    from custom_components.entity_guard.config_flow import EntityGuardConfigFlow
+
+    flow = EntityGuardConfigFlow()
+    flow.hass = hass
+    flow._rule_data = {
+        CONF_TARGET_ENTITIES: ["switch.plug"],
+        CONF_MODE: MODE_DYNAMIC_ATTRIBUTE,
+    }
+    res = await flow.async_step_dynamic_attribute_params(
+        {
+            CONF_SOURCE_ENTITY: "input_number.level",
+            CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_STATE,
+            CONF_ATTRIBUTE: "brightness",
+        }
+    )
+    assert res["errors"][CONF_ATTRIBUTE] == "stored_attribute_unsupported"
+    assert res["description_placeholders"] == {"attribute": "brightness"}

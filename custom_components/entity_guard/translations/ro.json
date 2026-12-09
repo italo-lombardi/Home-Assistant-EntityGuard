@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Bifați pentru a solicita condiții suplimentare (de ex. impuneți doar când nu este nimeni acasă, doar după apus). Lăsați nebifat pentru a impune de fiecare dată când se produce declanșarea.",
           "custom_rate_limit": "Protecția împotriva buclelor suprimă automat regula dacă se declanșează de mai mult de 10 ori pe minut (implicit). Lăsați nebifat pentru a folosi valoarea implicită. Bifați pentru a seta propriul număr sau pentru a dezactiva complet protecția împotriva buclelor pe un ecran ulterior.",
-          "add_debounce": "Bifați pentru a ignora schimbările rapide dus-întors. Regula acționează doar dacă declanșarea rămâne aceeași pe durata pe care o setați pe un ecran ulterior. Lăsați nebifat pentru a acționa la fiecare schimbare.",
+          "add_debounce": "Bifați pentru a adăuga o perioadă de așteptare după fiecare impunere: după ce regula impune o țintă, reține impunerile următoare asupra acelei ținte pe durata pe care o setați pe un ecran ulterior, apoi verifică ținta încă o dată la sfârșitul ferestrei. Nu amână prima impunere — pentru asta folosiți întârzierea. Lăsați nebifat pentru a acționa la fiecare schimbare.",
           "verify_enabled": "Bifați pentru a confirma că ținta a ajuns efectiv la starea dorită după impunere. Regula urmărește propria schimbare de stare a dispozitivului (de obicei într-o secundă) și continuă să impună până când ajunge la stare, dacă dispozitivul a acceptat comanda, dar nu s-a modificat efectiv; un termen-limită de câteva secunde servește drept plasă de siguranță pentru un dispozitiv care nu raportează nimic. O țintă care nu se recuperează niciodată este suprimată automat de protecția împotriva buclelor, apoi este reîncercată. Se afișează doar pentru regulile în mod stare."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Întârzierea trebuie să fie un număr întreg între 0 și 86400 de secunde (24h).",
       "invalid_rate": "Numărul maxim de impuneri pe minut trebuie să fie un număr întreg între 1 și 600.",
       "target_in_triggers": "Starea țintă nu poate fi și o stare de declanșare — aceasta ar crea o buclă de impunere.",
-      "forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare sau ținte.",
+      "forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare, ținte sau stări ale condițiilor.",
       "incomplete_flag": "Trebuie setate atât entitatea condiției, cât și starea necesară.",
       "safety_not_acknowledged": "Trebuie să confirmați riscul de siguranță pentru a continua.",
       "name_already_exists": "O regulă cu acest nume există deja.",
       "invalid_rgb_color": "Culoarea RGB trebuie să fie o listă de trei valori între 0 și 255.",
       "invalid_color_temp_kelvin": "Temperatura de culoare trebuie să fie între 2000 K și 6500 K.",
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
-      "source_in_targets": "Entitatea sursă nu poate fi și o țintă. Alegeți o altă sursă.",
-      "attribute_invalid_for_target": "Acel atribut nu este acceptat de niciunul dintre domeniile entităților țintă.",
+      "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
+      "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
-      "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Tastați un nume de atribut sau reveniți și citiți starea în schimb."
+      "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."
     },
     "abort": {
       "single_instance_allowed": "Poate fi configurat un singur hub Entity Guard.",
-      "name_already_exists": "O regulă cu acest nume există deja.",
       "already_configured": "Această regulă este deja configurată."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Verifică dacă impunerea a reușit"
         },
         "data_description": {
-          "debounce_enabled": "Bifați pentru a ignora schimbările rapide dus-întors. Regula acționează doar dacă declanșarea rămâne aceeași pe durata ferestrei debounce setate mai jos. Lăsați nebifat pentru a acționa la fiecare schimbare.",
+          "debounce_enabled": "Bifați pentru a adăuga o perioadă de așteptare după fiecare impunere: după ce regula impune o țintă, reține impunerile următoare asupra acelei ținte pe durata ferestrei debounce setate mai jos, apoi verifică ținta încă o dată la sfârșitul ferestrei. Nu amână prima impunere — pentru asta folosiți întârzierea. Lăsați nebifat pentru a acționa la fiecare schimbare.",
           "debounce_seconds": "Fereastră în secunde. Minim 0, maxim 86400 (24h).",
           "rate_limit_enabled": "Bifați pentru a menține activă protecția împotriva buclelor (recomandat). Debifați pentru a o dezactiva pentru această regulă — buclele scăpate de sub control nu vor fi oprite automat.",
           "max_enforcements_per_minute": "Câte impuneri pe minut sunt permise înainte ca regula să se suprime automat timp de 15 minute. Minim 1, maxim 600. Ignorat când protecția împotriva buclelor este debifată mai sus.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Starea țintă nu poate fi goală.",
       "invalid_threshold": "Pragul și valoarea țintă trebuie să fie numerice.",
       "invalid_delay": "Întârzierea trebuie să fie un număr întreg între 0 și 86400 de secunde (24h).",
-      "invalid_rate": "Numărul maxim de impuneri pe minut trebuie să fie un număr întreg între 1 și 600.",
       "target_in_triggers": "Starea țintă nu poate fi și o stare de declanșare — aceasta ar crea o buclă de impunere.",
-      "forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare sau ținte.",
+      "forbidden_state": "Stările „unavailable”, „unknown” și „none” nu pot fi folosite ca declanșatoare, ținte sau stări ale condițiilor.",
       "incomplete_flag": "Trebuie setate atât entitatea condiției, cât și starea necesară.",
       "safety_not_acknowledged": "Trebuie să confirmați riscul de siguranță pentru a continua.",
       "name_already_exists": "O regulă cu acest nume există deja.",
       "invalid_rgb_color": "Culoarea RGB trebuie să fie o listă de trei valori între 0 și 255.",
       "invalid_color_temp_kelvin": "Temperatura de culoare trebuie să fie între 2000 K și 6500 K.",
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
-      "source_in_targets": "Entitatea sursă nu poate fi și o țintă. Alegeți o altă sursă.",
-      "attribute_invalid_for_target": "Acel atribut nu este acceptat de niciunul dintre domeniile entităților țintă.",
+      "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
+      "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
-      "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Tastați un nume de atribut sau reveniți și citiți starea în schimb."
+      "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."
     },
     "abort": {
-      "name_already_exists": "O regulă cu acest nume există deja.",
       "hub_no_options": "Hub-ul Entity Guard nu are opțiuni editabile."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Nu a fost găsită nicio regulă Entity Guard care să corespundă cu {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb entry_id-ul regulii."
+      "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb UUID-ul regulii (starea senzorului său „ID regulă”)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Listează regulile",
-      "description": "Returnează configurarea și starea curentă a fiecărei reguli Entity Guard."
+      "description": "Returnează un rezumat al stării fiecărei reguli Entity Guard (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Șterge istoricul regulii",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Eroare",
-        "disabled": "Dezactivat",
-        "master_disabled": "Principal dezactivat",
-        "suppressed": "Suprimat",
-        "enforcing": "Impune",
-        "cooldown": "Așteptare",
-        "armed": "Armat",
-        "conditional": "Așteaptă condiții",
-        "starting": "Pornește",
-        "pending": "Pe cale de a impune",
-        "verifying": "Verifică"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Stare fixă",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Stare"
+        "name": "Stare",
+        "state": {
+          "error": "Eroare",
+          "disabled": "Dezactivat",
+          "master_disabled": "Principal dezactivat",
+          "suppressed": "Suprimat",
+          "enforcing": "Impune",
+          "cooldown": "Așteptare",
+          "armed": "Armat",
+          "conditional": "Așteaptă condiții",
+          "starting": "Pornește",
+          "pending": "Pe cale de a impune",
+          "verifying": "Verifică"
+        }
       },
       "last_enforced": {
         "name": "Ultima impunere"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Așteptare rămasă"
       },
+      "cooldown_ends": {
+        "name": "Sfârșitul așteptării"
+      },
       "safety_status": {
-        "name": "Stare de siguranță"
+        "name": "Stare de siguranță",
+        "state": {
+          "acknowledged": "Confirmat",
+          "not_acknowledged": "Neconfirmat"
+        }
       },
       "suppressed_until": {
         "name": "Suprimat până la"
@@ -569,8 +573,8 @@
       "description": "Regula „{rule}\" a fost migrată dintr-un mod Urmărire pre-lansare în Stare dinamică, dar nu are o entitate sursă și nu va fi aplicată. Ștergeți-o și creați-o din nou, alegând o entitate sursă."
     },
     "target_entity_missing": {
-      "title": "Entitate țintă lipsă în regula „{rule_name}”",
-      "description": "Următoarea entitate țintă/următoarele entități țintă nu mai există, dar sunt menționate în regulă: {missing_entities}. Regula nu mai poate aplica starea pentru acestea (o țintă redenumită sau eliminată lasă regula să monitorizeze o entitate care nu mai există). Actualizați sau eliminați regula pentru a rezolva această problemă."
+      "title": "Entitate lipsă în regula „{rule_name}”",
+      "description": "Următoarele entități folosite de regulă nu mai există: {missing_entities}. Dacă o țintă sau sursa este redenumită ori eliminată, regula continuă să monitorizeze o entitate care nu mai există și nu mai poate aplica starea. Actualizați sau eliminați regula pentru a rezolva această problemă."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regula a confirmat că o țintă a ajuns la starea dorită",
       "unreachable": "Regula nu a putut aduce o țintă la starea dorită",
       "cancelled": "Regula a abandonat o verificare (condiția s-a schimbat)",
-      "suppressed": "Regula a suprimat impunerea (protecție împotriva buclelor)"
+      "suppressed": "Regula a fost suprimată manual (serviciu, card sau oprire de urgență)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: o regulă a suprimat impunerea (protecție împotriva buclelor)",
-      "description": "Se declanșează când o regulă suprimă impunerea pentru a proteja împotriva unei bucle.",
+      "name": "Entity Guard: o regulă a fost suprimată manual (serviciu, card sau oprire de urgență)",
+      "description": "Se declanșează când o regulă este suprimată manual: prin serviciul entity_guard.suppress, butonul de suprimare de pe card sau oprirea de urgență. Suprimarea automată după o buclă de impunere declanșează în schimb declanșatorul loop_detected („o regulă a detectat o buclă de impunere”).",
       "fields": {
         "config_entry_id": {
           "name": "Regulă (lăsați gol pentru orice regulă)",

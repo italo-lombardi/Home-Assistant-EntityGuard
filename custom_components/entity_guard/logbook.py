@@ -104,9 +104,16 @@ def async_describe_events(
     def _describe_loop_detected(event: Event) -> dict[str, Any]:
         data = event.data
         rule_name = data.get("rule_name") or "Entity Guard"
+        # Branch on cause like the loop notification does (rule_engine
+        # _trigger_loop_protection); a missing cause is the classic rate limit.
+        message = (
+            "target never reached desired state — rule auto-suppressed"
+            if data.get("cause") == "unreachable_loop"
+            else "rate limit hit — rule auto-suppressed"
+        )
         return {
             "name": rule_name,
-            "message": "rate limit hit — rule auto-suppressed",
+            "message": message,
             "entity_id": data.get("entity_id"),
             "domain": DOMAIN,
         }
@@ -124,6 +131,7 @@ def async_describe_events(
         return {
             "name": rule_name,
             "message": message,
+            "entity_id": data.get("entity_id"),
             "domain": DOMAIN,
         }
 

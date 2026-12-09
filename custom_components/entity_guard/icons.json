@@ -32,6 +32,21 @@
       },
       "in_cooldown": {
         "default": "mdi:timer-sand"
+      },
+      "pending": {
+        "default": "mdi:timer-play-outline"
+      },
+      "recently_enforced": {
+        "default": "mdi:shield-refresh"
+      },
+      "recently_enforced_verified": {
+        "default": "mdi:check-decagram"
+      },
+      "recently_enforced_unreachable": {
+        "default": "mdi:shield-alert-outline"
+      },
+      "recently_enforced_cancelled": {
+        "default": "mdi:cancel"
       }
     },
     "sensor": {
@@ -50,8 +65,8 @@
       "cooldown_remaining": {
         "default": "mdi:timer-sand"
       },
-      "blocked_entities": {
-        "default": "mdi:cancel"
+      "cooldown_ends": {
+        "default": "mdi:timer-sand-complete"
       },
       "safety_status": {
         "default": "mdi:shield-half-full"
@@ -64,6 +79,9 @@
       },
       "skip_count_total": {
         "default": "mdi:debug-step-over"
+      },
+      "rule_id": {
+        "default": "mdi:identifier"
       }
     },
     "switch": {
@@ -84,6 +102,12 @@
       "delay_seconds": {
         "default": "mdi:timer-outline"
       },
+      "delay_on_seconds": {
+        "default": "mdi:timer-outline"
+      },
+      "delay_off_seconds": {
+        "default": "mdi:timer-outline"
+      },
       "debounce_seconds": {
         "default": "mdi:timer-cog-outline"
       },
@@ -97,6 +121,12 @@
       },
       "test_enforce": {
         "default": "mdi:test-tube"
+      },
+      "clear_suppression": {
+        "default": "mdi:play-circle-outline"
+      },
+      "clear_history": {
+        "default": "mdi:delete-sweep-outline"
       }
     }
   }

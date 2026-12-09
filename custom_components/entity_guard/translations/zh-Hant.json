@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "勾選以要求額外條件（例如僅在無人在家時強制執行、僅在日落後執行）。不勾選則每次觸發時皆強制執行。",
           "custom_rate_limit": "迴圈保護會在規則每分鐘觸發超過 10 次（預設值）時自動抑制該規則。不勾選則使用預設值。勾選以設定您自己的數值，或在後續畫面中完全關閉迴圈保護。",
-          "add_debounce": "勾選以忽略快速來回的變化。規則僅在觸發狀態於您設定的時間內保持不變時才動作。不勾選則每次變化皆動作。",
+          "add_debounce": "勾選以在每次強制執行後加入冷卻期：規則對目標強制執行後，會在您於後續畫面設定的時間內暫緩對該目標的後續強制執行，並在時間窗結束時再檢查一次該目標。這不會延後首次強制執行；如需延後，請使用延遲。不勾選則每次變化皆動作。",
           "verify_enabled": "勾選以在強制執行後確認目標是否真正達到所需狀態。規則會監聽裝置自身的狀態變更（通常一秒內）；若指令已被接受但狀態並未變更，則持續重新強制執行，直到達到所需狀態；對於不回報的裝置，另設有數秒的期限作為備援保障。若目標始終無法恢復，迴圈保護會自動抑制該規則，之後再重新嘗試。僅在狀態模式規則中顯示。"
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "延遲必須是介於 0 到 86400 秒（24 小時）之間的整數。",
       "invalid_rate": "每分鐘最大強制執行次數必須是介於 1 到 600 之間的整數。",
       "target_in_triggers": "目標狀態不能同時為觸發狀態 — 這會造成強制執行迴圈。",
-      "forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發或目標。",
+      "forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發、目標或條件狀態。",
       "incomplete_flag": "條件實體與所需狀態皆須設定。",
       "safety_not_acknowledged": "您必須確認安全風險才能繼續。",
       "name_already_exists": "已存在同名的規則。",
       "invalid_rgb_color": "RGB 顏色必須是三個介於 0 到 255 之間的值所組成的清單。",
       "invalid_color_temp_kelvin": "色溫必須介於 2000 K 到 6500 K 之間。",
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
-      "source_in_targets": "來源實體不能同時為目標。請選擇其他來源。",
-      "attribute_invalid_for_target": "任何目標實體的類型皆不支援該屬性。",
+      "source_in_targets": "來源實體不能同時為目標。",
+      "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
-      "source_has_no_attributes": "來源實體沒有可讀取的屬性。請輸入屬性名稱，或返回改為讀取狀態。"
+      "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"
     },
     "abort": {
       "single_instance_allowed": "只能設定一個 Entity Guard 中樞。",
-      "name_already_exists": "已存在同名的規則。",
       "already_configured": "此規則已完成設定。"
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "驗證強制執行是否生效"
         },
         "data_description": {
-          "debounce_enabled": "勾選以忽略快速來回的變化。規則僅在觸發狀態於下方設定的去抖動時間窗內保持不變時才動作。不勾選則每次變化皆動作。",
+          "debounce_enabled": "勾選以在每次強制執行後加入冷卻期：規則對目標強制執行後，會在下方設定的去抖動時間窗內暫緩對該目標的後續強制執行，並在時間窗結束時再檢查一次該目標。這不會延後首次強制執行；如需延後，請使用延遲。不勾選則每次變化皆動作。",
           "debounce_seconds": "以秒為單位的時間窗。最小 0，最大 86400（24 小時）。",
           "rate_limit_enabled": "勾選以保持迴圈保護開啟（建議）。取消勾選則為此規則停用迴圈保護 — 失控迴圈將不會被自動停止。",
           "max_enforcements_per_minute": "規則在自動抑制 15 分鐘前，每分鐘允許的強制執行次數。最小 1，最大 600。當上方取消勾選迴圈保護時，此設定會被忽略。",
@@ -318,22 +318,21 @@
       "empty_target_state": "目標狀態不能為空。",
       "invalid_threshold": "閾值與目標值必須為數值。",
       "invalid_delay": "延遲必須是介於 0 到 86400 秒（24 小時）之間的整數。",
-      "invalid_rate": "每分鐘最大強制執行次數必須是介於 1 到 600 之間的整數。",
       "target_in_triggers": "目標狀態不能同時為觸發狀態 — 這會造成強制執行迴圈。",
-      "forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發或目標。",
+      "forbidden_state": "狀態 'unavailable'、'unknown' 和 'none' 不能用作觸發、目標或條件狀態。",
       "incomplete_flag": "條件實體與所需狀態皆須設定。",
       "safety_not_acknowledged": "您必須確認安全風險才能繼續。",
       "name_already_exists": "已存在同名的規則。",
       "invalid_rgb_color": "RGB 顏色必須是三個介於 0 到 255 之間的值所組成的清單。",
       "invalid_color_temp_kelvin": "色溫必須介於 2000 K 到 6500 K 之間。",
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
-      "source_in_targets": "來源實體不能同時為目標。請選擇其他來源。",
-      "attribute_invalid_for_target": "任何目標實體的類型皆不支援該屬性。",
+      "source_in_targets": "來源實體不能同時為目標。",
+      "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
-      "source_has_no_attributes": "來源實體沒有可讀取的屬性。請輸入屬性名稱，或返回改為讀取狀態。"
+      "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"
     },
     "abort": {
-      "name_already_exists": "已存在同名的規則。",
       "hub_no_options": "Entity Guard 中樞沒有可編輯的選項。"
     }
   },
@@ -342,7 +341,7 @@
       "message": "找不到符合 {rule_id} 的 Entity Guard 規則。"
     },
     "rule_name_ambiguous": {
-      "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 entry_id。"
+      "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 UUID（即其「規則 ID」感測器的狀態）。"
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "列出規則",
-      "description": "傳回每個 Entity Guard 規則的設定與目前狀態。"
+      "description": "傳回每個 Entity Guard 規則的狀態摘要（rule_id, name, target_entities, mode, status, enabled, suppressed_until）。"
     },
     "clear_history": {
       "name": "清除規則歷史",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "錯誤",
-        "disabled": "已停用",
-        "master_disabled": "主開關已停用",
-        "suppressed": "已抑制",
-        "enforcing": "強制執行中",
-        "cooldown": "冷卻中",
-        "armed": "已啟動",
-        "conditional": "等待條件中",
-        "starting": "啟動中",
-        "pending": "即將強制執行",
-        "verifying": "驗證中"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "固定狀態",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "狀態"
+        "name": "狀態",
+        "state": {
+          "error": "錯誤",
+          "disabled": "已停用",
+          "master_disabled": "主開關已停用",
+          "suppressed": "已抑制",
+          "enforcing": "強制執行中",
+          "cooldown": "冷卻中",
+          "armed": "已啟動",
+          "conditional": "等待條件中",
+          "starting": "啟動中",
+          "pending": "即將強制執行",
+          "verifying": "驗證中"
+        }
       },
       "last_enforced": {
         "name": "上次強制執行"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "剩餘冷卻時間"
       },
+      "cooldown_ends": {
+        "name": "冷卻結束時間"
+      },
       "safety_status": {
-        "name": "安全狀態"
+        "name": "安全狀態",
+        "state": {
+          "acknowledged": "已確認",
+          "not_acknowledged": "未確認"
+        }
       },
       "suppressed_until": {
         "name": "抑制至"
@@ -569,8 +573,8 @@
       "description": "規則「{rule}」已從預發行版的跟隨模式遷移至動態狀態，但它沒有來源實體，將不會強制執行。請將其刪除並重新建立，並選擇一個來源實體。"
     },
     "target_entity_missing": {
-      "title": "規則「{rule_name}」參照的目標實體已不存在",
-      "description": "下列目標實體已不存在，但規則仍在參照它們：{missing_entities}。規則已無法對這些實體強制套用狀態（目標遭重新命名或移除後，規則會持續監控一個失效的實體）。請更新或移除該規則以解決此問題。"
+      "title": "規則「{rule_name}」參照的實體已不存在",
+      "description": "規則使用的下列實體已不存在：{missing_entities}。目標或來源遭重新命名或移除後，規則會持續監控一個失效的實體，因此無法再強制套用狀態。請更新或移除該規則以解決此問題。"
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "規則已確認目標達到所需狀態",
       "unreachable": "規則無法使目標達到所需狀態",
       "cancelled": "規則已放棄一次驗證循環（條件已改變）",
-      "suppressed": "規則已抑制強制執行（迴圈保護）"
+      "suppressed": "規則遭手動抑制（服務、卡片或緊急停止）"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard：規則已抑制強制執行（迴圈保護）",
-      "description": "當規則為防止迴圈而抑制強制執行時觸發。",
+      "name": "Entity Guard：規則遭手動抑制（服務、卡片或緊急停止）",
+      "description": "當規則遭手動抑制時觸發：透過 entity_guard.suppress 服務、卡片上的抑制按鈕或緊急停止。因強制執行迴圈而自動抑制時，觸發的是 loop_detected 觸發器（「規則偵測到強制執行迴圈」）。",
       "fields": {
         "config_entry_id": {
           "name": "規則（留空表示任意規則）",

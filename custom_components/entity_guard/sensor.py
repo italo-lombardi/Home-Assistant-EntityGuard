@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
@@ -64,12 +65,28 @@ async def async_setup_entry(
         EntityGuardSkipCountTodaySensor(entry, engine),
         EntityGuardSkipCountTotalSensor(entry, engine),
         EntityGuardCooldownRemainingSensor(entry, engine),
+        EntityGuardCooldownEndsSensor(entry, engine),
         EntityGuardSuppressedUntilSensor(entry, engine),
         EntityGuardRuleIdSensor(entry, engine),
     ]
 
+    # Safety-only sensor: same disable-on-reconcile lifecycle as binary_sensor's
+    # verify-only twins — when the safety targets go away, disable the registry
+    # row (orderly "disabled", not a dangling "unavailable"); re-enable when back.
+    ent_reg = er.async_get(hass)
+    existing = ent_reg.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_safety_status"
+    )
     if entry_has_safety_target(entry):
+        if existing is not None and ent_reg.async_get(existing).disabled_by is (
+            er.RegistryEntryDisabler.INTEGRATION
+        ):
+            ent_reg.async_update_entity(existing, disabled_by=None)
         sensors.append(EntityGuardSafetyStatusSensor(entry, engine))
+    elif existing is not None and ent_reg.async_get(existing).disabled_by is None:
+        ent_reg.async_update_entity(
+            existing, disabled_by=er.RegistryEntryDisabler.INTEGRATION
+        )
 
     async_add_entities(sensors)
 
@@ -120,9 +137,16 @@ class EntityGuardStatusSensor(EntityGuardSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options: ClassVar[list[str]] = list(STATUS_VALUES)
     # target_outcomes + pending_enforcement_due + cooldown_ends change on every
-    # enforce; keep them out of the recorder to avoid bloating state history.
+    # enforce, target_compliance / follow_desired_state on every target/source
+    # move; keep them out of the recorder to avoid bloating state history.
     _unrecorded_attributes = frozenset(
-        {"target_outcomes", "pending_enforcement_due", "cooldown_ends"}
+        {
+            "target_outcomes",
+            "pending_enforcement_due",
+            "cooldown_ends",
+            "target_compliance",
+            "follow_desired_state",
+        }
     )
 
     def __init__(self, entry: ConfigEntry, engine: RuleEngine) -> None:
@@ -155,6 +179,8 @@ class EntityGuardStatusSensor(EntityGuardSensor):
             "source_entity": self._engine.config.source_entity,
             "follow_invert": self._engine.config.follow_invert,
             "follow_desired_on": self._engine.follow_desired_on(),
+            # {target: domain-native desired state} — the card's ⚠ label.
+            "follow_desired_state": self._engine.follow_desired_state(),
             "attribute": self._engine.config.attribute,
             "attribute_desired_value": self._engine.attribute_desired_value(),
             "target_entities": list(self._engine.config.target_entities or []),
@@ -186,6 +212,9 @@ class EntityGuardStatusSensor(EntityGuardSensor):
             },
             "last_triggered_by": self._engine.state.last_triggered_user_id,
             "last_triggered_entity": self._engine.state.last_triggered_entity,
+            # Engine-judged per-target compliance (True/False/None=not judged);
+            # the card's ✓/⚠ reads this instead of re-deriving it in JS.
+            "target_compliance": self._engine.target_compliance(),
             "target_outcomes": {
                 eid: {**o, "at": o["at"].isoformat()}
                 for eid, o in self._engine.state.target_outcomes.items()
@@ -310,6 +339,28 @@ class EntityGuardCooldownRemainingSensor(EntityGuardSensor):
     def native_value(self) -> int:
         """Return remaining cooldown seconds."""
         return int(self._engine.cooldown_remaining_seconds() or 0)
+
+
+class EntityGuardCooldownEndsSensor(EntityGuardSensor):
+    """Timestamp sensor: when the rule's cooldown ends (None when none is live).
+
+    Unlike cooldown_remaining (a one-shot value written at cooldown start and 0
+    at expiry), an absolute timestamp lets HA render a live countdown natively
+    with no per-second state writes. Multi-target rules report the LATEST
+    per-target end, matching cooldown_remaining and the card.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, entry: ConfigEntry, engine: RuleEngine) -> None:
+        """Initialize the cooldown ends sensor."""
+        super().__init__(entry, engine, "cooldown_ends", "cooldown_ends")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the latest live cooldown end, or None when none is live."""
+        return max(self._engine.cooldown_ends().values(), default=None)
 
 
 class EntityGuardSafetyStatusSensor(EntityGuardSensor):

@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Aanvinken om extra voorwaarden te vereisen (bijv. alleen afdwingen wanneer niemand thuis is, alleen na zonsondergang). Niet aanvinken om elke keer dat de trigger afgaat af te dwingen.",
           "custom_rate_limit": "Lusbeveiliging onderdrukt de regel automatisch als deze meer dan 10 keer per minuut wordt geactiveerd (standaard). Niet aanvinken om de standaardwaarde te gebruiken. Aanvinken om je eigen aantal in te stellen, of om lusbeveiliging in een later scherm volledig uit te schakelen.",
-          "add_debounce": "Aanvinken om snelle heen-en-weer wijzigingen te negeren. De regel werkt alleen als de trigger gelijk blijft gedurende de tijd die je in een later scherm instelt. Niet aanvinken om bij elke wijziging te handelen.",
+          "add_debounce": "Aanvinken om na elke afdwinging een afkoelperiode toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende de tijd die je in een later scherm instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
           "verify_enabled": "Aanvinken om te bevestigen dat het doel na het afdwingen daadwerkelijk de gewenste status heeft bereikt. De regel let op de eigen statuswijziging van het apparaat (meestal binnen een seconde) en blijft afdwingen totdat het de status bereikt als de opdracht wel is geaccepteerd maar er niets is veranderd; een deadline van enkele seconden dient als vangnet voor een apparaat dat niets terugmeldt. Een doel dat nooit herstelt, wordt door de lusbeveiliging automatisch onderdrukt en daarna opnieuw geprobeerd. Alleen getoond voor regels in statusmodus."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Vertraging moet een geheel getal zijn tussen 0 en 86400 seconden (24u).",
       "invalid_rate": "Max afdwingingen per minuut moet een geheel getal zijn tussen 1 en 600.",
       "target_in_triggers": "Doelstatus mag niet ook een triggerstatus zijn — dat zou een afdwingingslus veroorzaken.",
-      "forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger of doel worden gebruikt.",
+      "forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger, doel of voorwaardestatus worden gebruikt.",
       "incomplete_flag": "Zowel de voorwaarde-entiteit als de vereiste status moeten zijn ingesteld.",
       "safety_not_acknowledged": "Je moet het veiligheidsrisico bevestigen om door te gaan.",
       "name_already_exists": "Er bestaat al een regel met deze naam.",
       "invalid_rgb_color": "RGB-kleur moet een lijst met drie waarden tussen 0 en 255 zijn.",
       "invalid_color_temp_kelvin": "De kleurtemperatuur moet tussen 2000 K en 6500 K liggen.",
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
-      "source_in_targets": "De bronentiteit mag niet ook een doel zijn. Kies een andere bron.",
-      "attribute_invalid_for_target": "Dat attribuut wordt niet ondersteund door de domeinen van de doelentiteiten.",
+      "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
+      "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
-      "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Typ een attribuutnaam, of ga terug en lees in plaats daarvan de status."
+      "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
     },
     "abort": {
       "single_instance_allowed": "Er kan slechts één Entity Guard-hub worden geconfigureerd.",
-      "name_already_exists": "Er bestaat al een regel met deze naam.",
       "already_configured": "Deze regel is al geconfigureerd."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Controleren of afdwinging is gelukt"
         },
         "data_description": {
-          "debounce_enabled": "Aanvinken om snelle heen-en-weer wijzigingen te negeren. De regel werkt alleen als de trigger gelijk blijft gedurende het debounce-venster dat je hieronder instelt. Niet aanvinken om bij elke wijziging te handelen.",
+          "debounce_enabled": "Aanvinken om na elke afdwinging een afkoelperiode toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende het debounce-venster dat je hieronder instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
           "debounce_seconds": "Venster in seconden. Min 0, max 86400 (24u).",
           "rate_limit_enabled": "Aanvinken om lusbeveiliging aan te houden (aanbevolen). Uitvinken om deze voor deze regel uit te schakelen — op hol geslagen lussen worden niet automatisch gestopt.",
           "max_enforcements_per_minute": "Hoeveel afdwingingen per minuut zijn toegestaan voordat de regel zichzelf 15 minuten onderdrukt. Min 1, max 600. Genegeerd wanneer lusbeveiliging hierboven niet is aangevinkt.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Doelstatus mag niet leeg zijn.",
       "invalid_threshold": "Drempelwaarde en doelwaarde moeten numeriek zijn.",
       "invalid_delay": "Vertraging moet een geheel getal zijn tussen 0 en 86400 seconden (24u).",
-      "invalid_rate": "Max afdwingingen per minuut moet een geheel getal zijn tussen 1 en 600.",
       "target_in_triggers": "Doelstatus mag niet ook een triggerstatus zijn — dat zou een afdwingingslus veroorzaken.",
-      "forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger of doel worden gebruikt.",
+      "forbidden_state": "Statussen 'unavailable', 'unknown' en 'none' kunnen niet als trigger, doel of voorwaardestatus worden gebruikt.",
       "incomplete_flag": "Zowel de voorwaarde-entiteit als de vereiste status moeten zijn ingesteld.",
       "safety_not_acknowledged": "Je moet het veiligheidsrisico bevestigen om door te gaan.",
       "name_already_exists": "Er bestaat al een regel met deze naam.",
       "invalid_rgb_color": "RGB-kleur moet een lijst met drie waarden tussen 0 en 255 zijn.",
       "invalid_color_temp_kelvin": "De kleurtemperatuur moet tussen 2000 K en 6500 K liggen.",
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
-      "source_in_targets": "De bronentiteit mag niet ook een doel zijn. Kies een andere bron.",
-      "attribute_invalid_for_target": "Dat attribuut wordt niet ondersteund door de domeinen van de doelentiteiten.",
+      "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
+      "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
-      "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Typ een attribuutnaam, of ga terug en lees in plaats daarvan de status."
+      "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
     },
     "abort": {
-      "name_already_exists": "Er bestaat al een regel met deze naam.",
       "hub_no_options": "De Entity Guard-hub heeft geen bewerkbare opties."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Geen Entity Guard-regel gevonden die overeenkomt met '{rule_id}'."
     },
     "rule_name_ambiguous": {
-      "message": "Meerdere Entity Guard-regels heten {rule_id}; gebruik in plaats daarvan de entry_id van de regel."
+      "message": "Meerdere Entity Guard-regels heten {rule_id}; gebruik in plaats daarvan de UUID van de regel (de status van de bijbehorende Regel-ID-sensor)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Regels weergeven",
-      "description": "Geeft de configuratie en huidige status van elke Entity Guard-regel terug."
+      "description": "Geeft een statusoverzicht van elke Entity Guard-regel terug (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Regelgeschiedenis wissen",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Fout",
-        "disabled": "Uitgeschakeld",
-        "master_disabled": "Master uitgeschakeld",
-        "suppressed": "Onderdrukt",
-        "enforcing": "Bezig met afdwingen",
-        "cooldown": "Afkoeling",
-        "armed": "Gewapend",
-        "conditional": "Wachten op voorwaarden",
-        "starting": "Bezig met starten",
-        "pending": "Op het punt af te dwingen",
-        "verifying": "Bezig met verifiëren"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Vaste status",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Fout",
+          "disabled": "Uitgeschakeld",
+          "master_disabled": "Master uitgeschakeld",
+          "suppressed": "Onderdrukt",
+          "enforcing": "Bezig met afdwingen",
+          "cooldown": "Afkoeling",
+          "armed": "Gewapend",
+          "conditional": "Wachten op voorwaarden",
+          "starting": "Bezig met starten",
+          "pending": "Op het punt af te dwingen",
+          "verifying": "Bezig met verifiëren"
+        }
       },
       "last_enforced": {
         "name": "Laatst afgedwongen"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Resterende cooldown"
       },
+      "cooldown_ends": {
+        "name": "Cooldown eindigt"
+      },
       "safety_status": {
-        "name": "Veiligheidsstatus"
+        "name": "Veiligheidsstatus",
+        "state": {
+          "acknowledged": "Bevestigd",
+          "not_acknowledged": "Niet bevestigd"
+        }
       },
       "suppressed_until": {
         "name": "Onderdrukt tot"
@@ -569,8 +573,8 @@
       "description": "De regel \"{rule}\" is gemigreerd van een pre-release Volgmodus naar Dynamische status, maar heeft geen bronentiteit en wordt niet afgedwongen. Verwijder de regel en maak deze opnieuw aan, waarbij je een bronentiteit kiest."
     },
     "target_entity_missing": {
-      "title": "Doelentiteit ontbreekt in regel \"{rule_name}\"",
-      "description": "De volgende doelentiteit(en) bestaan niet meer, maar worden nog gebruikt in de regel: {missing_entities}. De regel kan er geen toestand meer op afdwingen (een hernoemde of verwijderde doelentiteit laat de regel een niet-bestaande entiteit bewaken). Werk de regel bij of verwijder deze om dit probleem op te lossen."
+      "title": "Entiteit ontbreekt in regel \"{rule_name}\"",
+      "description": "De volgende entiteit(en) die de regel gebruikt, bestaan niet meer: {missing_entities}. Als een doel of de bron wordt hernoemd of verwijderd, bewaakt de regel een niet-bestaande entiteit en kan hij geen toestand meer afdwingen. Werk de regel bij of verwijder deze om dit probleem op te lossen."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Regel heeft bevestigd dat een doel de gewenste toestand heeft bereikt",
       "unreachable": "Regel kon een doel de gewenste toestand niet laten bereiken",
       "cancelled": "Regel heeft een verificatiecyclus afgebroken (voorwaarde gewijzigd)",
-      "suppressed": "Regel heeft afdwinging onderdrukt (lusbeveiliging)"
+      "suppressed": "Regel is handmatig onderdrukt (dienst, kaart of noodstop)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: een regel heeft afdwinging onderdrukt (lusbeveiliging)",
-      "description": "Wordt geactiveerd wanneer een regel het afdwingen onderdrukt om tegen een lus te beschermen.",
+      "name": "Entity Guard: een regel is handmatig onderdrukt (dienst, kaart of noodstop)",
+      "description": "Wordt geactiveerd wanneer een regel handmatig wordt onderdrukt: via de dienst entity_guard.suppress, de onderdrukknop op de kaart of de noodstop. Automatische onderdrukking na een afdwingingslus activeert in plaats daarvan de trigger loop_detected (‘een regel heeft een afdwingingslus gedetecteerd’).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (laat leeg voor elke regel)",

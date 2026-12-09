@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.entity_guard.const import (
@@ -143,7 +143,7 @@ async def test_debounce_switch_turn_on(hass: HomeAssistant):
     sw.async_write_ha_state = MagicMock()
     signalled = MagicMock()
     async_dispatcher_connect(
-        hass, signal_rule_update(engine.config.unique_id), signalled
+        hass, signal_rule_update(engine.config.unique_id), callback(signalled)
     )
     await sw.async_turn_on()
     await hass.async_block_till_done()
@@ -169,7 +169,7 @@ async def test_debounce_switch_turn_off(hass: HomeAssistant):
     sw.async_write_ha_state = MagicMock()
     signalled = MagicMock()
     async_dispatcher_connect(
-        hass, signal_rule_update(engine.config.unique_id), signalled
+        hass, signal_rule_update(engine.config.unique_id), callback(signalled)
     )
     await sw.async_turn_off()
     await hass.async_block_till_done()

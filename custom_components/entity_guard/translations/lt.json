@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Pažymėkite, kad reikalautumėte papildomų sąlygų (pvz., taikyti tik tada, kai niekas nėra namuose, tik po saulėlydžio). Nepažymėkite, kad taikymas vyktų kaskart, kai suveikia aktyvinimas.",
           "custom_rate_limit": "Ciklo apsauga automatiškai slopina taisyklę, jei ji suveikia daugiau nei 10 kartų per minutę (numatyta). Nepažymėkite, kad naudotumėte numatytą reikšmę. Pažymėkite, kad nustatytumėte savo skaičių arba visiškai išjungtumėte ciklo apsaugą kitame ekrane.",
-          "add_debounce": "Pažymėkite, kad ignoruotumėte greitus pirmyn-atgal pokyčius. Taisyklė veikia tik tada, jei aktyvinimas išlieka nepakitęs jūsų nustatytą laiką kitame ekrane. Nepažymėkite, kad veiktų kiekvieno pokyčio metu.",
+          "add_debounce": "Pažymėkite, kad po kiekvieno taikymo būtų atvėsimo laikas: pritaikiusi tikslą, taisyklė sulaiko tolesnius taikymus tam tikslui jūsų kitame ekrane nustatytą laiką, o pasibaigus langui dar kartą patikrina tikslą. Pirmojo taikymo tai neatideda – tam naudokite delsimą. Nepažymėkite, kad veiktų kiekvieno pokyčio metu.",
           "verify_enabled": "Pažymėkite, kad patvirtintumėte, jog tikslas po taikymo tikrai pasiekė norimą būseną. Taisyklė laukia paties įrenginio būsenos pasikeitimo (paprastai per sekundę) ir, jei komanda buvo priimta, bet niekas nepasikeitė, kartoja taikymą tol, kol būsena nusistovi; kelių sekundžių terminas yra tik atsarginė riba tyliam įrenginiui, o ne privalomas laukimas. Tikslą, kuris niekaip neatsigauna, ciklo apsauga automatiškai susislopina, o paskui bando iš naujo. Rodoma tik būsenos režimo taisyklėms."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Delsimas turi būti sveikasis skaičius nuo 0 iki 86400 sekundžių (24 val.).",
       "invalid_rate": "Daugiausia taikymų per minutę turi būti sveikasis skaičius nuo 1 iki 600.",
       "target_in_triggers": "Tikslinė būsena negali būti ir aktyvinimo būsena — tai sukurtų taikymo ciklą.",
-      "forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo ar tikslinės būsenos.",
+      "forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo, tikslinės ar sąlygų būsenos.",
       "incomplete_flag": "Turi būti nustatyta ir sąlygos esybė, ir reikalaujama būsena.",
       "safety_not_acknowledged": "Kad tęstumėte, turite patvirtinti saugos riziką.",
       "name_already_exists": "Taisyklė tokiu pavadinimu jau egzistuoja.",
       "invalid_rgb_color": "RGB spalva turi būti trijų reikšmių nuo 0 iki 255 sąrašas.",
       "invalid_color_temp_kelvin": "Spalvos temperatūra turi būti nuo 2000 K iki 6500 K.",
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
-      "source_in_targets": "Šaltinio esybė negali būti ir tikslas. Pasirinkite kitą šaltinį.",
-      "attribute_invalid_for_target": "Šio atributo nepalaiko nė vienos tikslinės esybės sritis.",
+      "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
+      "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
-      "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Įveskite atributo pavadinimą arba grįžkite atgal ir nuskaitykite būseną."
+      "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."
     },
     "abort": {
       "single_instance_allowed": "Galima sukonfigūruoti tik vieną Entity Guard mazgą.",
-      "name_already_exists": "Taisyklė tokiu pavadinimu jau egzistuoja.",
       "already_configured": "Ši taisyklė jau sukonfigūruota."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Patikrinti, ar taikymas pavyko"
         },
         "data_description": {
-          "debounce_enabled": "Pažymėkite, kad ignoruotumėte greitus pirmyn-atgal pokyčius. Taisyklė veikia tik tada, jei aktyvinimas išlieka nepakitęs žemiau nustatytą nutildymo langą. Nepažymėkite, kad veiktų kiekvieno pokyčio metu.",
+          "debounce_enabled": "Pažymėkite, kad po kiekvieno taikymo būtų atvėsimo laikas: pritaikiusi tikslą, taisyklė sulaiko tolesnius taikymus tam tikslui žemiau nustatytą nutildymo langą, o pasibaigus langui dar kartą patikrina tikslą. Pirmojo taikymo tai neatideda – tam naudokite delsimą. Nepažymėkite, kad veiktų kiekvieno pokyčio metu.",
           "debounce_seconds": "Langas sekundėmis. Mažiausia 0, daugiausia 86400 (24 val.).",
           "rate_limit_enabled": "Pažymėkite, kad ciklo apsauga liktų įjungta (rekomenduojama). Nuimkite žymėjimą, kad išjungtumėte ją šiai taisyklei — nekontroliuojami ciklai nebus automatiškai sustabdyti.",
           "max_enforcements_per_minute": "Kiek taikymų per minutę leidžiama prieš taisyklei automatiškai susislopinant 15 minučių. Mažiausia 1, daugiausia 600. Ignoruojama, kai ciklo apsauga aukščiau nepažymėta.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Tikslinė būsena negali būti tuščia.",
       "invalid_threshold": "Slenkstis ir tikslinė reikšmė turi būti skaitiniai.",
       "invalid_delay": "Delsimas turi būti sveikasis skaičius nuo 0 iki 86400 sekundžių (24 val.).",
-      "invalid_rate": "Daugiausia taikymų per minutę turi būti sveikasis skaičius nuo 1 iki 600.",
       "target_in_triggers": "Tikslinė būsena negali būti ir aktyvinimo būsena — tai sukurtų taikymo ciklą.",
-      "forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo ar tikslinės būsenos.",
+      "forbidden_state": "Būsenos „unavailable“, „unknown“ ir „none“ negali būti naudojamos kaip aktyvinimo, tikslinės ar sąlygų būsenos.",
       "incomplete_flag": "Turi būti nustatyta ir sąlygos esybė, ir reikalaujama būsena.",
       "safety_not_acknowledged": "Kad tęstumėte, turite patvirtinti saugos riziką.",
       "name_already_exists": "Taisyklė tokiu pavadinimu jau egzistuoja.",
       "invalid_rgb_color": "RGB spalva turi būti trijų reikšmių nuo 0 iki 255 sąrašas.",
       "invalid_color_temp_kelvin": "Spalvos temperatūra turi būti nuo 2000 K iki 6500 K.",
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
-      "source_in_targets": "Šaltinio esybė negali būti ir tikslas. Pasirinkite kitą šaltinį.",
-      "attribute_invalid_for_target": "Šio atributo nepalaiko nė vienos tikslinės esybės sritis.",
+      "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
+      "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
-      "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Įveskite atributo pavadinimą arba grįžkite atgal ir nuskaitykite būseną."
+      "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."
     },
     "abort": {
-      "name_already_exists": "Taisyklė tokiu pavadinimu jau egzistuoja.",
       "hub_no_options": "Entity Guard mazgas neturi redaguojamų parinkčių."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Nerasta jokios Entity Guard taisyklės, atitinkančios {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės entry_id."
+      "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės UUID (jos jutiklio „Taisyklės ID“ būseną)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Išvardyti taisykles",
-      "description": "Grąžinti kiekvienos Entity Guard taisyklės konfigūraciją ir dabartinę būseną."
+      "description": "Grąžinti kiekvienos Entity Guard taisyklės būsenos suvestinę (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Išvalyti taisyklės istoriją",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Klaida",
-        "disabled": "Išjungta",
-        "master_disabled": "Pagrindinis išjungtas",
-        "suppressed": "Slopinama",
-        "enforcing": "Taikoma",
-        "cooldown": "Atvėsimas",
-        "armed": "Suaktyvinta",
-        "conditional": "Laukiama sąlygų",
-        "starting": "Paleidžiama",
-        "pending": "Netrukus taikys",
-        "verifying": "Tikrinama"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fiksuota būsena",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Būsena"
+        "name": "Būsena",
+        "state": {
+          "error": "Klaida",
+          "disabled": "Išjungta",
+          "master_disabled": "Pagrindinis išjungtas",
+          "suppressed": "Slopinama",
+          "enforcing": "Taikoma",
+          "cooldown": "Atvėsimas",
+          "armed": "Suaktyvinta",
+          "conditional": "Laukiama sąlygų",
+          "starting": "Paleidžiama",
+          "pending": "Netrukus taikys",
+          "verifying": "Tikrinama"
+        }
       },
       "last_enforced": {
         "name": "Paskutinį kartą pritaikyta"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Likęs atvėsimas"
       },
+      "cooldown_ends": {
+        "name": "Atvėsimo pabaiga"
+      },
       "safety_status": {
-        "name": "Saugos būsena"
+        "name": "Saugos būsena",
+        "state": {
+          "acknowledged": "Patvirtinta",
+          "not_acknowledged": "Nepatvirtinta"
+        }
       },
       "suppressed_until": {
         "name": "Slopinama iki"
@@ -569,8 +573,8 @@
       "description": "Taisyklė „{rule}“ buvo migruota iš parengiamosios versijos Sekimo režimo į Dinaminę būseną, tačiau ji neturi šaltinio esybės ir nebus taikoma. Ištrinkite ją ir sukurkite iš naujo, pasirinkdami šaltinio esybę."
     },
     "target_entity_missing": {
-      "title": "Trūksta tikslinės esybės taisyklėje „{rule_name}“",
-      "description": "Šių tikslinių esybių nebėra, tačiau į jas nurodoma taisyklėje: {missing_entities}. Taisyklė nebegali joms taikyti (pervadinta arba pašalinta tikslinė esybė palieka taisyklę stebėti neegzistuojančią esybę). Atnaujinkite arba pašalinkite taisyklę, kad išspręstumėte šią problemą."
+      "title": "Trūksta esybės taisyklėje „{rule_name}“",
+      "description": "Šių taisyklėje naudojamų esybių nebėra: {missing_entities}. Jei tikslas arba šaltinis pervadinamas ar pašalinamas, taisyklė toliau stebi neegzistuojančią esybę ir nebegali nieko taikyti. Atnaujinkite arba pašalinkite taisyklę, kad išspręstumėte šią problemą."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Taisyklė patvirtino, kad tikslas pasiekė norimą būseną",
       "unreachable": "Taisyklė nepajėgė priversti tikslą pasiekti norimos būsenos",
       "cancelled": "Taisyklė atmetė patikros ciklą (pasikeitė sąlyga)",
-      "suppressed": "Taisyklė sustabdė taikymą (ciklo apsauga)"
+      "suppressed": "Taisyklė nuslopinta rankiniu būdu (paslauga, kortelė arba avarinis stabdymas)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: taisyklė sustabdė taikymą (ciklo apsauga)",
-      "description": "Suveikia, kai taisyklė sustabdo taikymą, kad apsaugotų nuo ciklo.",
+      "name": "Entity Guard: taisyklė nuslopinta rankiniu būdu (paslauga, kortelė arba avarinis stabdymas)",
+      "description": "Suveikia, kai taisyklė nuslopinama rankiniu būdu: paslauga entity_guard.suppress, kortelės slopinimo mygtuku arba avariniu stabdymu. Automatinis slopinimas po taikymo ciklo vietoj to suaktyvina paleidiklį loop_detected („taisyklė aptiko taikymo ciklą“).",
       "fields": {
         "config_entry_id": {
           "name": "Taisyklė (palikite tuščią bet kuriai taisyklei)",

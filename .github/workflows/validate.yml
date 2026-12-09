@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+# Least privilege for GITHUB_TOKEN; jobs that publish raise it locally.
+permissions:
+  contents: read
 
 jobs:
   validate-hacs:
@@ -41,8 +46,21 @@ jobs:
         run: ruff format --check .
 
   test:
-    name: Tests
+    # Latest leg must report exactly "Tests" (required check on main).
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Tests
+            deps: -r requirements_test.txt
+          # Declared floor (hacs.json "homeassistant"). phacc 0.13.344 pins
+          # homeassistant==2026.7.0; bump both together.
+          - name: Tests (HA 2026.7.0 floor)
+            # Add new repo test deps here too (requirements_test.txt is not installed on this leg).
+            deps: pytest-homeassistant-custom-component==0.13.344
+            floor: true
     steps:
       - uses: actions/checkout@v7
       - name: Set up Python
@@ -50,9 +68,10 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install dependencies
-        run: |
-          pip install -r requirements_test.txt 2>/dev/null || true
-          pip install pytest pytest-cov pytest-homeassistant-custom-component
+        run: pip install ${{ matrix.deps }}
+      - name: Assert floor leg runs the hacs.json floor
+        if: matrix.floor
+        run: python -c "import json, homeassistant.const as c; f = json.load(open('hacs.json'))['homeassistant']; assert c.__version__ == f, (c.__version__, f)"
       - name: Run tests
         run: pytest tests/ --tb=short -q --cov=custom_components/entity_guard --cov-report=term-missing --cov-fail-under=100
 

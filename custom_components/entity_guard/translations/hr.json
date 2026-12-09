@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Označite za zahtijevanje dodatnih uvjeta (npr. provedi samo kada nitko nije kod kuće, samo nakon zalaska sunca). Ostavite neoznačeno za provedbu svaki put kada se okidač pokrene.",
           "custom_rate_limit": "Zaštita od petlji automatski potiskuje pravilo ako se pokrene više od 10 puta u minuti (zadano). Ostavite neoznačeno za korištenje zadane vrijednosti. Označite za postavljanje vlastitog broja ili za potpuno isključivanje zaštite od petlji na sljedećem zaslonu.",
-          "add_debounce": "Označite za zanemarivanje brzih naprijed-natrag promjena. Pravilo djeluje samo ako okidač ostane isti tijekom vremena koje postavite na sljedećem zaslonu. Ostavite neoznačeno za djelovanje na svaku promjenu.",
+          "add_debounce": "Označite za dodavanje razdoblja mirovanja nakon svake provedbe: nakon što pravilo provede cilj, zadržava daljnje provedbe na tom cilju tijekom vremena koje postavite na sljedećem zaslonu, a kad prozor istekne, još jednom provjerava cilj. Ne odgađa prvu provedbu — za to koristite odgodu. Ostavite neoznačeno za djelovanje na svaku promjenu.",
           "verify_enabled": "Označite za potvrdu da je cilj doista dosegao željeno stanje nakon provedbe. Pravilo prati vlastitu promjenu stanja uređaja (obično unutar sekunde) i nastavlja ponavljati provedbu dok je ne dosegne ako je naredba prihvaćena, ali se ništa nije promijenilo; rok od nekoliko sekundi služi kao sigurnosna zaštita za uređaj koji šuti. Cilj koji se nikada ne oporavi zaštita od petlji automatski potisne, a zatim ponovno pokušava. Prikazuje se samo za pravila u načinu rada stanja."
         }
       },
@@ -165,21 +165,21 @@
       "invalid_delay": "Odgoda mora biti cijeli broj između 0 i 86400 sekundi (24 h).",
       "invalid_rate": "Maks. provedbi u minuti mora biti cijeli broj između 1 i 600.",
       "target_in_triggers": "Ciljno stanje ne može ujedno biti i okidajuće stanje — to bi stvorilo petlju provedbe.",
-      "forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači ni kao ciljevi.",
+      "forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači, ciljevi ni stanja uvjeta.",
       "incomplete_flag": "Moraju biti postavljeni i entitet uvjeta i traženo stanje.",
       "safety_not_acknowledged": "Morate potvrditi sigurnosni rizik za nastavak.",
       "name_already_exists": "Pravilo s ovim nazivom već postoji.",
       "invalid_rgb_color": "RGB boja mora biti popis od tri vrijednosti između 0 i 255.",
       "invalid_color_temp_kelvin": "Temperatura boje mora biti između 2000 K i 6500 K.",
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
-      "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj. Odaberite drugi izvor.",
-      "attribute_invalid_for_target": "Taj atribut ne podržava nijedna domena ciljnih entiteta.",
+      "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
+      "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
-      "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Upišite naziv atributa ili se vratite natrag i čitajte stanje."
+      "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."
     },
     "abort": {
       "single_instance_allowed": "Može se konfigurirati samo jedno Entity Guard čvorište.",
-      "name_already_exists": "Pravilo s ovim nazivom već postoji.",
       "already_configured": "Ovo je pravilo već konfigurirano."
     }
   },
@@ -249,7 +249,7 @@
           "verify_enabled": "Provjeri je li provedba uspjela"
         },
         "data_description": {
-          "debounce_enabled": "Označite za zanemarivanje brzih naprijed-natrag promjena. Pravilo djeluje samo ako okidač ostane isti tijekom prozora odgode ponavljanja postavljenog u nastavku. Ostavite neoznačeno za djelovanje na svaku promjenu.",
+          "debounce_enabled": "Označite za dodavanje razdoblja mirovanja nakon svake provedbe: nakon što pravilo provede cilj, zadržava daljnje provedbe na tom cilju tijekom prozora odgode ponavljanja postavljenog u nastavku, a kad prozor istekne, još jednom provjerava cilj. Ne odgađa prvu provedbu — za to koristite odgodu. Ostavite neoznačeno za djelovanje na svaku promjenu.",
           "debounce_seconds": "Prozor u sekundama. Min 0, maks 86400 (24 h).",
           "rate_limit_enabled": "Označite za zadržavanje uključene zaštite od petlji (preporučeno). Odznačite za onemogućavanje za ovo pravilo — nekontrolirane petlje neće biti automatski zaustavljene.",
           "max_enforcements_per_minute": "Koliko je provedbi u minuti dopušteno prije nego se pravilo automatski potisne na 15 minuta. Min 1, maks 600. Zanemaruje se kada je zaštita od petlji odznačena iznad.",
@@ -318,22 +318,21 @@
       "empty_target_state": "Ciljno stanje ne može biti prazno.",
       "invalid_threshold": "Prag i ciljna vrijednost moraju biti numerički.",
       "invalid_delay": "Odgoda mora biti cijeli broj između 0 i 86400 sekundi (24 h).",
-      "invalid_rate": "Maks. provedbi u minuti mora biti cijeli broj između 1 i 600.",
       "target_in_triggers": "Ciljno stanje ne može ujedno biti i okidajuće stanje — to bi stvorilo petlju provedbe.",
-      "forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači ni kao ciljevi.",
+      "forbidden_state": "Stanja 'unavailable', 'unknown' i 'none' ne mogu se koristiti kao okidači, ciljevi ni stanja uvjeta.",
       "incomplete_flag": "Moraju biti postavljeni i entitet uvjeta i traženo stanje.",
       "safety_not_acknowledged": "Morate potvrditi sigurnosni rizik za nastavak.",
       "name_already_exists": "Pravilo s ovim nazivom već postoji.",
       "invalid_rgb_color": "RGB boja mora biti popis od tri vrijednosti između 0 i 255.",
       "invalid_color_temp_kelvin": "Temperatura boje mora biti između 2000 K i 6500 K.",
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
-      "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj. Odaberite drugi izvor.",
-      "attribute_invalid_for_target": "Taj atribut ne podržava nijedna domena ciljnih entiteta.",
+      "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
+      "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
-      "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Upišite naziv atributa ili se vratite natrag i čitajte stanje."
+      "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."
     },
     "abort": {
-      "name_already_exists": "Pravilo s ovim nazivom već postoji.",
       "hub_no_options": "Entity Guard čvorište nema opcije koje se mogu uređivati."
     }
   },
@@ -342,7 +341,7 @@
       "message": "Nije pronađeno nijedno Entity Guard pravilo koje odgovara {rule_id}."
     },
     "rule_name_ambiguous": {
-      "message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite entry_id pravila."
+      "message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite UUID pravila (stanje njegova senzora „ID pravila”)."
     }
   },
   "services": {
@@ -372,7 +371,7 @@
     },
     "list_rules": {
       "name": "Popiši pravila",
-      "description": "Vraća konfiguraciju i trenutačni status svakog Entity Guard pravila."
+      "description": "Vraća sažetak statusa svakog Entity Guard pravila (rule_id, name, target_entities, mode, status, enabled, suppressed_until)."
     },
     "clear_history": {
       "name": "Očisti povijest pravila",
@@ -390,21 +389,6 @@
     }
   },
   "selector": {
-    "status": {
-      "options": {
-        "error": "Pogreška",
-        "disabled": "Onemogućeno",
-        "master_disabled": "Glavno onemogućeno",
-        "suppressed": "Potisnuto",
-        "enforcing": "Provodi se",
-        "cooldown": "Razdoblje mirovanja",
-        "armed": "Aktivirano",
-        "conditional": "Čeka uvjete",
-        "starting": "Pokreće se",
-        "pending": "Uskoro provedba",
-        "verifying": "Provjerava se"
-      }
-    },
     "mode": {
       "options": {
         "fixed_state": "Fiksno stanje",
@@ -475,7 +459,20 @@
     },
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "error": "Pogreška",
+          "disabled": "Onemogućeno",
+          "master_disabled": "Glavno onemogućeno",
+          "suppressed": "Potisnuto",
+          "enforcing": "Provodi se",
+          "cooldown": "Razdoblje mirovanja",
+          "armed": "Aktivirano",
+          "conditional": "Čeka uvjete",
+          "starting": "Pokreće se",
+          "pending": "Uskoro provedba",
+          "verifying": "Provjerava se"
+        }
       },
       "last_enforced": {
         "name": "Zadnja provedba"
@@ -495,8 +492,15 @@
       "cooldown_remaining": {
         "name": "Preostalo razdoblje mirovanja"
       },
+      "cooldown_ends": {
+        "name": "Kraj razdoblja mirovanja"
+      },
       "safety_status": {
-        "name": "Sigurnosni status"
+        "name": "Sigurnosni status",
+        "state": {
+          "acknowledged": "Potvrđeno",
+          "not_acknowledged": "Nije potvrđeno"
+        }
       },
       "suppressed_until": {
         "name": "Potisnuto do"
@@ -569,8 +573,8 @@
       "description": "Pravilo „{rule}” migrirano je iz načina praćenja iz predizdanja u Dinamičko stanje, ali nema izvorni entitet pa se neće provoditi. Izbrišite ga i stvorite ponovno te odaberite izvorni entitet."
     },
     "target_entity_missing": {
-      "title": "Ciljni entitet nedostaje u pravilu „{rule_name}”",
-      "description": "Sljedeći ciljni entiteti navedeni u pravilu više ne postoje: {missing_entities}. Pravilo više ne može održavati njihovo stanje (preimenovani ili uklonjeni ciljni entitet ostavlja pravilo da nadzire nepostojeći entitet). Ažurirajte ili uklonite pravilo za rješavanje ovog problema."
+      "title": "Entitet nedostaje u pravilu „{rule_name}”",
+      "description": "Sljedeći entiteti koje pravilo koristi više ne postoje: {missing_entities}. Ako se cilj ili izvor preimenuje ili ukloni, pravilo nastavlja nadzirati nepostojeći entitet i više ne može održavati stanje. Ažurirajte ili uklonite pravilo za rješavanje ovog problema."
     }
   },
   "device_automation": {
@@ -581,7 +585,7 @@
       "verified": "Pravilo je potvrdilo da je cilj dosegao željeno stanje",
       "unreachable": "Pravilo nije uspjelo dovesti cilj do željenog stanja",
       "cancelled": "Pravilo je napustilo ciklus provjere (uvjet se promijenio)",
-      "suppressed": "Pravilo je potisnulo provedbu (zaštita od petlji)"
+      "suppressed": "Pravilo je ručno potisnuto (usluga, kartica ili hitno zaustavljanje)"
     }
   },
   "triggers": {
@@ -646,8 +650,8 @@
       }
     },
     "suppressed": {
-      "name": "Entity Guard: pravilo je potisnulo provedbu (zaštita od petlji)",
-      "description": "Aktivira se kada pravilo potisne provedbu radi zaštite od petlje.",
+      "name": "Entity Guard: pravilo je ručno potisnuto (usluga, kartica ili hitno zaustavljanje)",
+      "description": "Aktivira se kada je pravilo ručno potisnuto: uslugom entity_guard.suppress, gumbom za potiskivanje na kartici ili hitnim zaustavljanjem. Automatsko potiskivanje nakon petlje provedbe umjesto toga aktivira okidač loop_detected („pravilo je otkrilo petlju provedbe”).",
       "fields": {
         "config_entry_id": {
           "name": "Pravilo (ostavite prazno za bilo koje pravilo)",

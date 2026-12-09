@@ -713,3 +713,193 @@ async def test_setup_entry_reenables_unreachable_row_on_verify_on(
     assert "EntityGuardRecentlyEnforcedUnreachableSensor" in [
         type(s).__name__ for s in added
     ]
+
+
+# ---------------------------------------------------------------------------
+# G-305: follow rules publish the LIVE desired value + per-direction delay
+# ---------------------------------------------------------------------------
+
+
+def _real_follow_engine(hass, **overrides):
+    from custom_components.entity_guard.const import (
+        MODE_DYNAMIC_STATE,
+        SOURCE_VALUE_FROM_STATE,
+    )
+    from custom_components.entity_guard.models import RuleConfig
+    from custom_components.entity_guard.rule_engine import RuleEngine
+    from custom_components.entity_guard.storage import EntityGuardStore
+
+    base = {
+        "name": "Follow",
+        "unique_id": "uid-follow",
+        "target_entities": ["light.hall"],
+        "mode": MODE_DYNAMIC_STATE,
+        "trigger_states": [],
+        "target_state": "off",
+        "delay_seconds": 5,
+        "attribute": None,
+        "operator": None,
+        "threshold": None,
+        "target_value": None,
+        "flags": [],
+        "debounce_enabled": False,
+        "debounce_seconds": 60,
+        "max_enforcements_per_minute": 10,
+        "safety_acknowledged": False,
+        "source_entity": "input_boolean.src",
+        "follow_invert": False,
+        "source_value_from": SOURCE_VALUE_FROM_STATE,
+        "source_attribute": None,
+    }
+    base.update(overrides)
+    store = MagicMock(spec=EntityGuardStore)
+    store.get_rule_state.return_value = {}
+    return RuleEngine(hass, RuleConfig(**base), store, lambda: True)
+
+
+@pytest.mark.parametrize(
+    "cls_name",
+    [
+        "EntityGuardRecentlyEnforcedSensor",
+        "EntityGuardRecentlyEnforcedVerifiedSensor",
+        "EntityGuardRecentlyEnforcedUnreachableSensor",
+        "EntityGuardRecentlyEnforcedCancelledSensor",
+    ],
+)
+async def test_recently_enforced_follow_state_live_target_and_delay(
+    hass: HomeAssistant, cls_name
+):
+    """dynamic_state: target = live 'on'/'off' from the source, delay_seconds =
+    the per-direction delay actually applied. Pre-fix target was None and
+    delay_seconds the unused shared 5."""
+    import custom_components.entity_guard.binary_sensor as bs
+
+    engine = _real_follow_engine(hass, delay_on_seconds=2, delay_off_seconds=9)
+    sensor = getattr(bs, cls_name)(_make_rule_entry(), engine)
+    sensor.hass = hass
+    hass.states.async_set("light.hall", "off")
+
+    hass.states.async_set("input_boolean.src", "on")
+    attrs = sensor.extra_state_attributes
+    assert (attrs["target"], attrs["delay_seconds"]) == ("on", 2)
+
+    hass.states.async_set("input_boolean.src", "off")
+    attrs = sensor.extra_state_attributes
+    assert (attrs["target"], attrs["delay_seconds"]) == ("off", 9)
+
+    # Source offline: no desired direction → None + the shared fallback delay.
+    hass.states.async_set("input_boolean.src", "unavailable")
+    attrs = sensor.extra_state_attributes
+    assert (attrs["target"], attrs["delay_seconds"]) == (None, 5)
+
+
+async def test_recently_enforced_follow_attribute_live_target(hass: HomeAssistant):
+    """dynamic_attribute: target = the live (coerced) source value; delay is the
+    shared delay_seconds (per-direction overrides are dynamic_state-only)."""
+    from custom_components.entity_guard.binary_sensor import (
+        EntityGuardRecentlyEnforcedSensor,
+    )
+    from custom_components.entity_guard.const import MODE_DYNAMIC_ATTRIBUTE
+
+    engine = _real_follow_engine(
+        hass,
+        mode=MODE_DYNAMIC_ATTRIBUTE,
+        attribute="brightness",
+        source_entity="input_number.level",
+        delay_on_seconds=2,
+        delay_off_seconds=9,
+    )
+    sensor = EntityGuardRecentlyEnforcedSensor(_make_rule_entry(), engine)
+    sensor.hass = hass
+    hass.states.async_set("input_number.level", "128.0")
+    attrs = sensor.extra_state_attributes
+    assert (attrs["target"], attrs["delay_seconds"]) == (128, 5)
+
+
+async def test_recently_enforced_fixed_attribute_target_unchanged(hass: HomeAssistant):
+    """Guard: fixed_attribute keeps publishing the configured target_value."""
+    from custom_components.entity_guard.binary_sensor import (
+        EntityGuardRecentlyEnforcedSensor,
+    )
+    from custom_components.entity_guard.const import MODE_FIXED_ATTRIBUTE
+
+    engine = _real_follow_engine(
+        hass,
+        mode=MODE_FIXED_ATTRIBUTE,
+        attribute="brightness",
+        operator="gt",
+        threshold=200,
+        target_value=150,
+        source_entity=None,
+    )
+    sensor = EntityGuardRecentlyEnforcedSensor(_make_rule_entry(), engine)
+    sensor.hass = hass
+    attrs = sensor.extra_state_attributes
+    assert (attrs["target"], attrs["delay_seconds"]) == (150, 5)
+
+
+async def test_recently_enforced_follow_pulse_end_to_end(hass: HomeAssistant):
+    """G-305 end-to-end: a real follow rule entry is set up through HA, a real
+    source flip fires a real enforce, and the PULSE sensor's written state carries
+    the live desired value + the on-direction delay. Pre-fix the written state had
+    target=None and delay_seconds = the unused shared delay."""
+    from datetime import timedelta
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import (
+        async_fire_time_changed,
+        async_mock_service,
+    )
+
+    from custom_components.entity_guard.const import STARTUP_GRACE_PERIOD_SECONDS
+
+    hass.states.async_set("input_boolean.src", "off")
+    hass.states.async_set("switch.pump", "off")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ENTRY_TYPE: ENTRY_TYPE_RULE,
+            "rule_id": "g305-uuid",
+            "rule_name": "Pump Follow",
+            "target_entities": ["switch.pump"],
+            "mode": "dynamic_state",
+            "source_entity": "input_boolean.src",
+            "delay_seconds": 5,
+            "delay_on_seconds": 0,
+            "delay_off_seconds": 9,
+            "flags": [],
+            "debounce_enabled": False,
+            "max_enforcements_per_minute": 10,
+        },
+        title="Pump Follow",
+        unique_id="g305-uuid",
+    )
+    entry.add_to_hass(hass)
+    # Only the Lovelace card install (needs hass.http) is stubbed; the entry,
+    # hub, engine and binary_sensor platform all set up for real.
+    with patch(
+        "custom_components.entity_guard._async_install_card", new_callable=AsyncMock
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    # After setup: loading the switch platform registers the real switch services.
+    turn_on = async_mock_service(hass, "switch", "turn_on")
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=STARTUP_GRACE_PERIOD_SECONDS + 1)
+    )
+    await hass.async_block_till_done()
+    eid = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{entry.entry_id}_recently_enforced"
+    )
+    assert hass.states.get(eid).state == "off"
+
+    hass.states.async_set("input_boolean.src", "on")  # real flip → real enforce
+    await hass.async_block_till_done()
+
+    assert [c.data["entity_id"] for c in turn_on] == ["switch.pump"]
+    pulse = hass.states.get(eid)
+    assert pulse.state == "on"
+    assert (pulse.attributes["target"], pulse.attributes["delay_seconds"]) == ("on", 0)
+    assert await hass.config_entries.async_unload(entry.entry_id)
