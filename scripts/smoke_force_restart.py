@@ -31,6 +31,19 @@ WHAT IS LIVE-FORCEABLE vs UNIT-LOCKED (honest scope):
 Two ALLOWED light targets (memory: smoke_test_entities) give a real multi-entity
 fan-out so a supersede has somewhere to interleave. Zero forbidden devices.
 
+PANIC LEGS (F-030, BEHAVIOR §12): two template fixtures from
+eg_smoke_fixtures.yaml — switch.eg_smoke_slow (turn_on holds the blocking call
+~4 s) then switch.eg_smoke_second — give a fan-out that panic_stop can land in:
+  A. multi-target Test enforce (condition unmet, so only the force acts):
+     panic_stop mid fan-out → the slow target finishes, the second is never
+     commanded; the rule ends disabled, the hub master off.
+  B. queued automatic enforces (both targets drift, the second queues behind
+     the first): panic_stop → the queued second enforce re-checks the gates
+     and is dropped.
+panic_stop is GLOBAL (every rule is disabled + suppressed 60 min, master off).
+Each panic leg snapshots every Entity Guard rule's enabled switch and
+suppression first and restores both (and the master) in `finally`.
+
 Reuses smoke_follow.py + smoke_verify_enforce.py helpers.
 Requires the restart-semantics fix deployed to serene_booth.
 Usage: docker exec serene_booth python3 \
@@ -58,6 +71,161 @@ LIVE = {"armed", "conditional", "enforcing", "pending", "cooldown", "verifying"}
 
 def press(token: str, entity_id: str) -> None:
     sf.api(token, "POST", "/api/services/button/press", {"entity_id": entity_id})
+
+
+SLOW = "switch.eg_smoke_slow"
+SECOND = "switch.eg_smoke_second"
+SLOW_B = "input_boolean.eg_smoke_slow_state"
+SECOND_B = "input_boolean.eg_smoke_second_state"
+FLAG = "sensor.eg_smoke_flag"  # state-only condition fixture (leg A)
+MASTER = "switch.entity_guard_hub_master_enabled"
+FLOW = "/api/config/config_entries/flow"
+
+
+def _flow(token: str, rule: dict, answers: dict) -> str:
+    """Create-flow driver: `answers` maps step_id → payload ({} = defaults)."""
+    flow_id = sf.api(token, "POST", FLOW, {"handler": "entity_guard"})["flow_id"]
+    result = sf.api(token, "POST", f"{FLOW}/{flow_id}", rule)
+    while result.get("type") == "form":
+        sf.guard_form(result)
+        step = result.get("step_id", "")
+        result = sf.api(token, "POST", f"{FLOW}/{flow_id}", answers.get(step, {}))
+    if result.get("type") != "create_entry":
+        raise RuntimeError(f"create flow did not finish: {result}")
+    entry_id = result["result"]["entry_id"]
+    sf.CREATED.append(entry_id)
+    return entry_id
+
+
+def _boolean(token: str, entity_id: str, on: bool) -> None:
+    svc = "turn_on" if on else "turn_off"
+    sf.api(
+        token, "POST", f"/api/services/input_boolean/{svc}", {"entity_id": entity_id}
+    )
+
+
+def _rules(token: str) -> list[dict]:
+    """Every Entity Guard rule: object id, enabled, suppressed, rule_id."""
+    out = []
+    for s in sf.api(token, "GET", "/api/states"):
+        eid, a = s["entity_id"], s.get("attributes", {})
+        if eid.startswith("sensor.") and eid.endswith("_status") and "mode" in a:
+            obj = eid.removeprefix("sensor.").removesuffix("_status")
+            out.append(
+                {
+                    "obj": obj,
+                    "enabled": sf.get_state(token, f"switch.{obj}_enabled").get(
+                        "state"
+                    ),
+                    "suppressed": a.get("suppression_reason") is not None,
+                    "rule_id": sf.get_state(token, f"sensor.{obj}_rule_id").get(
+                        "state"
+                    ),
+                }
+            )
+    return out
+
+
+def _restore(token: str, snap: list[dict], master_was: str | None) -> None:
+    """Undo panic_stop for every rule that existed before the leg."""
+    if master_was == "on":
+        sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": MASTER})
+    for r in snap:
+        try:
+            if r["enabled"] == "on":
+                sf.api(
+                    token,
+                    "POST",
+                    "/api/services/switch/turn_on",
+                    {"entity_id": f"switch.{r['obj']}_enabled"},
+                )
+            if not r["suppressed"] and r["rule_id"]:
+                sf.api(
+                    token,
+                    "POST",
+                    "/api/services/entity_guard/unsuppress",
+                    {"rule_id": r["rule_id"]},
+                )
+        except Exception as e:
+            print(f"  [WARN] restore failed for {r['obj']}: {e}")
+
+
+def _panic_case(token: str, leg: str, forced: bool) -> bool:
+    """One panic_stop-mid-fan-out case. Returns True when green."""
+    ok = True
+    snap = _rules(token)
+    master_was = sf.get_state(token, MASTER).get("state")
+    rule_name = f"EG Smoke Panic {leg} {int(time.time())}"
+    name = rule_name.lower().replace(" ", "_").replace("-", "_")  # object id
+    _boolean(token, SLOW_B, True)
+    _boolean(token, SECOND_B, True)
+    sf.set_state(token, FLAG, "off")
+    answers = {
+        "state": {"trigger_states": ["off"], "target_state": "on", "delay_seconds": 0},
+        "extras": {"verify_enabled": False, "add_flags": forced},
+        "flags": {"entity": FLAG, "match_state": "on", "add_another": False},
+    }
+    entry = _flow(
+        token,
+        {
+            "rule_name": rule_name,
+            "target_entities": [SLOW, SECOND],
+            "mode": "fixed_state",
+        },
+        answers,
+    )
+    try:
+        sf.check(
+            f"{leg}: rule armed",
+            sf.wait_for_armed(token, "fixed_state", [SLOW, SECOND]),
+        )
+        if forced:
+            # Condition unmet → only the force acts; both targets off first.
+            _boolean(token, SLOW_B, False)
+            _boolean(token, SECOND_B, False)
+            time.sleep(2)
+            press(token, f"button.{name}_test_enforce")
+        else:
+            # Both drift; the second enforce queues behind the slow first one.
+            _boolean(token, SLOW_B, False)
+            time.sleep(0.3)
+            _boolean(token, SECOND_B, False)
+        time.sleep(1.5)  # inside the slow target's ~4 s turn_on
+        sf.api(token, "POST", "/api/services/entity_guard/panic_stop", {})
+        time.sleep(8)  # slow call finishes; a wrongly queued second would land
+        slow = sf.get_state(token, SLOW_B).get("state")
+        second = sf.get_state(token, SECOND_B).get("state")
+        rule_on = sf.get_state(token, f"switch.{name}_enabled").get("state")
+        status = sf.get_state(token, f"sensor.{name}_status").get("state")
+        master = sf.get_state(token, MASTER).get("state")
+        checks = [
+            (f"{leg}: target being commanded finishes (slow on)", slow == "on", slow),
+            (
+                f"{leg}: queued target NOT commanded (second off)",
+                second == "off",
+                second,
+            ),
+            (f"{leg}: rule disabled by panic_stop", rule_on == "off", rule_on),
+            (
+                f"{leg}: status `disabled` (disable runs first)",
+                status == "disabled",
+                status,
+            ),
+            (f"{leg}: hub master off", master == "off", master),
+        ]
+        for label, cond, got in checks:
+            sf.check(label, cond, f"got={got}")
+            ok = ok and cond
+    finally:
+        _restore(token, snap, master_was)
+        try:
+            sf.api(token, "DELETE", f"/api/config/config_entries/entry/{entry}")
+            sf.CREATED.remove(entry)
+        except Exception as e:
+            print(f"  [WARN] delete failed for {entry}: {e}")
+        _boolean(token, SLOW_B, False)
+        _boolean(token, SECOND_B, False)
+    return ok
 
 
 def main() -> int:
@@ -119,6 +287,18 @@ def main() -> int:
     ok = ok and clean
 
     sf.cleanup(token)
+    sf.CREATED.clear()
+
+    # --- panic_stop mid fan-out (F-030 / BEHAVIOR §12) ----------------------
+    if not sf.get_state(token, SLOW):
+        sf.check("panic fixtures loaded (eg_smoke_fixtures.yaml)", False)
+        ok = False
+    else:
+        try:
+            for leg, forced in (("A-force", True), ("B-queued", False)):
+                ok = _panic_case(token, leg, forced) and ok
+        finally:
+            sf.api(token, "DELETE", f"/api/states/{FLAG}")
     print("RESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 

@@ -29,6 +29,14 @@ Legs:
         (SKIP if grace already ended when the press lands).
   NEW-2 Attribute picker: an on/off-only light offers no brightness / colour.
   S11   State picker: a cover never offers `stopped`.
+  F-002 (MIS-7a) Follow a switch with a template lock + template cover
+        (input_boolean-backed, eg_smoke_fixtures.yaml): source on → unlocked /
+        open via lock.unlock / cover.open_cover; off → locked / closed.
+  DD    (DD-livecheck) The AUTOMATION_EXAMPLES calls and templates, live:
+        entity_guard.suppress / unsuppress by rule UUID (sensor.<rule>_rule_id)
+        and by rule name; the "confirm manual test verified" and "loop
+        detected" message templates rendered by a real automation (logbook.log)
+        and read back from the logbook.
 
 Not live-forcible (unit-locked): FA-7 (which service name was called is not
 visible over REST: both land as a no-op on a fixture), DA-2 (group.* targets
@@ -56,7 +64,7 @@ BULB = "light.eg_smoke_bulb"
 ONOFF = "light.eg_smoke_onoff"
 PLAYER = "media_player.eg_smoke_player"
 HEATER = "water_heater.eg_smoke_heater"
-COVER = "cover.eg_smoke_cover"
+COVER = "cover.eg_smoke_painted_cover"  # not the template cover
 TEXT = "sensor.eg_smoke_text"
 LEVEL = "sensor.eg_smoke_level"
 HVAC = "sensor.eg_smoke_hvac"
@@ -462,6 +470,237 @@ def leg_s11(token: str, run: str) -> None:
     )
 
 
+LOCK = "lock.eg_smoke_lock"  # template fixtures (eg_smoke_fixtures.yaml)
+TCOVER = "cover.eg_smoke_cover"
+BOLT = "input_boolean.eg_smoke_lock_bolt"
+COVER_OPEN = "input_boolean.eg_smoke_cover_open"
+
+
+def _boolean(token: str, eid: str, on: bool) -> None:
+    sf.api(
+        token,
+        "POST",
+        f"/api/services/input_boolean/turn_{'on' if on else 'off'}",
+        {"entity_id": eid},
+    )
+
+
+def _template_fixtures(token: str) -> bool:
+    if all(sf.get_state(token, e) for e in (LOCK, TCOVER)):
+        return True
+    # Deployed yaml not loaded yet: both reloads are restart-free.
+    sf.api(token, "POST", "/api/services/input_boolean/reload", {})
+    sf.api(token, "POST", "/api/services/template/reload", {})
+    time.sleep(3)
+    return all(sf.get_state(token, e) for e in (LOCK, TCOVER))
+
+
+def leg_f002(token: str, run: str) -> None:
+    if not _template_fixtures(token):
+        sf.skip("F-002 follow lock/cover", "template lock/cover fixtures not deployed")
+        return
+    sf.api(token, "POST", "/api/services/input_boolean/turn_off", {"entity_id": SWITCH})
+    _boolean(token, BOLT, True)  # locked
+    _boolean(token, COVER_OPEN, False)  # closed
+    try:
+        entry = _flow(
+            token,
+            _rule(f"EG Smoke FU F002 {run}", [LOCK, TCOVER], "dynamic_state"),
+            {
+                "dynamic_state_params": {
+                    "source_entity": SWITCH,
+                    "follow_invert": False,
+                },
+                "safety": {"safety_acknowledged": True},
+            },
+        )
+        sf.check(
+            "F-002 armed", sf.wait_for_armed(token, "dynamic_state", [LOCK, TCOVER])
+        )
+        sf.api(
+            token, "POST", "/api/services/input_boolean/turn_on", {"entity_id": SWITCH}
+        )
+        sf.check(
+            "F-002: source on → lock unlocked",
+            sf.wait_for_state(token, LOCK, "unlocked", 20),
+        )
+        sf.check(
+            "F-002: source on → cover open",
+            sf.wait_for_state(token, TCOVER, "open", 20),
+        )
+        sf.api(
+            token, "POST", "/api/services/input_boolean/turn_off", {"entity_id": SWITCH}
+        )
+        sf.check(
+            "F-002: source off → lock locked",
+            sf.wait_for_state(token, LOCK, "locked", 20),
+        )
+        sf.check(
+            "F-002: source off → cover closed",
+            sf.wait_for_state(token, TCOVER, "closed", 20),
+        )
+        _delete(token, entry)
+    finally:
+        _boolean(token, BOLT, True)
+        _boolean(token, COVER_OPEN, False)
+
+
+DD_AID = "eg_smoke_fu_dd_template"
+# Verbatim message templates from AUTOMATION_EXAMPLES.md.
+DD_VERIFIED_MSG = (
+    "Manual test of {{ trigger.event.data.rule_name }} verified\n"
+    "{{ trigger.event.data.target_entity_id }}."
+)
+DD_LOOP_MSG = (
+    'Rule "{{ trigger.event.data.rule_name }}" tripped loop protection\n'
+    "({{ trigger.event.data.cause }}) on {{ trigger.event.data.entity_id }}.\n"
+    "Rule auto-suppressed until {{ as_timestamp(trigger.event.data.suppressed_until)"
+    " | timestamp_custom('%H:%M') }}."
+)
+
+
+def _dd_automation(token: str, trigger: dict, message: str, tag: str) -> None:
+    cfg = {
+        "id": DD_AID,
+        "alias": DD_AID,
+        "trigger": [trigger],
+        "action": [
+            {
+                "service": "logbook.log",
+                "data": {"name": tag, "message": message},
+            }
+        ],
+    }
+    r = sf.api(token, "POST", f"/api/config/automation/config/{DD_AID}", cfg)
+    if r.get("result") != "ok":
+        raise RuntimeError(f"DD automation create failed: {r}")
+    sf.api(token, "POST", "/api/services/automation/reload", {})
+    time.sleep(3)
+
+
+def _logbook_message(token: str, since: str, tag: str, timeout=20) -> str | None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for e in sf.api(token, "GET", f"/api/logbook/{since}") or []:
+            if e.get("name") == tag:
+                return " ".join(str(e.get("message", "")).split())
+        time.sleep(1)
+    return None
+
+
+def _wait_status(token: str, status: str, want: bool, timeout=10) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if (sf.get_state(token, status).get("state") == "suppressed") == want:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def leg_dd(token: str, run: str) -> None:
+    import re
+    from datetime import datetime, timezone
+
+    name = f"EG Smoke FU DD {run}"
+    since = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sf.api(token, "POST", "/api/services/input_boolean/turn_on", {"entity_id": SWITCH})
+    entry = _flow(
+        token,
+        _rule(name, [SWITCH], "fixed_state"),
+        {
+            "state": {
+                "trigger_states": ["off"],
+                "target_state": "on",
+                "delay_seconds": 0,
+            },
+            "extras": {"verify_enabled": True},
+        },
+    )
+    try:
+        sf.check("DD armed", sf.wait_for_armed(token, "fixed_state", [SWITCH]))
+        obj = name.lower().replace(" ", "_")
+        status = f"sensor.{obj}_status"
+        uuid = sf.get_state(token, f"sensor.{obj}_rule_id").get("state")
+        for label, rid in (("rule UUID", uuid), ("rule name", name)):
+            sf.api(
+                token,
+                "POST",
+                "/api/services/entity_guard/suppress",
+                {"rule_id": rid, "duration_minutes": 60},
+            )
+            sf.check(f"DD: suppress by {label}", _wait_status(token, status, True))
+            sf.api(
+                token,
+                "POST",
+                "/api/services/entity_guard/unsuppress",
+                {"rule_id": rid},
+            )
+            sf.check(f"DD: unsuppress by {label}", _wait_status(token, status, False))
+
+        tag = f"eg_smoke_dd_verified_{run}"
+        _dd_automation(
+            token,
+            {
+                "platform": "event",
+                "event_type": "entity_guard_enforced_verified",
+                "event_data": {"forced": True},
+            },
+            DD_VERIFIED_MSG,
+            tag,
+        )
+        _press(token, status, "test_enforce")
+        msg = _logbook_message(token, since, tag)
+        sf.check(
+            "DD: verified template renders rule name + target",
+            msg == f"Manual test of {name} verified {SWITCH}.",
+            f"message={msg!r}",
+        )
+    finally:
+        _delete(token, entry)  # before the loop rule: same target
+
+    tag = f"eg_smoke_dd_loop_{run}"
+    _dd_automation(
+        token,
+        {"platform": "event", "event_type": "entity_guard_loop_detected"},
+        DD_LOOP_MSG,
+        tag,
+    )
+    loop_name = f"EG Smoke FU DD Loop {run}"
+    entry = _flow(
+        token,
+        _rule(loop_name, [SWITCH], "fixed_state"),
+        {
+            "state": {
+                "trigger_states": ["off"],
+                "target_state": "on",
+                "delay_seconds": 0,
+            },
+            "extras": {"custom_rate_limit": True},
+            "advanced": {"rate_limit_enabled": True, "max_enforcements_per_minute": 2},
+        },
+    )
+    sf.check("DD loop armed", sf.wait_for_armed(token, "fixed_state", [SWITCH]))
+    msg = None
+    for _ in range(6):  # 3rd EG re-enforce inside a minute trips the limit
+        sf.api(
+            token, "POST", "/api/services/input_boolean/turn_off", {"entity_id": SWITCH}
+        )
+        sf.wait_for_state(token, SWITCH, "on", 5)
+        msg = _logbook_message(token, since, tag, timeout=2)
+        if msg:
+            break
+    want = re.compile(
+        rf'^Rule "{re.escape(loop_name)}" tripped loop protection \(rate_limit\) on '
+        rf"{re.escape(SWITCH)}\. Rule auto-suppressed until \d{{2}}:\d{{2}}\.$"
+    )
+    sf.check(
+        "DD: loop_detected template renders name, cause, target, HH:MM",
+        bool(msg and want.match(msg)),
+        f"message={msg!r}",
+    )
+    _delete(token, entry)
+
+
 LEGS = (
     leg_da7,
     leg_da8,
@@ -474,6 +713,8 @@ LEGS = (
     leg_m2,
     leg_new2,
     leg_s11,
+    leg_f002,
+    leg_dd,
 )
 
 
@@ -494,6 +735,11 @@ def main() -> int:
                 sf.check(f"{leg.__name__} ran", False, repr(e))
     finally:
         print("Cleanup")
+        try:
+            sf.api(token, "DELETE", f"/api/config/automation/config/{DD_AID}")
+            sf.api(token, "POST", "/api/services/automation/reload", {})
+        except Exception:
+            pass  # DD leg never installed it
         for eid in list(sf.CREATED):
             try:
                 sf.api(token, "DELETE", f"/api/config/config_entries/entry/{eid}")
