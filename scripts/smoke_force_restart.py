@@ -105,30 +105,34 @@ def _boolean(token: str, entity_id: str, on: bool) -> None:
     )
 
 
-def _rules(token: str) -> list[dict]:
-    """Every Entity Guard rule: object id, enabled, suppressed, rule_id."""
-    out = []
-    for s in sf.api(token, "GET", "/api/states"):
-        eid, a = s["entity_id"], s.get("attributes", {})
-        if eid.startswith("sensor.") and eid.endswith("_status") and "mode" in a:
-            obj = eid.removeprefix("sensor.").removesuffix("_status")
-            out.append(
-                {
-                    "obj": obj,
-                    "enabled": sf.get_state(token, f"switch.{obj}_enabled").get(
-                        "state"
-                    ),
-                    "suppressed": a.get("suppression_reason") is not None,
-                    "rule_id": sf.get_state(token, f"sensor.{obj}_rule_id").get(
-                        "state"
-                    ),
-                }
-            )
-    return out
+def _list_rules(token: str) -> list[dict]:
+    """list_rules rows: rule_id (UUID), name, enabled, suppressed_until, …"""
+    resp = sf.api(
+        token, "POST", "/api/services/entity_guard/list_rules?return_response", {}
+    )
+    return (resp.get("service_response") or {}).get("rules", [])
 
 
-def _restore(token: str, snap: list[dict], master_was: str | None) -> None:
-    """Undo panic_stop for every rule that existed before the leg."""
+def _rules(token: str) -> dict:
+    """Snapshot before panic_stop: every rule from list_rules (UUID, name,
+    enabled, suppressed) plus the enabled switches seen in the state machine.
+    sensor.<rule>_rule_id is disabled by default, so the UUID comes from
+    list_rules, never from that sensor."""
+    switches = [
+        s["entity_id"]
+        for s in sf.api(token, "GET", "/api/states")
+        if s["entity_id"].startswith("switch.")
+        and s["entity_id"].endswith("_enabled")
+        and s["entity_id"] != MASTER
+        and s.get("state") == "on"
+    ]
+    return {"rules": _list_rules(token), "switches_on": switches}
+
+
+def _restore(token: str, snap: dict, master_was: str | None) -> None:
+    """Undo panic_stop for every rule that existed before the leg, then check
+    it took: each one is back to its enabled flag and, unless it was already
+    suppressed, no longer suppressed."""
     if master_was in ("on", "off"):
         sf.api(
             token,
@@ -136,24 +140,37 @@ def _restore(token: str, snap: list[dict], master_was: str | None) -> None:
             f"/api/services/switch/turn_{master_was}",
             {"entity_id": MASTER},
         )
-    for r in snap:
+    for eid in snap["switches_on"]:
         try:
-            if r["enabled"] == "on":
-                sf.api(
-                    token,
-                    "POST",
-                    "/api/services/switch/turn_on",
-                    {"entity_id": f"switch.{r['obj']}_enabled"},
-                )
-            if not r["suppressed"] and r["rule_id"]:
+            sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": eid})
+        except Exception as e:
+            print(f"  [WARN] re-enable failed for {eid}: {e}")
+    for r in snap["rules"]:
+        if r.get("suppressed_until") is None:
+            try:
                 sf.api(
                     token,
                     "POST",
                     "/api/services/entity_guard/unsuppress",
                     {"rule_id": r["rule_id"]},
                 )
-        except Exception as e:
-            print(f"  [WARN] restore failed for {r['obj']}: {e}")
+            except Exception as e:
+                print(f"  [WARN] unsuppress failed for {r['name']}: {e}")
+    time.sleep(1)
+    now = {r["rule_id"]: r for r in _list_rules(token)}
+    for r in snap["rules"]:
+        cur = now.get(r["rule_id"], {})
+        sf.check(
+            f"restore: {r['name']} enabled flag back to {r['enabled']}",
+            cur.get("enabled") == r["enabled"],
+            f"enabled={cur.get('enabled')}",
+        )
+        if r.get("suppressed_until") is None:
+            sf.check(
+                f"restore: {r['name']} not left suppressed",
+                cur.get("suppressed_until") is None,
+                f"suppressed_until={cur.get('suppressed_until')}",
+            )
 
 
 def _panic_case(token: str, leg: str, forced: bool) -> bool:
