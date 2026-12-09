@@ -41,13 +41,23 @@ from .test_rule_engine_follow import _make_config, _make_engine
 COND = "input_boolean.home"
 
 
+@pytest.fixture
+async def engines():
+    """Engines to unload at teardown, also when an assert failed (no lingering
+    timers leak into the next test)."""
+    made: list[RuleEngine] = []
+    yield made
+    for engine in made:
+        await engine.async_unload()
+
+
 async def _settle(hass):
     await hass.async_block_till_done()
     await asyncio.sleep(0.01)
     await hass.async_block_till_done()
 
 
-async def _flag_rule(hass, mode, cell, target_state, target_attrs):
+async def _flag_rule(hass, engines, mode, cell, target_state, target_attrs):
     """Real listener rule gated on COND (initially unmet)."""
     target, attr, sdom, svc, (op, thr, val), src = CELLS[cell]
     fixed = mode == MODE_FIXED_ATTRIBUTE
@@ -62,6 +72,7 @@ async def _flag_rule(hass, mode, cell, target_state, target_attrs):
         flags=[Flag(entity=COND, match_state="on")],
     )
     engine = _make_engine(hass, config)
+    engines.append(engine)
     skipped, service = [], AsyncMock()
     hass.bus.async_listen(
         EVENT_SKIPPED, callback(lambda e: skipped.append(e.data["reason"]))
@@ -71,7 +82,7 @@ async def _flag_rule(hass, mode, cell, target_state, target_attrs):
     hass.states.async_set(COND, "off")
     hass.states.async_set(target, target_state, target_attrs)
     await engine.async_setup()
-    engine._startup_complete = True
+    await _end_grace(hass)
     await _settle(hass)
     return engine, service, skipped
 
@@ -81,13 +92,13 @@ async def _flag_rule(hass, mode, cell, target_state, target_attrs):
     ("cell", "reason"), [("light", "light_off"), ("fan", "target_off")]
 )
 async def test_condition_met_sweep_fires_off_skip(
-    hass: HomeAssistant, mode, cell, reason
+    hass: HomeAssistant, engines, mode, cell, reason
 ):
     """NEW-1: condition flips to met while the target is off → the sweep fires
     the off skip (as the source/re-enable/grace-end sweeps do), sends nothing."""
     attr = CELLS[cell][1]
     engine, service, skipped = await _flag_rule(
-        hass, mode, cell, "off", {attr: TRIGGERING[cell]}
+        hass, engines, mode, cell, "off", {attr: TRIGGERING[cell]}
     )
     assert skipped == []
 
@@ -97,10 +108,11 @@ async def test_condition_met_sweep_fires_off_skip(
     assert skipped == [reason]
     assert engine._state.skip_count_today == 1
     service.assert_not_awaited()
-    await engine.async_unload()
 
 
-async def test_condition_met_sweep_fires_light_unavailable(hass: HomeAssistant):
+async def test_condition_met_sweep_fires_light_unavailable(
+    hass: HomeAssistant, engines
+):
     """NEW-1: fixed colour rule, bulb unavailable → light_unavailable on the
     condition sweep."""
     config = _make_config(
@@ -111,6 +123,7 @@ async def test_condition_met_sweep_fires_light_unavailable(hass: HomeAssistant):
         flags=[Flag(entity=COND, match_state="on")],
     )
     engine = _make_engine(hass, config)
+    engines.append(engine)
     skipped = []
     hass.bus.async_listen(
         EVENT_SKIPPED, callback(lambda e: skipped.append(e.data["reason"]))
@@ -118,33 +131,31 @@ async def test_condition_met_sweep_fires_light_unavailable(hass: HomeAssistant):
     hass.states.async_set(COND, "off")
     hass.states.async_set("light.l", "unavailable")
     await engine.async_setup()
-    engine._startup_complete = True
+    await _end_grace(hass)
     await _settle(hass)
 
     hass.states.async_set(COND, "on")
     await _settle(hass)
 
     assert skipped == ["light_unavailable"]
-    await engine.async_unload()
 
 
 @pytest.mark.parametrize("mode", [MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE])
 async def test_condition_met_sweep_still_enforces_on_target_once(
-    hass: HomeAssistant, mode
+    hass: HomeAssistant, engines, mode
 ):
     """Control: an on, non-compliant target is enforced exactly once, no skip."""
-    engine, service, skipped = await _flag_rule(
-        hass, mode, "light", "on", {"brightness": TRIGGERING["light"]}
+    _engine, service, skipped = await _flag_rule(
+        hass, engines, mode, "light", "on", {"brightness": TRIGGERING["light"]}
     )
     hass.states.async_set(COND, "on")
     await _settle(hass)
 
     service.assert_awaited_once()
     assert skipped == []
-    await engine.async_unload()
 
 
-async def test_condition_met_sweep_ignores_missing_target(hass: HomeAssistant):
+async def test_condition_met_sweep_ignores_missing_target(hass: HomeAssistant, engines):
     """A target not in the state machine is passed over (no skip, no write);
     the present off light still fires its skip."""
     config = _make_config(
@@ -157,6 +168,7 @@ async def test_condition_met_sweep_ignores_missing_target(hass: HomeAssistant):
         flags=[Flag(entity=COND, match_state="on")],
     )
     engine = _make_engine(hass, config)
+    engines.append(engine)
     skipped, service = [], AsyncMock()
     hass.bus.async_listen(
         EVENT_SKIPPED, callback(lambda e: skipped.append(e.data["entity_id"]))
@@ -165,7 +177,7 @@ async def test_condition_met_sweep_ignores_missing_target(hass: HomeAssistant):
     hass.states.async_set(COND, "off")
     hass.states.async_set("light.t", "off", {"brightness": 200})
     await engine.async_setup()
-    engine._startup_complete = True
+    await _end_grace(hass)
     await _settle(hass)
 
     hass.states.async_set(COND, "on")
@@ -173,13 +185,12 @@ async def test_condition_met_sweep_ignores_missing_target(hass: HomeAssistant):
 
     assert skipped == ["light.t"]
     service.assert_not_awaited()
-    await engine.async_unload()
 
 
 # --- m2: startup grace stays `starting` -------------------------------------
 
 
-async def _grace_engine(hass, *, errors=0):
+async def _grace_engine(hass, engines, *, errors=0):
     """Real engine through async_setup, still inside startup grace."""
     config = _make_config(
         mode=MODE_FIXED_STATE,
@@ -193,6 +204,7 @@ async def _grace_engine(hass, *, errors=0):
     store.blob_to_runtime = EntityGuardStore.blob_to_runtime
     master = [True]
     engine = RuleEngine(hass, config, store, lambda: master[0])
+    engines.append(engine)
     hass.services.async_register("switch", "turn_off", AsyncMock())
     hass.states.async_set("switch.t", "off")
     await engine.async_setup()
@@ -236,28 +248,29 @@ async def _test_enforce(hass, engine, master):
     "action",
     [_unsuppress, _clear_history, _switch_off_on, _master_off_on, _test_enforce],
 )
-async def test_control_action_in_grace_keeps_starting(hass: HomeAssistant, action):
+async def test_control_action_in_grace_keeps_starting(
+    hass: HomeAssistant, engines, action
+):
     """m2: a control action inside grace leaves `starting` (README:311,
     BEHAVIOR:372); grace end then paints `armed`."""
-    engine, master = await _grace_engine(hass)
+    engine, master = await _grace_engine(hass, engines)
     await action(hass, engine, master)
     await hass.async_block_till_done()
     assert engine.current_status() == STATUS_STARTING
 
     await _end_grace(hass)
     assert engine.current_status() == STATUS_ARMED
-    await engine.async_unload()
 
 
 async def test_persisted_error_in_grace_shows_starting_then_error(
     hass: HomeAssistant,
+    engines,
 ):
     """m2: a persisted ERROR rule shows `starting` in grace (also after a control
     action), then `error` at grace end (BEHAVIOR:370)."""
-    engine, _ = await _grace_engine(hass, errors=ERROR_THRESHOLD)
+    engine, _ = await _grace_engine(hass, engines, errors=ERROR_THRESHOLD)
     await engine.async_unsuppress()
     assert engine.current_status() == STATUS_STARTING
 
     await _end_grace(hass)
     assert engine.current_status() == STATUS_ERROR
-    await engine.async_unload()

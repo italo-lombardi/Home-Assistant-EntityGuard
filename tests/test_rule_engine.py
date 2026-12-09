@@ -306,25 +306,25 @@ async def test_flags_match_unavailable(hass: HomeAssistant):
 
 
 # ---------------------------------------------------------------------------
-# _is_triggered
+# _trigger_decision (triggered flag)
 # ---------------------------------------------------------------------------
 
 
 async def test_is_triggered_state_mode_match(hass: HomeAssistant):
     engine = _make_engine(hass)
     st = _state("on")
-    assert engine._is_triggered("light.bedroom", st) is True
+    assert engine._trigger_decision("light.bedroom", st)[0] is True
 
 
 async def test_is_triggered_state_mode_no_match(hass: HomeAssistant):
     engine = _make_engine(hass)
     st = _state("off")
-    assert engine._is_triggered("light.bedroom", st) is False
+    assert engine._trigger_decision("light.bedroom", st)[0] is False
 
 
 async def test_is_triggered_none_state(hass: HomeAssistant):
     engine = _make_engine(hass)
-    assert engine._is_triggered("light.bedroom", None) is False
+    assert engine._trigger_decision("light.bedroom", None)[0] is False
 
 
 async def test_is_triggered_attribute_mode(hass: HomeAssistant):
@@ -338,7 +338,7 @@ async def test_is_triggered_attribute_mode(hass: HomeAssistant):
     )
     engine = _make_engine(hass, config)
     st = _state("on", {"brightness": 80})
-    assert engine._is_triggered("light.x", st) is True
+    assert engine._trigger_decision("light.x", st)[0] is True
 
 
 async def test_is_triggered_attribute_below_threshold(hass: HomeAssistant):
@@ -352,7 +352,7 @@ async def test_is_triggered_attribute_below_threshold(hass: HomeAssistant):
     )
     engine = _make_engine(hass, config)
     st = _state("on", {"brightness": 30})
-    assert engine._is_triggered("light.x", st) is False
+    assert engine._trigger_decision("light.x", st)[0] is False
 
 
 async def test_is_triggered_attribute_non_numeric(hass: HomeAssistant):
@@ -366,7 +366,7 @@ async def test_is_triggered_attribute_non_numeric(hass: HomeAssistant):
     )
     engine = _make_engine(hass, config)
     st = _state("on", {"brightness": "not-a-number"})
-    assert engine._is_triggered("light.x", st) is False
+    assert engine._trigger_decision("light.x", st)[0] is False
 
 
 async def test_color_trigger_decision_missing_target_returns_false(hass: HomeAssistant):
@@ -448,7 +448,7 @@ async def test_is_triggered_rgb_color_within_tolerance(hass: HomeAssistant):
     )
     engine = _make_engine(hass, config)
     st = _state("on", {"rgb_color": [255 - COLOR_RGB_TOLERANCE, 0, 0]})
-    assert engine._is_triggered("light.x", st) is False
+    assert engine._trigger_decision("light.x", st)[0] is False
 
 
 async def test_is_triggered_rgb_color_outside_tolerance(hass: HomeAssistant):
@@ -460,7 +460,7 @@ async def test_is_triggered_rgb_color_outside_tolerance(hass: HomeAssistant):
     )
     engine = _make_engine(hass, config)
     st = _state("on", {"rgb_color": [255 - COLOR_RGB_TOLERANCE - 1, 0, 0]})
-    assert engine._is_triggered("light.x", st) is True
+    assert engine._trigger_decision("light.x", st)[0] is True
 
 
 async def test_is_triggered_color_temp_kelvin_within_tolerance(hass: HomeAssistant):
@@ -475,7 +475,7 @@ async def test_is_triggered_color_temp_kelvin_within_tolerance(hass: HomeAssista
         "on",
         {"color_temp_kelvin": 2700 + COLOR_TEMP_KELVIN_TOLERANCE},
     )
-    assert engine._is_triggered("light.x", st) is False
+    assert engine._trigger_decision("light.x", st)[0] is False
 
 
 async def test_is_triggered_color_temp_kelvin_outside_tolerance(hass: HomeAssistant):
@@ -490,14 +490,14 @@ async def test_is_triggered_color_temp_kelvin_outside_tolerance(hass: HomeAssist
         "on",
         {"color_temp_kelvin": 2700 + COLOR_TEMP_KELVIN_TOLERANCE + 1},
     )
-    assert engine._is_triggered("light.x", st) is True
+    assert engine._trigger_decision("light.x", st)[0] is True
 
 
 async def test_is_triggered_unknown_mode(hass: HomeAssistant):
     config = _make_config(mode="bad_mode")
     engine = _make_engine(hass, config)
     st = _state("on")
-    assert engine._is_triggered("light.x", st) is False
+    assert engine._trigger_decision("light.x", st)[0] is False
 
 
 async def test_color_enforcement_calls_light_turn_on_with_rgb(hass: HomeAssistant):
@@ -2809,8 +2809,8 @@ def test_is_triggered_ignores_unavailable_state():
     unavail = _state("unavailable")
     unknown = _state("unknown")
 
-    assert engine._is_triggered("light.bedroom", unavail) is False
-    assert engine._is_triggered("light.bedroom", unknown) is False
+    assert engine._trigger_decision("light.bedroom", unavail)[0] is False
+    assert engine._trigger_decision("light.bedroom", unknown)[0] is False
 
 
 def test_is_triggered_ignores_unknown_state():
@@ -2818,7 +2818,7 @@ def test_is_triggered_ignores_unknown_state():
     config = _make_config(trigger_states=["on", "unknown"])
     engine = _make_engine(None, config)
 
-    assert engine._is_triggered("light.bedroom", _state("unknown")) is False
+    assert engine._trigger_decision("light.bedroom", _state("unknown"))[0] is False
 
 
 def test_is_triggered_attribute_mode_missing_config_returns_false():
@@ -2828,7 +2828,7 @@ def test_is_triggered_attribute_mode_missing_config_returns_false():
     )
     engine = _make_engine(None, config)
     assert (
-        engine._is_triggered("light.bedroom", _state("on", {"brightness": 100}))
+        engine._trigger_decision("light.bedroom", _state("on", {"brightness": 100}))[0]
         is False
     )
 
@@ -2846,7 +2846,7 @@ def test_is_triggered_attribute_no_attributes_attr():
     st = MagicMock()
     st.state = "on"
     del st.attributes  # no attributes attribute
-    assert engine._is_triggered("light.bedroom", st) is False
+    assert engine._trigger_decision("light.bedroom", st)[0] is False
 
 
 def test_cancel_pending_swallows_exception():
@@ -2930,7 +2930,7 @@ async def test_delayed_enforcement_skips_when_state_gone(hass: HomeAssistant):
     with patch.object(engine, "_enforce", new_callable=AsyncMock) as mock_enforce:
         engine._pending_enforcements.pop("light.bedroom", None)
         current = None  # state gone
-        if current is None or not engine._is_triggered("light.bedroom", current):
+        if current is None or not engine._trigger_decision("light.bedroom", current)[0]:
             pass  # _fire returns early — no enforce
         await hass.async_block_till_done()
 
