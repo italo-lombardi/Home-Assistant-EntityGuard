@@ -53,9 +53,11 @@ Exit 0 = all hard assertions green, 1 = a failure.
 
 from __future__ import annotations
 
+import math
 import sys
 import threading
 import time
+from datetime import UTC, datetime
 
 sys.path.insert(0, "/workspaces/home-assistant-core/config")
 import smoke_follow as sf  # shared helpers, resolved inside the container
@@ -129,10 +131,16 @@ def _rules(token: str) -> dict:
     return {"rules": _list_rules(token), "switches_on": switches}
 
 
+def _until(rule: dict) -> datetime | None:
+    v = rule.get("suppressed_until")
+    return datetime.fromisoformat(v) if v else None
+
+
 def _restore(token: str, snap: dict, master_was: str | None) -> None:
     """Undo panic_stop for every rule that existed before the leg, then check
-    it took: each one is back to its enabled flag and, unless it was already
-    suppressed, no longer suppressed."""
+    it took: each one is back to its enabled flag, and a rule suppressed before
+    the leg is back to its original window end (within 90 s); any other rule is
+    no longer suppressed."""
     if master_was in ("on", "off"):
         sf.api(
             token,
@@ -145,17 +153,34 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
             sf.api(token, "POST", "/api/services/switch/turn_on", {"entity_id": eid})
         except Exception as e:
             print(f"  [WARN] re-enable failed for {eid}: {e}")
+    # panic_stop overwrites every window with now+60 min (it assigns, doesn't
+    # max), so a rule that was already suppressed must be re-suppressed for its
+    # remaining time. A loop-protection suppression can't be restored as such:
+    # re-suppressing makes it a manual one (same end time, reason lost).
+    now_ts = datetime.now(UTC)
     for r in snap["rules"]:
-        if r.get("suppressed_until") is None:
-            try:
+        until = _until(r)
+        left = (until - now_ts).total_seconds() if until else 0
+        try:
+            if left > 0:
+                sf.api(
+                    token,
+                    "POST",
+                    "/api/services/entity_guard/suppress",
+                    {
+                        "rule_id": r["rule_id"],
+                        "duration_minutes": min(1440, max(1, math.ceil(left / 60))),
+                    },
+                )
+            else:
                 sf.api(
                     token,
                     "POST",
                     "/api/services/entity_guard/unsuppress",
                     {"rule_id": r["rule_id"]},
                 )
-            except Exception as e:
-                print(f"  [WARN] unsuppress failed for {r['name']}: {e}")
+        except Exception as e:
+            print(f"  [WARN] suppression restore failed for {r['name']}: {e}")
     time.sleep(1)
     now = {r["rule_id"]: r for r in _list_rules(token)}
     for r in snap["rules"]:
@@ -165,11 +190,20 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
             cur.get("enabled") == r["enabled"],
             f"enabled={cur.get('enabled')}",
         )
-        if r.get("suppressed_until") is None:
+        until = _until(r)
+        if until is None or until <= now_ts:
             sf.check(
                 f"restore: {r['name']} not left suppressed",
                 cur.get("suppressed_until") is None,
                 f"suppressed_until={cur.get('suppressed_until')}",
+            )
+        else:
+            got = _until(cur)
+            sf.check(
+                f"restore: {r['name']} suppression window back to its original end",
+                got is not None and abs((got - until).total_seconds()) <= 90,
+                f"suppressed_until={cur.get('suppressed_until')} "
+                f"snapshot={r['suppressed_until']}",
             )
 
 
