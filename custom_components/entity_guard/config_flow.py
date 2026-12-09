@@ -8,6 +8,15 @@ import uuid
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.components.climate import ClimateEntityFeature
+from homeassistant.components.fan import FanEntityFeature
+from homeassistant.components.light import (
+    brightness_supported,
+    color_supported,
+    color_temp_supported,
+)
+from homeassistant.components.media_player import MediaPlayerEntityFeature
+from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.config_entries import (
     SOURCE_IMPORT,
     ConfigEntry,
@@ -15,14 +24,19 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.const import (
+    ATTR_SUPPORTED_FEATURES,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import selector, translation
 
 from .const import (
     ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
+    ATTR_TEMPERATURE,
     ATTR_VOLUME_LEVEL,
     ATTRIBUTE_DISPLAY_NAMES,
     ATTRIBUTES_BY_DOMAIN,
@@ -94,18 +108,36 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-# ponytail: _current_state_hint and _build_summary still build English text into
-# {current_state}/{summary} (F-068, accepted). HA has no per-user translation
-# lookup in flow handlers; the upgrade path is one translated description per
-# summary line, with only raw values as placeholders.
-def _current_state_hint(hass: Any, entity_id: str | None) -> str:
-    """Return 'entity_id is currently: <state>' or empty when no entity given."""
+# F-068: the summary / current-state lines are translated per line. Each line is
+# an `exceptions.<key>.message` template in strings.json (the one category HA
+# lets an integration fill with free-form text) whose {placeholders} are raw
+# values only. HA gives a flow handler no per-user language, so the lines follow
+# the SYSTEM language (hass.config.language), English where a key is missing; the
+# step's own static text follows the user's profile language. ponytail: a user
+# whose profile language differs from the system's sees the system language here.
+_TEXT_PREFIX = f"component.{DOMAIN}.exceptions."
+
+
+async def _flow_texts(hass: Any) -> dict[str, str]:
+    """Return the flow-line templates for the system language (en fallback)."""
+    return await translation.async_get_translations(
+        hass, hass.config.language, "exceptions", [DOMAIN]
+    )
+
+
+def _t(texts: dict[str, str], key: str, **placeholders: Any) -> str:
+    """Format the line template `key` with raw values."""
+    return texts[f"{_TEXT_PREFIX}{key}.message"].format(**placeholders)
+
+
+def _current_state_hint(hass: Any, entity_id: str | None, texts: dict[str, str]) -> str:
+    """Return the 'entity_id is currently: <state>' line, or empty without an entity."""
     if not entity_id or hass is None:
         return ""
     state = hass.states.get(entity_id)
     if state is None:
-        return f"{entity_id} is currently: (unknown — entity not found)"
-    return f"{entity_id} is currently: {state.state}"
+        return _t(texts, "state_hint_missing", entity_id=entity_id)
+    return _t(texts, "state_hint", entity_id=entity_id, state=state.state)
 
 
 def _rule_name_taken(
@@ -127,11 +159,14 @@ def _rule_name_taken(
     return False
 
 
-def _build_summary(data: dict[str, Any], hass: Any = None) -> str:
+def _build_summary(
+    data: dict[str, Any], texts: dict[str, str], hass: Any = None
+) -> str:
     """Build the markdown preview shown before saving.
 
-    ``hass`` is optional; when supplied, target entity ids are decorated with
-    their friendly names from the state machine.
+    ``texts`` are the translated line templates (_flow_texts). ``hass`` is
+    optional; when supplied, target entity ids are decorated with their friendly
+    names from the state machine.
     """
 
     def _label(entity_id: str) -> str:
@@ -144,96 +179,124 @@ def _build_summary(data: dict[str, Any], hass: Any = None) -> str:
         return f"`{entity_id}`"
 
     lines: list[str] = []
-    lines.append(f"**Name:** {data.get(CONF_RULE_NAME, '')}")
+    lines.append(_t(texts, "summary_name", name=data.get(CONF_RULE_NAME, "")))
 
     targets = data.get(CONF_TARGET_ENTITIES, [])
     if len(targets) == 1:
-        lines.append(f"**Target:** {_label(targets[0])}")
+        lines.append(_t(texts, "summary_target", target=_label(targets[0])))
     else:
-        lines.append("**Targets:**")
+        lines.append(_t(texts, "summary_targets"))
         lines.extend(f"  - {_label(t)}" for t in targets)
 
     mode = data.get(CONF_MODE)
     if mode == MODE_FIXED_STATE:
         triggers = ", ".join(f"`{t}`" for t in data.get(CONF_TRIGGER_STATES, []))
-        target_state = data.get(CONF_TARGET_STATE, "")
-        lines.append(f"**Rule:** when state is {triggers} → force `{target_state}`")
+        lines.append(
+            _t(
+                texts,
+                "summary_rule_fixed_state",
+                triggers=triggers,
+                target_state=data.get(CONF_TARGET_STATE, ""),
+            )
+        )
     elif mode == MODE_DYNAMIC_STATE:
-        direction = "invert" if data.get(CONF_FOLLOW_INVERT) else "mirror"
         source = _label(data.get(CONF_SOURCE_ENTITY, ""))
         if data.get(CONF_SOURCE_VALUE_FROM) == SOURCE_VALUE_FROM_ATTRIBUTE:
-            src = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
-        else:
-            src = source
-        lines.append(f"**Rule:** dynamic state — follows {src} ({direction})")
+            source = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
+        key = (
+            "summary_rule_follow_invert"
+            if data.get(CONF_FOLLOW_INVERT)
+            else "summary_rule_follow_mirror"
+        )
+        lines.append(_t(texts, key, source=source))
     elif mode == MODE_DYNAMIC_ATTRIBUTE:
-        target_attr = data.get(CONF_ATTRIBUTE, "")
         source = _label(data.get(CONF_SOURCE_ENTITY, ""))
         if data.get(CONF_SOURCE_VALUE_FROM) == SOURCE_VALUE_FROM_ATTRIBUTE:
-            src_val = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
+            source = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
         else:
-            src_val = f"{source}.state"
-        lines.append(f"**Rule:** dynamic attribute — `{target_attr}` follows {src_val}")
+            source = f"{source}.state"
+        lines.append(
+            _t(
+                texts,
+                "summary_rule_follow_attribute",
+                attribute=data.get(CONF_ATTRIBUTE, ""),
+                source=source,
+            )
+        )
     elif mode == MODE_FIXED_ATTRIBUTE:
         attribute = data.get(CONF_ATTRIBUTE)
         if _is_color_attribute(attribute):
             lines.append(
-                f"**Rule:** when `{attribute}` differs from "
-                f"`{data.get(CONF_TARGET_VALUE)}` → enforce match"
+                _t(
+                    texts,
+                    "summary_rule_color",
+                    attribute=attribute,
+                    target_value=data.get(CONF_TARGET_VALUE),
+                )
             )
         else:
             lines.append(
-                f"**Rule:** when `{attribute}` "
-                f"{data.get(CONF_OPERATOR)} `{data.get(CONF_THRESHOLD)}` "
-                f"→ clamp to `{data.get(CONF_TARGET_VALUE)}`"
+                _t(
+                    texts,
+                    "summary_rule_clamp",
+                    attribute=attribute,
+                    operator=data.get(CONF_OPERATOR),
+                    threshold=data.get(CONF_THRESHOLD),
+                    target_value=data.get(CONF_TARGET_VALUE),
+                )
             )
+
+    def _delay_line(key: str, seconds: Any) -> str:
+        return _t(texts, key + ("_immediate" if seconds == 0 else ""), delay=seconds)
 
     if mode == MODE_DYNAMIC_STATE:
         # Per-direction delays. Fall back to the shared delay when a direction is
         # unset (mirrors RuleConfig.effective_delay).
         shared = data.get(CONF_DELAY_SECONDS, 0)
-        delay_on = data.get(CONF_DELAY_ON_SECONDS, shared)
-        delay_off = data.get(CONF_DELAY_OFF_SECONDS, shared)
         lines.append(
-            f"**Delay (on):** {delay_on}s" + (" (immediate)" if delay_on == 0 else "")
+            _delay_line("summary_delay_on", data.get(CONF_DELAY_ON_SECONDS, shared))
         )
         lines.append(
-            f"**Delay (off):** {delay_off}s"
-            + (" (immediate)" if delay_off == 0 else "")
+            _delay_line("summary_delay_off", data.get(CONF_DELAY_OFF_SECONDS, shared))
         )
     else:
-        delay = data.get(CONF_DELAY_SECONDS, 0)
-        lines.append(f"**Delay:** {delay}s" + (" (immediate)" if delay == 0 else ""))
+        lines.append(_delay_line("summary_delay", data.get(CONF_DELAY_SECONDS, 0)))
 
     flags = data.get(CONF_FLAGS, [])
     if flags:
-        lines.append("**Conditions (all must match):**")
+        lines.append(_t(texts, "summary_conditions"))
         lines.extend(
             f"  - {_label(f[CONF_FLAG_ENTITY])} = `{f[CONF_FLAG_MATCH_STATE]}`"
             for f in flags
         )
     else:
-        lines.append("**Conditions:** none")
+        lines.append(_t(texts, "summary_conditions_none"))
 
     if data.get(CONF_DEBOUNCE_ENABLED):
-        lines.append(f"**Debounce:** {data.get(CONF_DEBOUNCE_SECONDS)}s")
+        lines.append(
+            _t(texts, "summary_debounce", seconds=data.get(CONF_DEBOUNCE_SECONDS))
+        )
     else:
-        lines.append("**Debounce:** disabled")
+        lines.append(_t(texts, "summary_debounce_off"))
 
     rate = data.get(CONF_MAX_ENFORCEMENTS_PER_MINUTE)
     if rate and rate > 0:
         lines.append(
-            f"**Loop protection:** auto-suppress for "
-            f"{DEFAULT_LOOP_SUPPRESS_MINUTES} min above {rate}/min"
+            _t(
+                texts,
+                "summary_loop",
+                minutes=DEFAULT_LOOP_SUPPRESS_MINUTES,
+                rate=rate,
+            )
         )
     else:
-        lines.append("**Loop protection:** disabled")
+        lines.append(_t(texts, "summary_loop_off"))
 
     if data.get(CONF_SAFETY_ACKNOWLEDGED):
-        lines.append("**Safety:** acknowledged")
+        lines.append(_t(texts, "summary_safety"))
 
     if data.get(CONF_VERIFY_ENABLED):
-        lines.append("**Verify:** re-check after enforcing; retry if not reached")
+        lines.append(_t(texts, "summary_verify"))
 
     return "\n\n".join(lines)
 
@@ -345,42 +408,113 @@ def _coerce_color_temp_kelvin(raw: Any) -> int | None:
         return None
 
 
-def _states_for_entities(entities: list[str]) -> list[str]:
+def _features(attrs: Any) -> int:
+    return attrs.get(ATTR_SUPPORTED_FEATURES) or 0
+
+
+# (domain, attribute-or-state) -> does this device's state attributes allow it?
+# Mirrors the feature HA requires for the service Entity Guard would call (NEW-2,
+# S12). Anything not listed needs no capability.
+_FOLLOW_ON_OFF = "follow_on_off"  # key: Follow drives the target both ways
+_CLIMATE_ON_OFF = ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
+_CAPABILITY: dict[tuple[str, str], Any] = {
+    ("fan", ATTR_PERCENTAGE): lambda a: _features(a) & FanEntityFeature.SET_SPEED,
+    ("light", ATTR_BRIGHTNESS): lambda a: brightness_supported(
+        a.get("supported_color_modes")
+    ),
+    ("light", ATTR_RGB_COLOR): lambda a: color_supported(
+        a.get("supported_color_modes")
+    ),
+    ("light", ATTR_COLOR_TEMP_KELVIN): lambda a: color_temp_supported(
+        a.get("supported_color_modes")
+    ),
+    ("media_player", ATTR_VOLUME_LEVEL): lambda a: (
+        _features(a) & MediaPlayerEntityFeature.VOLUME_SET
+    ),
+    ("climate", ATTR_TEMPERATURE): lambda a: (
+        _features(a) & ClimateEntityFeature.TARGET_TEMPERATURE
+    ),
+    ("water_heater", ATTR_TEMPERATURE): lambda a: (
+        _features(a) & WaterHeaterEntityFeature.TARGET_TEMPERATURE
+    ),
+    # climate "off" → climate.turn_off; water_heater "off" → water_heater.turn_off
+    ("climate", "off"): lambda a: _features(a) & ClimateEntityFeature.TURN_OFF,
+    ("water_heater", "off"): lambda a: _features(a) & WaterHeaterEntityFeature.ON_OFF,
+    # Follow on/off → homeassistant.turn_on/off: both directions must work (S12).
+    ("climate", _FOLLOW_ON_OFF): lambda a: (
+        (_features(a) & _CLIMATE_ON_OFF) == _CLIMATE_ON_OFF
+    ),
+    ("water_heater", _FOLLOW_ON_OFF): lambda a: (
+        _features(a) & WaterHeaterEntityFeature.ON_OFF
+    ),
+}
+
+
+def _capable(hass: Any, entity_id: str, domain: str, key: str) -> bool:
+    """Can this device do ``key``? A target with no state yet / unavailable (no
+    capability attributes to judge) keeps the domain-level offer."""
+    need = _CAPABILITY.get((domain, key))
+    state = hass.states.get(entity_id) if need and hass else None
+    if state is None or state.state == STATE_UNAVAILABLE:
+        return True
+    return bool(need(state.attributes))
+
+
+def _states_for_entities(entities: list[str], hass: Any = None) -> list[str]:
     """Union of typical state values across the domains of the given entities.
 
     Order: preserves first-seen domain ordering, dedupes across domains. Falls back
     to ['on','off'] if no recognized domain. Custom states still allowed via
-    custom_value=True on the selector.
+    custom_value=True on the selector. With ``hass`` (target-state picker only),
+    a state the device can't be told to reach is dropped (S12).
     """
     seen: dict[str, None] = {}
     for entity_id in entities:
         domain = entity_id.split(".", 1)[0]
         for state in DOMAIN_STATE_OPTIONS.get(domain, []):
-            seen.setdefault(state, None)
+            if _capable(hass, entity_id, domain, state):
+                seen.setdefault(state, None)
     if not seen:
         return list(FALLBACK_STATE_OPTIONS)
     return list(seen.keys())
 
 
-def _attributes_for_entities(entities: list[str]) -> list[str]:
-    """Union of supported attributes across the domains of the given entities.
+def _default_target_state(options: list[str]) -> str:
+    """Pre-filled target state: `off`, unless the capability filter dropped it
+    (climate without TURN_OFF, water_heater without ON_OFF) — then the first
+    state the device can reach, never an impossible pre-selection. ``options`` is
+    never empty (_states_for_entities falls back to on/off)."""
+    return DEFAULT_TARGET_STATE if DEFAULT_TARGET_STATE in options else options[0]
+
+
+def _attributes_for_entities(
+    entities: list[str], hass: Any = None, keep: str | None = None
+) -> list[str]:
+    """Union of supported attributes across the given entities.
 
     Empty when no target domain has an attribute service (switch, cover, lock, …):
-    attribute modes reject such targets (_target_mode_error, F-014).
+    attribute modes reject such targets (_target_mode_error, F-014). With ``hass``,
+    an attribute no target device supports is dropped (NEW-2) — except ``keep``,
+    a saved rule's own attribute, which stays offered while its domain supports it.
     """
     seen: dict[str, None] = {}
     for entity_id in entities:
         domain = entity_id.split(".", 1)[0]
         for attr in ATTRIBUTES_BY_DOMAIN.get(domain, []):
-            seen.setdefault(attr, None)
+            if attr == keep or _capable(hass, entity_id, domain, attr):
+                seen.setdefault(attr, None)
     return list(seen.keys())
 
 
-def _target_mode_error(rule: dict[str, Any], entities: list[str]) -> str | None:
+def _target_mode_error(
+    rule: dict[str, Any], entities: list[str], hass: Any = None
+) -> str | None:
     """Can ``rule``'s mode drive this target list? One check for every step that
     sets targets — create rule step and options edit_entities (F-014/F-015).
 
     - follow modes: the stored source must not be one of the targets.
+    - Follow (dynamic_state): every target must be able to turn both on and off
+      (climate TURN_ON+TURN_OFF, water_heater ON_OFF — S12).
     - attribute modes: some target must support a settable attribute
       (attribute_invalid_for_target), and the stored attribute (edit) must still be
       supported by the new targets (stored_attribute_unsupported — edit_entities
@@ -391,8 +525,12 @@ def _target_mode_error(rule: dict[str, Any], entities: list[str]) -> str | None:
     if mode in (MODE_DYNAMIC_STATE, MODE_DYNAMIC_ATTRIBUTE) and source:
         if err := _validate_source_target(source, entities):
             return err[CONF_SOURCE_ENTITY]
+    if mode == MODE_DYNAMIC_STATE and not all(
+        _capable(hass, e, e.split(".", 1)[0], _FOLLOW_ON_OFF) for e in entities
+    ):
+        return "follow_target_no_on_off"
     if mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
-        attrs = _attributes_for_entities(entities)
+        attrs = _attributes_for_entities(entities, hass, rule.get(CONF_ATTRIBUTE))
         if not attrs:
             return "attribute_invalid_for_target"
         if (stored := rule.get(CONF_ATTRIBUTE)) and stored not in attrs:
@@ -891,7 +1029,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             elif not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
             elif err := _target_mode_error(
-                {CONF_MODE: user_input[CONF_MODE]}, entities
+                {CONF_MODE: user_input[CONF_MODE]}, entities, self.hass
             ):
                 errors[CONF_MODE] = err
 
@@ -976,17 +1114,17 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._rule_data[CONF_DELAY_SECONDS] = delay
                 return await self.async_step_extras()
 
-        state_options = _states_for_entities(
-            self._rule_data.get(CONF_TARGET_ENTITIES, [])
-        )
+        targets = self._rule_data.get(CONF_TARGET_ENTITIES, [])
+        state_options = _states_for_entities(targets)
+        target_options = _states_for_entities(targets, self.hass)
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_TRIGGER_STATES, default=DEFAULT_TRIGGER_STATES
                 ): _trigger_states_selector(state_options),
                 vol.Required(
-                    CONF_TARGET_STATE, default=DEFAULT_TARGET_STATE
-                ): _target_state_selector(state_options),
+                    CONF_TARGET_STATE, default=_default_target_state(target_options)
+                ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS, default=DEFAULT_DELAY_SECONDS
                 ): _delay_selector(),
@@ -1001,7 +1139,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Attribute-mode step: choose which attribute to enforce."""
         attr_options = _attributes_for_entities(
-            self._rule_data.get(CONF_TARGET_ENTITIES, [])
+            self._rule_data.get(CONF_TARGET_ENTITIES, []), self.hass
         )
         # Non-empty: the rule step rejects targets without a settable attribute.
         current_attr = self._rule_data.get(CONF_ATTRIBUTE, attr_options[0])
@@ -1150,7 +1288,7 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
         Picking 'attribute' advances to the live attribute pick step."""
         errors: dict[str, str] = {}
         targets = self._rule_data.get(CONF_TARGET_ENTITIES, [])
-        attr_options = _attributes_for_entities(targets)
+        attr_options = _attributes_for_entities(targets, self.hass)
 
         if user_input is not None:
             source = user_input.get(CONF_SOURCE_ENTITY)
@@ -1314,13 +1452,14 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Optional("add_another", default=False): selector.BooleanSelector(),
             }
         )
+        texts = await _flow_texts(self.hass)
         description_placeholders = {
             "count": str(len(self._flags)),
             "summary": ", ".join(
                 f"{f[CONF_FLAG_ENTITY]}={f[CONF_FLAG_MATCH_STATE]}" for f in self._flags
             )
             or "—",
-            "current_state": _current_state_hint(self.hass, last_entity),
+            "current_state": _current_state_hint(self.hass, last_entity, texts),
         }
         return self.async_show_form(
             step_id="flags",
@@ -1470,7 +1609,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="preview",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "summary": _build_summary(self._rule_data, self.hass)
+                "summary": _build_summary(
+                    self._rule_data, await _flow_texts(self.hass), self.hass
+                )
             },
         )
 
@@ -1544,7 +1685,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 "edit_advanced",
             ],
             description_placeholders={
-                "summary": _build_summary(self._working, self.hass)
+                "summary": _build_summary(
+                    self._working, await _flow_texts(self.hass), self.hass
+                )
             },
         )
 
@@ -1640,7 +1783,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
             if not entities:
                 errors[CONF_TARGET_ENTITIES] = "empty_target_entities"
             elif (
-                err := _target_mode_error(self._working, entities)
+                err := _target_mode_error(self._working, entities, self.hass)
             ) and err != "stored_attribute_unsupported":
                 errors[CONF_TARGET_ENTITIES] = err
             else:
@@ -1682,7 +1825,7 @@ class EntityGuardOptionsFlow(OptionsFlow):
         targets = self._working[CONF_TARGET_ENTITIES]
         if _safety_domains(targets) - _acknowledged_safety_domains(self._working):
             return await self.async_step_edit_safety()
-        if _target_mode_error(self._working, targets):
+        if _target_mode_error(self._working, targets, self.hass):
             return await self.async_step_edit_mode()
         return self._save()
 
@@ -1756,9 +1899,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 self._working[CONF_DELAY_SECONDS] = delay
                 return self._save()
 
-        state_options = _states_for_entities(
-            self._working.get(CONF_TARGET_ENTITIES, [])
-        )
+        targets = self._working.get(CONF_TARGET_ENTITIES, [])
+        state_options = _states_for_entities(targets)
+        target_options = _states_for_entities(targets, self.hass)
         schema = vol.Schema(
             {
                 vol.Required(
@@ -1769,8 +1912,10 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 ): _trigger_states_selector(state_options),
                 vol.Required(
                     CONF_TARGET_STATE,
-                    default=self._working.get(CONF_TARGET_STATE, DEFAULT_TARGET_STATE),
-                ): _target_state_selector(state_options),
+                    default=self._working.get(
+                        CONF_TARGET_STATE, _default_target_state(target_options)
+                    ),
+                ): _target_state_selector(target_options),
                 vol.Required(
                     CONF_DELAY_SECONDS,
                     default=self._working.get(
@@ -1849,7 +1994,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
         """Edit dynamic_attribute first step: source + value-from + target attr."""
         errors: dict[str, str] = {}
         targets = self._working.get(CONF_TARGET_ENTITIES, [])
-        attr_options = _attributes_for_entities(targets)
+        attr_options = _attributes_for_entities(
+            targets, self.hass, self._working.get(CONF_ATTRIBUTE)
+        )
         if not attr_options:
             # Legacy rule saved before F-014 (e.g. switch + brightness): same
             # explanation as edit_attribute instead of an empty, unsubmittable list.
@@ -1937,7 +2084,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
         """Edit attribute mode: choose which attribute to enforce."""
 
         attr_options = _attributes_for_entities(
-            self._working.get(CONF_TARGET_ENTITIES, [])
+            self._working.get(CONF_TARGET_ENTITIES, []),
+            self.hass,
+            self._working.get(CONF_ATTRIBUTE),
         )
         if not attr_options:
             # Legacy rule saved before F-014 (e.g. switch + brightness): nothing
@@ -2130,7 +2279,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
             errors=errors,
             description_placeholders={
                 "summary": summary,
-                "current_state": _current_state_hint(self.hass, last_entity),
+                "current_state": _current_state_hint(
+                    self.hass, last_entity, await _flow_texts(self.hass)
+                ),
             },
         )
 

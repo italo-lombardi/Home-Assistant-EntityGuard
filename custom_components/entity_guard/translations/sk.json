@@ -174,6 +174,7 @@
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
       "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
       "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledovania) svoje cieľové entity zapína aj vypína, ale aspoň jednu z vybraných cieľových entít nemožno zapnúť aj vypnúť. Odstráňte ju alebo namiesto toho použite pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Vyberte zdrojovú entitu, ktorú má cieľ sledovať.",
       "source_in_targets": "Zdrojová entita nemôže byť zároveň cieľom.",
       "attribute_invalid_for_target": "Žiadna z vybraných cieľových entít nepodporuje atribút, ktorý by Entity Guard mohol nastaviť. Namiesto toho použite pravidlo v stavovom režime.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledovania) svoje cieľové entity zapína aj vypína, ale aspoň jednu z vybraných cieľových entít nemožno zapnúť aj vypnúť. Odstráňte ju alebo namiesto toho použite pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cieľové entity nepodporujú atribút pravidla ({attribute}). Vyberte jeden z atribútov, ktoré podporujú.",
       "source_attribute_required": "Vyberte zdrojový atribút na čítanie alebo nastavte „Čítať hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žiadne atribúty na čítanie. Namiesto toho zvoľte „Stav“."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Viaceré pravidlá Entity Guard majú názov {rule_id}; použite radšej UUID pravidla (stav jeho senzora „ID pravidla“)."
+    },
+    "summary_name": {
+      "message": "**Názov:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cieľ:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ciele:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Pravidlo:** keď je stav {triggers} → vynúť `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (zrkadlenie)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (inverzia)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Pravidlo:** dynamický atribút — `{attribute}` sleduje {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Pravidlo:** keď sa `{attribute}` líši od `{target_value}` → vynúť zhodu"
+    },
+    "summary_rule_clamp": {
+      "message": "**Pravidlo:** keď `{attribute}` {operator} `{threshold}` → obmedz na `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Oneskorenie:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Oneskorenie:** {delay} s (okamžite)"
+    },
+    "summary_delay_on": {
+      "message": "**Oneskorenie (pri zapínaní):** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Oneskorenie (pri zapínaní):** {delay} s (okamžite)"
+    },
+    "summary_delay_off": {
+      "message": "**Oneskorenie (pri vypínaní):** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Oneskorenie (pri vypínaní):** {delay} s (okamžite)"
+    },
+    "summary_conditions": {
+      "message": "**Podmienky (musia platiť všetky):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Podmienky:** žiadne"
+    },
+    "summary_debounce": {
+      "message": "**Potlačenie zákmitov:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Potlačenie zákmitov:** vypnuté"
+    },
+    "summary_loop": {
+      "message": "**Ochrana proti slučkám:** automatické potlačenie na {minutes} min nad {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ochrana proti slučkám:** vypnutá"
+    },
+    "summary_safety": {
+      "message": "**Bezpečnosť:** potvrdená"
+    },
+    "summary_verify": {
+      "message": "**Overenie:** opätovná kontrola po vynútení; opakovanie, ak sa cieľ nedosiahne"
+    },
+    "state_hint": {
+      "message": "{entity_id} je momentálne: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} je momentálne: (neznámy — entita sa nenašla)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Pravidlo zistilo slučku vynucovania",
       "verified": "Pravidlo overilo, že cieľ dosiahol požadovaný stav",
       "unreachable": "Pravidlo nedokázalo dosiahnuť požadovaný stav cieľa",
-      "cancelled": "Pravidlo opustilo overovací cyklus (podmienka sa zmenila)",
+      "cancelled": "Pravidlo opustilo overovací cyklus (podmienka sa zmenila alebo cieľ či zdrojová entita sú nedostupné)",
       "suppressed": "Pravidlo bolo ručne potlačené (služba, karta alebo núdzové zastavenie)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: pravidlo opustilo overovací cyklus (podmienka sa zmenila)",
-      "description": "Spustí sa, keď pravidlo bez výsledku opustí začatý overovací cyklus, pretože sa zmenila vonkajšia podmienka (pravidlo bolo potlačené, zakázané, hlavný prepínač bol vypnutý alebo jeho podmienky už nie sú splnené).",
+      "name": "Entity Guard: pravidlo opustilo overovací cyklus (podmienka sa zmenila alebo cieľ či zdrojová entita sú nedostupné)",
+      "description": "Spustí sa, keď pravidlo bez výsledku opustí začatý overovací cyklus, pretože sa zmenila vonkajšia podmienka (pravidlo bolo potlačené, zakázané, hlavný prepínač bol vypnutý, jeho podmienky už nie sú splnené alebo sa cieľ či zdrojová entita stali nedostupnými).",
       "fields": {
         "config_entry_id": {
           "name": "Pravidlo (ponechajte prázdne pre ľubovoľné pravidlo)",

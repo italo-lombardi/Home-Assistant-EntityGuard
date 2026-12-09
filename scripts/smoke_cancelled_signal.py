@@ -8,7 +8,7 @@ smoke_unreachable_signal (device failure). `cancelled` means a verify cycle was
 ARMED then ABANDONED mid-window with no verdict (external condition changed:
 suppressed / flags-unmet / rule disabled / master off) — not a device fault.
 
-Five assertions, all HARD (deterministic via the silent-ignore fixture):
+Seven assertions, all HARD (deterministic via the silent-ignore fixture):
 
   1. verify-ON → all three verify twins EXIST alongside recently_enforced
      (verified, unreachable, cancelled). Regression guard for the lifecycle
@@ -28,6 +28,12 @@ Five assertions, all HARD (deterministic via the silent-ignore fixture):
      SENSOR PULSE (the public contract), not the internal drop reason.
   5. the cancelled device-trigger automation flipped SINK on (EVENT_CANCELLED
      reached async_attach_trigger live).
+  6. target_offline (B-2 / MIS-7d), event path: the silent target drops to
+     `unavailable` while its verify is pending → entity_guard_enforced_cancelled
+     with reason target_offline, forced false.
+  7. target_offline, fast-confirm path: Test enforce on the always-unavailable
+     fixture (switch.eg_smoke_unavailable; HA drops the call silently) →
+     cancelled(target_offline) with forced true, never verified.
 
 Target is the silent-ignore fixture (sv.SILENT_TARGET); action sink SINK —
 memory: smoke_test_entities. Raw /api/states injection trips the trigger;
@@ -68,6 +74,36 @@ def set_master(token: str, on: bool) -> None:
 
 def get_master(token: str) -> str | None:
     return (sf.get_state(token, MASTER) or {}).get("state")
+
+
+OFFLINE_FIXTURE = "switch.eg_smoke_unavailable"
+OFFLINE_AID = "eg_smoke_cancelled_offline_evt"
+
+
+def install_offline_automation(token: str, target: str, forced: bool) -> None:
+    """SINK on for one cancelled(target_offline) event on `target` with the
+    given forced flag — the reason/forced filter is the assertion."""
+    cond = (
+        "{{ trigger.event.data.reason == 'target_offline'"
+        f" and trigger.event.data.target_entity_id == '{target}'"
+        f" and trigger.event.data.forced == {forced} }}}}"
+    )
+    cfg = {
+        "id": OFFLINE_AID,
+        "alias": OFFLINE_AID,
+        "trigger": [
+            {"platform": "event", "event_type": "entity_guard_enforced_cancelled"}
+        ],
+        "condition": [{"condition": "template", "value_template": cond}],
+        "action": [
+            {"service": "input_boolean.turn_on", "target": {"entity_id": sdt.SINK}}
+        ],
+    }
+    r = sf.api(token, "POST", f"/api/config/automation/config/{OFFLINE_AID}", cfg)
+    if r.get("result") != "ok":
+        raise RuntimeError(f"offline automation create failed: {r}")
+    sf.api(token, "POST", "/api/services/automation/reload", {})
+    time.sleep(3)
 
 
 def main() -> int:
@@ -162,6 +198,60 @@ def main() -> int:
         sf.api(
             token, "POST", f"/api/services/{DOMAIN}/unsuppress", {"rule_id": entry_id}
         )
+
+        # --- HARD (6): target_offline, event path (mid-window) -----------------
+        # Reached → violation → enforce: the silent target ACKs and stays "off",
+        # so the cycle is PENDING; dropping it to unavailable mid-window ends it
+        # with cancelled(target_offline) (forced false).
+        time.sleep(2)  # unsuppress re-evaluation settles
+        autos.append(OFFLINE_AID)
+        install_offline_automation(token, TARGET, forced=False)
+        sv.force_state(token, TARGET, "on")
+        time.sleep(1)
+        sdt.reset_sink(token)
+        sv.force_state(token, TARGET, "off")
+        time.sleep(1.5)  # inside the ~5 s verify window
+        sv.force_state(token, TARGET, "unavailable")
+        sf.check(
+            "target unavailable mid-window → cancelled(target_offline, forced=false)",
+            sdt.sink_turned_on(token),
+        )
+
+        # --- HARD (7): target_offline, forced fast-confirm path ----------------
+        off_name = f"EG Smoke Cancelled Offline {int(time.time())}"
+        off_slug = off_name.lower().replace(" ", "_")
+        off_entry = sv.create_verify_rule_on(
+            token, off_name, [OFFLINE_FIXTURE], ["off"], "on", verify=True
+        )
+        off_status = sv.status_sensor_for(token, off_slug)
+        deadline = time.time() + 75  # past startup grace (dormant, F-034)
+        while (
+            sf.get_state(token, off_status).get("state") == "starting"
+            and time.time() < deadline
+        ):
+            time.sleep(1)
+        install_offline_automation(token, OFFLINE_FIXTURE, forced=True)
+        sdt.reset_sink(token)
+        sf.api(
+            token,
+            "POST",
+            "/api/services/button/press",
+            {"entity_id": f"button.{off_slug}_test_enforce"},
+        )
+        sf.check(
+            "Test enforce on unavailable fixture → cancelled(target_offline, forced)",
+            sdt.sink_turned_on(token),
+        )
+        verified_off = sf.get_state(
+            token, f"binary_sensor.{off_slug}_recently_enforced_verified"
+        ).get("state")
+        sf.check(
+            "unavailable fixture never verified",
+            verified_off != "on",
+            f"verified={verified_off}",
+        )
+        sf.api(token, "DELETE", f"/api/config/config_entries/entry/{off_entry}")
+        sf.CREATED.remove(off_entry)
 
         # --- HARD (3): verify ON→OFF → cancelled sensor registry row DISABLED ---
         svs.set_verify_via_options(token, entry_id, verify=False)

@@ -119,6 +119,7 @@ def test_master_changed_to_on_re_derives(hass: HomeAssistant):
     flag = Flag(entity="input_boolean.x", match_state="on")
     master = {"on": False}
     engine = _make_engine(hass, _make_config(flags=[flag]))
+    engine._startup_complete = True
     engine._master_enabled_getter = lambda: master["on"]
     hass.states.async_set("input_boolean.x", "off")
     hass.states.async_set("light.bedroom", "on")

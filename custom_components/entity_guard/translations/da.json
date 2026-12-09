@@ -174,6 +174,7 @@
       "empty_source_entity": "Vælg en kildeentitet, som målet skal følge.",
       "source_in_targets": "Kildeentiteten kan ikke også være et mål.",
       "attribute_invalid_for_target": "Ingen af de valgte målentiteter understøtter en attribut, som Entity Guard kan indstille. Brug i stedet en regel i tilstandsmode.",
+      "follow_target_no_on_off": "En regel med dynamisk tilstand (følgemode) tænder og slukker sine målentiteter, men mindst én af de valgte målentiteter kan ikke både tændes og slukkes. Fjern den, eller brug i stedet en regel med fast tilstand.",
       "stored_attribute_unsupported": "De valgte målentiteter understøtter ikke reglens attribut ({attribute}). Vælg en af de attributter, de understøtter.",
       "source_attribute_required": "Vælg kildeattributten der skal læses, eller sæt 'Læs værdi fra' til Tilstand.",
       "source_has_no_attributes": "Kildeentiteten har ingen attributter at læse. Vælg \"Tilstand\" i stedet."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Vælg en kildeentitet, som målet skal følge.",
       "source_in_targets": "Kildeentiteten kan ikke også være et mål.",
       "attribute_invalid_for_target": "Ingen af de valgte målentiteter understøtter en attribut, som Entity Guard kan indstille. Brug i stedet en regel i tilstandsmode.",
+      "follow_target_no_on_off": "En regel med dynamisk tilstand (følgemode) tænder og slukker sine målentiteter, men mindst én af de valgte målentiteter kan ikke både tændes og slukkes. Fjern den, eller brug i stedet en regel med fast tilstand.",
       "stored_attribute_unsupported": "De valgte målentiteter understøtter ikke reglens attribut ({attribute}). Vælg en af de attributter, de understøtter.",
       "source_attribute_required": "Vælg kildeattributten der skal læses, eller sæt 'Læs værdi fra' til Tilstand.",
       "source_has_no_attributes": "Kildeentiteten har ingen attributter at læse. Vælg \"Tilstand\" i stedet."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Der findes flere Entity Guard-regler med navnet {rule_id}; brug reglens UUID i stedet (tilstanden for dens Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Navn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Målentitet:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Målentiteter:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** når tilstanden er {triggers} → tving til `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (spejlet)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (inverteret)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisk attribut — `{attribute}` følger {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** når `{attribute}` afviger fra `{target_value}` → håndhæv match"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** når `{attribute}` {operator} `{threshold}` → begræns til `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Forsinkelse:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Forsinkelse:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_delay_on": {
+      "message": "**Forsinkelse ved tænding:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Forsinkelse ved tænding:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_delay_off": {
+      "message": "**Forsinkelse ved slukning:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Forsinkelse ved slukning:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_conditions": {
+      "message": "**Betingelser (alle skal matche):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Betingelser:** ingen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** deaktiveret"
+    },
+    "summary_loop": {
+      "message": "**Løkkebeskyttelse:** automatisk undertrykkelse i {minutes} min over {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Løkkebeskyttelse:** deaktiveret"
+    },
+    "summary_safety": {
+      "message": "**Sikkerhed:** anerkendt"
+    },
+    "summary_verify": {
+      "message": "**Verificering:** tjek igen efter håndhævelse; prøv igen, hvis det ikke er nået"
+    },
+    "state_hint": {
+      "message": "{entity_id} er i øjeblikket: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} er i øjeblikket: (ukendt — entitet ikke fundet)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Reglen registrerede en håndhævelsesløkke",
       "verified": "Reglen bekræftede, at et mål nåede den ønskede tilstand",
       "unreachable": "Reglen kunne ikke få et mål til at nå den ønskede tilstand",
-      "cancelled": "Reglen afbrød en verificeringscyklus (betingelse ændret)",
+      "cancelled": "Reglen afbrød en verificeringscyklus (betingelse ændret, eller mål eller kilde utilgængelig)",
       "suppressed": "Reglen blev undertrykt manuelt (tjeneste, kort eller nødstop)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: en regel opgav en verificeringscyklus (en betingelse ændrede sig)",
-      "description": "Udløses, når en regel opgiver en påbegyndt verificeringscyklus uden resultat, fordi en ekstern betingelse ændrede sig (reglen blev undertrykt, deaktiveret, hovedkontakten blev slukket, eller dens betingelser ikke længere er opfyldt).",
+      "name": "Entity Guard: en regel opgav en verificeringscyklus (en betingelse ændrede sig, eller målet eller kilden blev utilgængelig)",
+      "description": "Udløses, når en regel opgiver en påbegyndt verificeringscyklus uden resultat, fordi en ekstern betingelse ændrede sig (reglen blev undertrykt, deaktiveret, hovedkontakten blev slukket, dens betingelser ikke længere er opfyldt, eller målet eller kildeentiteten blev utilgængelig).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (lad stå tom for enhver regel)",

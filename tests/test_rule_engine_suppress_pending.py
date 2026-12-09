@@ -81,6 +81,7 @@ async def test_suppress_cancels_pending_fire_target_not_enforced(hass: HomeAssis
 async def test_suppress_clears_pending_due_card_countdown_gone(hass: HomeAssistant):
     """Suppress clears pending_enforcement_due so the card countdown disappears."""
     engine = _make_engine(hass, _make_config(delay_seconds=30))
+    engine._startup_complete = True
     hass.states.async_set("light.bedroom", "on")
 
     engine._schedule_delayed_enforcement("light.bedroom")
@@ -122,6 +123,7 @@ async def test_loop_protection_cancels_pending(hass: HomeAssistant):
     timers, same as manual suppress.
     """
     engine = _make_engine(hass, _make_config(delay_seconds=30))
+    engine._startup_complete = True
     hass.states.async_set("light.bedroom", "on")
     # Arm a second (different) target so loop-protection's target-wide cancel is
     # exercised against a live entry, not only the entity that breached.
@@ -146,6 +148,7 @@ async def test_fire_suppression_guard_same_tick_race(hass: HomeAssistant):
     directly (bypassing async_suppress) so no cancel runs — only the guard does.
     """
     engine = _make_engine(hass, _make_config(delay_seconds=1))
+    engine._startup_complete = True
     engine._enforce = AsyncMock()
     hass.states.async_set("light.bedroom", "on")
     engine._schedule_delayed_enforcement("light.bedroom")

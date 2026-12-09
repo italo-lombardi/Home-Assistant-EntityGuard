@@ -885,6 +885,20 @@ async def test_dynamic_state_from_attribute_truthy_on(hass: HomeAssistant):
     assert engine._follow_desired_on() is True
 
 
+@pytest.mark.parametrize(("value", "want"), [(10**400, True), (-(10**400), True)])
+async def test_dynamic_state_from_attribute_huge_int_is_on(
+    hass: HomeAssistant, value, want
+):
+    """HA stores any attribute value: a huge int is a finite non-zero → ON, never an
+    OverflowError out of the source read (math.isfinite(10**400) raises)."""
+    config = _make_config(
+        source_value_from=SOURCE_VALUE_FROM_ATTRIBUTE, source_attribute="brightness"
+    )
+    engine = _make_engine(hass, config)
+    hass.states.async_set("binary_sensor.motion", "on", {"brightness": value})
+    assert engine._follow_desired_on() is want
+
+
 async def test_dynamic_state_from_attribute_zero_off(hass: HomeAssistant):
     """A zero attribute value → desired OFF."""
     config = _make_config(
@@ -1338,3 +1352,18 @@ async def test_dynamic_numeric_off_light_schedules_no_delayed_enforce(
     assert engine.pending_enforcement_due() == {}
     assert [e.data["reason"] for e in skipped] == ["light_off"]
     service.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "word", ["heating", "cooling", "drying", "fan", "preheating", "defrosting"]
+)
+def test_value_is_on_attribute_running_words(word):
+    """S9: running words are ON only with the attribute on-word set; the default
+    (state path) set keeps them OFF."""
+    from custom_components.entity_guard.const import FOLLOW_ATTRIBUTE_ON_STATES
+
+    assert _value_is_on(word, FOLLOW_ATTRIBUTE_ON_STATES) is True
+    assert _value_is_on(word.upper(), FOLLOW_ATTRIBUTE_ON_STATES) is True
+    assert _value_is_on(word) is False
+    assert _value_is_on("idle", FOLLOW_ATTRIBUTE_ON_STATES) is False
+    assert _value_is_on("off", FOLLOW_ATTRIBUTE_ON_STATES) is False

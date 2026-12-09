@@ -52,7 +52,7 @@
         "data_description": {
           "add_flags": "Aanvinken om extra voorwaarden te vereisen (bijv. alleen afdwingen wanneer niemand thuis is, alleen na zonsondergang). Niet aanvinken om elke keer dat de trigger afgaat af te dwingen.",
           "custom_rate_limit": "Lusbeveiliging onderdrukt de regel automatisch als deze meer dan 10 keer per minuut wordt geactiveerd (standaard). Niet aanvinken om de standaardwaarde te gebruiken. Aanvinken om je eigen aantal in te stellen, of om lusbeveiliging in een later scherm volledig uit te schakelen.",
-          "add_debounce": "Aanvinken om na elke afdwinging een afkoelperiode toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende de tijd die je in een later scherm instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
+          "add_debounce": "Aanvinken om na elke afdwinging een cooldown toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende de tijd die je in een later scherm instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
           "verify_enabled": "Aanvinken om te bevestigen dat het doel na het afdwingen daadwerkelijk de gewenste status heeft bereikt. De regel let op de eigen statuswijziging van het apparaat (meestal binnen een seconde) en blijft afdwingen totdat het de status bereikt als de opdracht wel is geaccepteerd maar er niets is veranderd; een deadline van enkele seconden dient als vangnet voor een apparaat dat niets terugmeldt. Een doel dat nooit herstelt, wordt door de lusbeveiliging automatisch onderdrukt en daarna opnieuw geprobeerd. Alleen getoond voor regels in statusmodus."
         }
       },
@@ -174,6 +174,7 @@
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
       "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
       "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "follow_target_no_on_off": "Een regel met dynamische status (volgmodus) zet zijn doelentiteiten aan en uit, maar minstens één van de geselecteerde doelentiteiten kan niet zowel aan- als uitgezet worden. Verwijder die of gebruik in plaats daarvan een regel met vaste status.",
       "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
       "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
@@ -249,7 +250,7 @@
           "verify_enabled": "Controleren of afdwinging is gelukt"
         },
         "data_description": {
-          "debounce_enabled": "Aanvinken om na elke afdwinging een afkoelperiode toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende het debounce-venster dat je hieronder instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
+          "debounce_enabled": "Aanvinken om na elke afdwinging een cooldown toe te voegen: zodra de regel een doel heeft afgedwongen, houdt hij verdere afdwingingen op dat doel tegen gedurende het debounce-venster dat je hieronder instelt, en controleert hij het doel nog één keer als het venster afloopt. De eerste afdwinging wordt hierdoor niet uitgesteld; gebruik daarvoor de vertraging. Niet aanvinken om bij elke wijziging te handelen.",
           "debounce_seconds": "Venster in seconden. Min 0, max 86400 (24u).",
           "rate_limit_enabled": "Aanvinken om lusbeveiliging aan te houden (aanbevolen). Uitvinken om deze voor deze regel uit te schakelen — op hol geslagen lussen worden niet automatisch gestopt.",
           "max_enforcements_per_minute": "Hoeveel afdwingingen per minuut zijn toegestaan voordat de regel zichzelf 15 minuten onderdrukt. Min 1, max 600. Genegeerd wanneer lusbeveiliging hierboven niet is aangevinkt.",
@@ -328,6 +329,7 @@
       "empty_source_entity": "Kies een bronentiteit die het doel moet volgen.",
       "source_in_targets": "De bronentiteit mag niet ook een doel zijn.",
       "attribute_invalid_for_target": "Geen van de geselecteerde doelentiteiten ondersteunt een attribuut dat Entity Guard kan instellen. Gebruik in plaats daarvan een regel in statusmodus.",
+      "follow_target_no_on_off": "Een regel met dynamische status (volgmodus) zet zijn doelentiteiten aan en uit, maar minstens één van de geselecteerde doelentiteiten kan niet zowel aan- als uitgezet worden. Verwijder die of gebruik in plaats daarvan een regel met vaste status.",
       "stored_attribute_unsupported": "De geselecteerde doelentiteiten ondersteunen het attribuut van de regel ({attribute}) niet. Kies een van de attributen die ze ondersteunen.",
       "source_attribute_required": "Kies het bronattribuut dat moet worden gelezen, of stel 'Waarde lezen uit' in op Status.",
       "source_has_no_attributes": "De bronentiteit heeft geen attributen om te lezen. Kies in plaats daarvan \"Status\"."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Meerdere Entity Guard-regels heten {rule_id}; gebruik in plaats daarvan de UUID van de regel (de status van de bijbehorende Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Naam:** {name}"
+    },
+    "summary_target": {
+      "message": "**Doel:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Doelen:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** wanneer status {triggers} is → dwing `{target_state}` af"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamische status — volgt {source} (spiegelen)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamische status — volgt {source} (omkeren)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisch attribuut — `{attribute}` volgt {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** wanneer `{attribute}` afwijkt van `{target_value}` → overeenkomst afdwingen"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** wanneer `{attribute}` {operator} `{threshold}` → begrenzen tot `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Vertraging:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Vertraging:** {delay}s (direct)"
+    },
+    "summary_delay_on": {
+      "message": "**Vertraging (aan):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Vertraging (aan):** {delay}s (direct)"
+    },
+    "summary_delay_off": {
+      "message": "**Vertraging (uit):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Vertraging (uit):** {delay}s (direct)"
+    },
+    "summary_conditions": {
+      "message": "**Voorwaarden (aan alle moet worden voldaan):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Voorwaarden:** geen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** uitgeschakeld"
+    },
+    "summary_loop": {
+      "message": "**Lusbeveiliging:** automatisch onderdrukken gedurende {minutes} min boven {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Lusbeveiliging:** uitgeschakeld"
+    },
+    "summary_safety": {
+      "message": "**Veiligheid:** bevestigd"
+    },
+    "summary_verify": {
+      "message": "**Controleren:** opnieuw controleren na afdwingen; opnieuw proberen als niet bereikt"
+    },
+    "state_hint": {
+      "message": "{entity_id} is momenteel: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} is momenteel: (onbekend — entiteit niet gevonden)"
     }
   },
   "services": {
@@ -439,7 +516,7 @@
         "name": "Actief"
       },
       "in_cooldown": {
-        "name": "In afkoeling"
+        "name": "In cooldown"
       },
       "pending": {
         "name": "In behandeling"
@@ -466,7 +543,7 @@
           "master_disabled": "Master uitgeschakeld",
           "suppressed": "Onderdrukt",
           "enforcing": "Bezig met afdwingen",
-          "cooldown": "Afkoeling",
+          "cooldown": "Cooldown",
           "armed": "Gewapend",
           "conditional": "Wachten op voorwaarden",
           "starting": "Bezig met starten",
@@ -584,7 +661,7 @@
       "loop_detected": "Regel heeft een afdwingingslus gedetecteerd",
       "verified": "Regel heeft bevestigd dat een doel de gewenste toestand heeft bereikt",
       "unreachable": "Regel kon een doel de gewenste toestand niet laten bereiken",
-      "cancelled": "Regel heeft een verificatiecyclus afgebroken (voorwaarde gewijzigd)",
+      "cancelled": "Regel heeft een verificatiecyclus afgebroken (voorwaarde gewijzigd, of doel of bron niet beschikbaar geworden)",
       "suppressed": "Regel is handmatig onderdrukt (dienst, kaart of noodstop)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: een regel heeft een verificatiecyclus afgebroken (een voorwaarde is gewijzigd)",
-      "description": "Wordt geactiveerd wanneer een regel een begonnen verificatiecyclus zonder uitkomst afbreekt omdat een externe voorwaarde is gewijzigd (de regel is onderdrukt, uitgeschakeld, de hoofdschakelaar is uitgezet of aan de voorwaarden wordt niet langer voldaan).",
+      "name": "Entity Guard: een regel heeft een verificatiecyclus afgebroken (een voorwaarde is gewijzigd, of het doel of de bron is niet beschikbaar geworden)",
+      "description": "Wordt geactiveerd wanneer een regel een begonnen verificatiecyclus zonder uitkomst afbreekt omdat een externe voorwaarde is gewijzigd (de regel is onderdrukt, uitgeschakeld, de hoofdschakelaar is uitgezet, aan de voorwaarden wordt niet langer voldaan, of het doel of de gevolgde bron is niet beschikbaar geworden).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (laat leeg voor elke regel)",

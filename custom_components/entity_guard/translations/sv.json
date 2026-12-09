@@ -174,6 +174,7 @@
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
       "source_in_targets": "Källentiteten kan inte också vara ett mål.",
       "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "follow_target_no_on_off": "En regel med dynamiskt tillstånd (följningsläge) slår på och av sina målentiteter, men minst en av de valda målentiteterna kan inte både slås på och av. Ta bort den eller använd en regel med fast tillstånd i stället.",
       "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
       "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Välj en källentitet som målet ska följa.",
       "source_in_targets": "Källentiteten kan inte också vara ett mål.",
       "attribute_invalid_for_target": "Ingen av de valda målentiteterna stöder ett attribut som Entity Guard kan ställa in. Använd en regel i tillståndsläge i stället.",
+      "follow_target_no_on_off": "En regel med dynamiskt tillstånd (följningsläge) slår på och av sina målentiteter, men minst en av de valda målentiteterna kan inte både slås på och av. Ta bort den eller använd en regel med fast tillstånd i stället.",
       "stored_attribute_unsupported": "De valda målentiteterna stöder inte regelns attribut ({attribute}). Välj ett av de attribut som de stöder.",
       "source_attribute_required": "Välj källattributet som ska läsas, eller ställ in 'Läs värde från' på Tillstånd.",
       "source_has_no_attributes": "Källentiteten har inga attribut att läsa. Välj \"Tillstånd\" i stället."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Flera Entity Guard-regler heter {rule_id}; använd regelns UUID i stället (tillståndet för dess Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Namn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Mål:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Mål:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** när tillståndet är {triggers} → framtvinga `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamiskt tillstånd — följer {source} (spegla)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamiskt tillstånd — följer {source} (invertera)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamiskt attribut — `{attribute}` följer {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** när `{attribute}` skiljer sig från `{target_value}` → framtvinga matchning"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** när `{attribute}` {operator} `{threshold}` → begränsa till `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Fördröjning:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Fördröjning:** {delay}s (omedelbart)"
+    },
+    "summary_delay_on": {
+      "message": "**Fördröjning (vid påslagning):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Fördröjning (vid påslagning):** {delay}s (omedelbart)"
+    },
+    "summary_delay_off": {
+      "message": "**Fördröjning (vid avstängning):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Fördröjning (vid avstängning):** {delay}s (omedelbart)"
+    },
+    "summary_conditions": {
+      "message": "**Villkor (alla måste uppfyllas):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Villkor:** inga"
+    },
+    "summary_debounce": {
+      "message": "**Avstudsning:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Avstudsning:** inaktiverad"
+    },
+    "summary_loop": {
+      "message": "**Loopskydd:** automatisk undertryckning i {minutes} min över {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Loopskydd:** inaktiverat"
+    },
+    "summary_safety": {
+      "message": "**Säkerhet:** bekräftad"
+    },
+    "summary_verify": {
+      "message": "**Verifiering:** kontrollera igen efter tillämpning; försök igen om målet inte nåtts"
+    },
+    "state_hint": {
+      "message": "{entity_id} är för närvarande: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} är för närvarande: (okänd — entiteten hittades inte)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Regel upptäckte en tillämpningsloop",
       "verified": "Regel verifierade att ett mål nådde önskat läge",
       "unreachable": "Regel kunde inte få ett mål att nå önskat läge",
-      "cancelled": "Regel övergav en verifieringscykel (villkor ändrades)",
+      "cancelled": "Regel övergav en verifieringscykel (villkor ändrades, eller mål eller källentitet blev otillgänglig)",
       "suppressed": "Regel undertrycktes manuellt (tjänst, kort eller nödstopp)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: en regel övergav en verifieringscykel (ett villkor ändrades)",
-      "description": "Utlöses när en regel överger en påbörjad verifieringscykel utan resultat eftersom ett externt villkor ändrades (regeln undertrycktes, inaktiverades, huvudbrytaren stängdes av eller dess villkor uppfylls inte längre).",
+      "name": "Entity Guard: en regel övergav en verifieringscykel (ett villkor ändrades, eller ett mål eller en källentitet blev otillgänglig)",
+      "description": "Utlöses när en regel överger en påbörjad verifieringscykel utan resultat eftersom ett externt villkor ändrades (regeln undertrycktes, inaktiverades, huvudbrytaren stängdes av, dess villkor uppfylls inte längre eller målet eller källentiteten blev otillgänglig).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (lämna tomt för valfri regel)",

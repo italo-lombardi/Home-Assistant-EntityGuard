@@ -174,6 +174,7 @@
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
       "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
       "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "follow_target_no_on_off": "Dinaminės būsenos (sekimo režimo) taisyklė įjungia ir išjungia savo tikslines esybes, tačiau bent vienos pasirinktos tikslinės esybės negalima ir įjungti, ir išjungti. Pašalinkite ją arba vietoj to naudokite fiksuotos būsenos taisyklę.",
       "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
       "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Pasirinkite šaltinio esybę, kurią seks tikslas.",
       "source_in_targets": "Šaltinio esybė negali būti ir tikslas.",
       "attribute_invalid_for_target": "Nė viena pasirinkta tikslinė esybė nepalaiko atributo, kurį Entity Guard galėtų nustatyti. Vietoj to naudokite būsenos režimo taisyklę.",
+      "follow_target_no_on_off": "Dinaminės būsenos (sekimo režimo) taisyklė įjungia ir išjungia savo tikslines esybes, tačiau bent vienos pasirinktos tikslinės esybės negalima ir įjungti, ir išjungti. Pašalinkite ją arba vietoj to naudokite fiksuotos būsenos taisyklę.",
       "stored_attribute_unsupported": "Pasirinktos tikslinės esybės nepalaiko taisyklės atributo ({attribute}). Pasirinkite vieną iš jų palaikomų atributų.",
       "source_attribute_required": "Pasirinkite šaltinio atributą, kurį nuskaityti, arba nustatykite „Reikšmę nuskaityti iš“ į Būseną.",
       "source_has_no_attributes": "Šaltinio esybė neturi atributų, kuriuos būtų galima nuskaityti. Vietoj to pasirinkite „Būsena“."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Kelios Entity Guard taisyklės turi pavadinimą {rule_id}; vietoj to naudokite taisyklės UUID (jos jutiklio „Taisyklės ID“ būseną)."
+    },
+    "summary_name": {
+      "message": "**Pavadinimas:** {name}"
+    },
+    "summary_target": {
+      "message": "**Tikslas:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Tikslai:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Taisyklė:** kai būsena yra {triggers} → priverstinai nustatyti `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (atkartojant)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Taisyklė:** dinaminė būsena — seka {source} (apverčiant)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Taisyklė:** dinaminis atributas — `{attribute}` seka {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Taisyklė:** kai `{attribute}` skiriasi nuo `{target_value}` → taikyti, kad atitiktų"
+    },
+    "summary_rule_clamp": {
+      "message": "**Taisyklė:** kai `{attribute}` {operator} `{threshold}` → apriboti iki `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Delsimas:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Delsimas:** {delay} s (iškart)"
+    },
+    "summary_delay_on": {
+      "message": "**Delsimas įjungiant:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Delsimas įjungiant:** {delay} s (iškart)"
+    },
+    "summary_delay_off": {
+      "message": "**Delsimas išjungiant:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Delsimas išjungiant:** {delay} s (iškart)"
+    },
+    "summary_conditions": {
+      "message": "**Sąlygos (turi atitikti visos):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Sąlygos:** nėra"
+    },
+    "summary_debounce": {
+      "message": "**Nutildymas:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Nutildymas:** išjungtas"
+    },
+    "summary_loop": {
+      "message": "**Ciklo apsauga:** automatiškai slopinti {minutes} min, jei daugiau nei {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ciklo apsauga:** išjungta"
+    },
+    "summary_safety": {
+      "message": "**Sauga:** patvirtinta"
+    },
+    "summary_verify": {
+      "message": "**Patikra:** po taikymo patikrinti iš naujo; kartoti, jei nepasiekta"
+    },
+    "state_hint": {
+      "message": "Dabartinė {entity_id} būsena: {state}"
+    },
+    "state_hint_missing": {
+      "message": "Dabartinė {entity_id} būsena: (nežinoma — esybė nerasta)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Taisyklė aptiko taikymo ciklą",
       "verified": "Taisyklė patvirtino, kad tikslas pasiekė norimą būseną",
       "unreachable": "Taisyklė nepajėgė priversti tikslą pasiekti norimos būsenos",
-      "cancelled": "Taisyklė atmetė patikros ciklą (pasikeitė sąlyga)",
+      "cancelled": "Taisyklė nutraukė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
       "suppressed": "Taisyklė nuslopinta rankiniu būdu (paslauga, kortelė arba avarinis stabdymas)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: taisyklė atmetė patikros ciklą (pasikeitė sąlyga)",
-      "description": "Suveikia, kai taisyklė be rezultato atmeta pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo sustabdyta, išjungta, pagrindinis jungiklis buvo išjungtas arba jos sąlygos nebetenkinamos).",
+      "name": "Entity Guard: taisyklė nutraukė patikros ciklą (pasikeitė sąlyga arba tikslas ar šaltinio esybė atsijungė)",
+      "description": "Suveikia, kai taisyklė be rezultato nutraukia pradėtą patikros ciklą, nes pasikeitė išorinė sąlyga (taisyklė buvo nuslopinta, išjungta, pagrindinis jungiklis buvo išjungtas, jos sąlygos nebetenkinamos arba tikslas ar šaltinio esybė atsijungė).",
       "fields": {
         "config_entry_id": {
           "name": "Taisyklė (palikite tuščią bet kuriai taisyklei)",

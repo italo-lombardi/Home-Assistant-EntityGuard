@@ -174,6 +174,7 @@
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
       "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
       "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "follow_target_no_on_off": "Pravilo dinamičkog stanja (način rada praćenja) uključuje i isključuje svoje ciljne entitete, ali barem se jedan od odabranih ciljnih entiteta ne može i uključiti i isključiti. Uklonite ga ili umjesto toga upotrijebite pravilo fiksnog stanja.",
       "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
       "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Odaberite izvorni entitet koji će cilj pratiti.",
       "source_in_targets": "Izvorni entitet ne može ujedno biti i cilj.",
       "attribute_invalid_for_target": "Nijedan od odabranih ciljnih entiteta ne podržava atribut koji Entity Guard može postaviti. Umjesto toga upotrijebite pravilo u načinu rada stanja.",
+      "follow_target_no_on_off": "Pravilo dinamičkog stanja (način rada praćenja) uključuje i isključuje svoje ciljne entitete, ali barem se jedan od odabranih ciljnih entiteta ne može i uključiti i isključiti. Uklonite ga ili umjesto toga upotrijebite pravilo fiksnog stanja.",
       "stored_attribute_unsupported": "Odabrani ciljni entiteti ne podržavaju atribut pravila ({attribute}). Odaberite jedan od atributa koje podržavaju.",
       "source_attribute_required": "Odaberite izvorni atribut za čitanje ili postavite 'Čitaj vrijednost iz' na Stanje.",
       "source_has_no_attributes": "Izvorni entitet nema atribute za čitanje. Umjesto toga odaberite „Stanje”."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Više pravila usluge Entity Guard ima naziv {rule_id}; umjesto toga upotrijebite UUID pravila (stanje njegova senzora „ID pravila”)."
+    },
+    "summary_name": {
+      "message": "**Naziv:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cilj:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ciljevi:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Pravilo:** kada je stanje {triggers} → prisili `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Pravilo:** dinamičko stanje — prati {source} (zrcaljenje)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Pravilo:** dinamičko stanje — prati {source} (inverzija)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Pravilo:** dinamički atribut — `{attribute}` prati {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Pravilo:** kada se `{attribute}` razlikuje od `{target_value}` → provedi podudaranje"
+    },
+    "summary_rule_clamp": {
+      "message": "**Pravilo:** kada `{attribute}` {operator} `{threshold}` → ograniči na `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Odgoda:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Odgoda:** {delay} s (odmah)"
+    },
+    "summary_delay_on": {
+      "message": "**Odgoda pri uključivanju:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Odgoda pri uključivanju:** {delay} s (odmah)"
+    },
+    "summary_delay_off": {
+      "message": "**Odgoda pri isključivanju:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Odgoda pri isključivanju:** {delay} s (odmah)"
+    },
+    "summary_conditions": {
+      "message": "**Uvjeti (svi moraju odgovarati):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Uvjeti:** nema"
+    },
+    "summary_debounce": {
+      "message": "**Odgoda ponavljanja:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Odgoda ponavljanja:** onemogućena"
+    },
+    "summary_loop": {
+      "message": "**Zaštita od petlji:** automatsko potiskivanje na {minutes} min iznad {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Zaštita od petlji:** onemogućena"
+    },
+    "summary_safety": {
+      "message": "**Sigurnost:** potvrđena"
+    },
+    "summary_verify": {
+      "message": "**Provjera:** ponovna provjera nakon provedbe; ponovni pokušaj ako cilj nije dosegnut"
+    },
+    "state_hint": {
+      "message": "{entity_id} trenutačno je: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} trenutačno je: (nepoznato — entitet nije pronađen)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Pravilo je otkrilo petlju provedbe",
       "verified": "Pravilo je potvrdilo da je cilj dosegao željeno stanje",
       "unreachable": "Pravilo nije uspjelo dovesti cilj do željenog stanja",
-      "cancelled": "Pravilo je napustilo ciklus provjere (uvjet se promijenio)",
+      "cancelled": "Pravilo je napustilo ciklus provjere (uvjet se promijenio ili su cilj ili izvor izvan mreže)",
       "suppressed": "Pravilo je ručno potisnuto (usluga, kartica ili hitno zaustavljanje)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: pravilo je napustilo ciklus provjere (uvjet se promijenio)",
-      "description": "Aktivira se kada pravilo napusti započeti ciklus provjere bez ishoda jer se promijenio vanjski uvjet (pravilo je potisnuto, onemogućeno, glavni prekidač je isključen ili njegovi uvjeti više nisu ispunjeni).",
+      "name": "Entity Guard: pravilo je napustilo ciklus provjere (uvjet se promijenio ili su cilj ili izvor izvan mreže)",
+      "description": "Aktivira se kada pravilo napusti započeti ciklus provjere bez ishoda jer se promijenio vanjski uvjet (pravilo je potisnuto, onemogućeno, glavni prekidač je isključen, njegovi uvjeti više nisu ispunjeni ili su cilj ili izvor koji se prati izvan mreže).",
       "fields": {
         "config_entry_id": {
           "name": "Pravilo (ostavite prazno za bilo koje pravilo)",

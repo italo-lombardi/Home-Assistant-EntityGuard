@@ -310,24 +310,110 @@ def test_forbidden_state_mentions_conditions(english: dict[str, str], key: str) 
     )
 
 
-# Per-locale wording that contradicts the file's own canonical term: fr/it name
-# the suppress action "Supprimer"/"Sopprimi" everywhere else (service name,
-# status label, suppressed_until, clear_suppression), and fi names the loop
-# "valvontasilmukka" in the loop_detected label the suppressed description quotes.
+# Per-locale wording that contradicts the file's own canonical term, checked
+# across every value of the locale (regex, case-sensitive):
+# - fr/it name the suppress action "Supprimer"/"Sopprimi" everywhere else
+#   (service name, status label, suppressed_until, clear_suppression).
+# - fi names the loop "valvontasilmukka" in the loop_detected label the
+#   suppressed description quotes.
+# - it/nl call the cooldown "cooldown" (status, remaining, ends, reset button).
+# - pl calls the cooldown "czas odnowienia"; a bare "odnowienie" means renewal.
+# - es addresses the user as "usted" (Elija, Marque, Deje); no tu imperatives.
+# - ru names an entity "сущность"; tr names enforcing "uygulamak".
 _OFF_VOCAB = {
-    "fr.json": ("suspen",),
-    "it.json": ("sospe",),
-    "fi.json": ("pakotussilmuk",),
+    "fr.json": (r"(?i)suspen",),
+    "it.json": (r"(?i)sospe", r"(?i)\bin pausa\b"),
+    "fi.json": (r"(?i)pakotussilmuk",),
+    "nl.json": (r"(?i)afkoel",),
+    "pl.json": (r"(?i)(?<!czas )(?<!czasie )(?<!czasu )(?<!czasy )odnowie",),
+    "es.json": (
+        r"\b(Elige|Marca esta|Configura|Actualiza|Haz)\b",
+        r"\busa en su lugar\b",
+        r"\bElimínala y vuelve\b",
+        r"(?i)\bdestino",  # target is "objetivo" everywhere else
+        r"(?i)suspend",  # suppress is "suprimir"/"suprimida" everywhere else
+        r"anadir",  # accent: "añadir"
+    ),
+    "ru.json": (r"(?i)объект",),
+    "tr.json": (
+        r"(?i)zorunlu tut",
+        r"(?i)ask.ya",
+    ),  # "askiya alinir"; suppress is "bastirmak"
+    "hu.json": (r"(?i)felfüggeszt",),  # suppress is "elnyom"
+    "el.json": (r"(?i)αναστέλλ|ανεστάλ",),  # suppress is "καταστέλλ" / "κατεστάλη"
 }
 
 
 @pytest.mark.parametrize("name", sorted(_OFF_VOCAB))
-def test_suppressed_trigger_uses_locale_canonical_terms(name: str) -> None:
-    locale = _load(name)
+def test_locale_uses_its_own_canonical_terms(name: str) -> None:
     hits = [
-        (k, term)
-        for k in _SUPPRESSED_KEYS
-        for term in _OFF_VOCAB[name]
-        if term in locale[k].lower()
+        (k, pattern)
+        for k, value in _load(name).items()
+        for pattern in _OFF_VOCAB[name]
+        if re.search(pattern, value)
     ]
     assert not hits, f"{name} off-vocabulary terms: {hits}"
+
+
+def test_lt_cancelled_texts_use_canonical_terms() -> None:
+    """lt says "nuslopinta" for suppressed ("sustabdyta" drifted in) and "šaltinio
+    esybė" for the follow source (not "sekamas šaltinis"). Key-scoped: lt
+    legitimately uses "sustabdyti" (stopped) in the rate-limit help."""
+    lt = _load("lt.json")
+    description = lt["triggers.cancelled.description"]
+    assert "nuslopinta" in description
+    assert "sustabdyta" not in description
+    for key in (
+        "triggers.cancelled.name",
+        "triggers.cancelled.description",
+        "device_automation.trigger_type.cancelled",
+    ):
+        assert "šaltinio esybė" in lt[key], key
+        assert "sekamas" not in lt[key], key
+
+
+# "Offline" (the target / follow source is unavailable) and "unreachable" (a target
+# never reached its state after retries) are different signals. A cancelled text
+# that reused the locale's unreachable word read as the wrong event.
+_UNREACHABLE_KEYS = (
+    "entity.binary_sensor.recently_enforced_unreachable.name",
+    "triggers.unreachable.name",
+    "device_automation.trigger_type.unreachable",
+)
+_OFFLINE_KEYS = (
+    "triggers.cancelled.name",
+    "triggers.cancelled.description",
+    "device_automation.trigger_type.cancelled",
+)
+# Vocabulary every trigger text shares (rule, target, "Entity Guard", ...).
+_NEUTRAL_KEYS = (
+    "triggers.enforced.name",
+    "triggers.skipped.name",
+    "triggers.loop_detected.name",
+    "triggers.suppressed.name",
+    "triggers.verified.name",
+    "device_automation.trigger_type.enforced",
+    "device_automation.trigger_type.skipped",
+    "device_automation.trigger_type.loop_detected",
+    "device_automation.trigger_type.verified",
+    "device_automation.trigger_type.suppressed",
+)
+
+
+def _stems(texts: list[str]) -> set[str]:
+    return {
+        word[:6]
+        for text in texts
+        for word in re.findall(r"[^\W\d_]+", text.casefold())
+        if len(word) >= 6
+    }
+
+
+@pytest.mark.parametrize("name", _locale_files())
+def test_offline_wording_shares_no_stem_with_unreachable(name: str) -> None:
+    locale = _load(name)
+    shared = (
+        _stems([locale[k] for k in _OFFLINE_KEYS])
+        & _stems([locale[k] for k in _UNREACHABLE_KEYS])
+    ) - _stems([locale[k] for k in _NEUTRAL_KEYS])
+    assert not shared, f"{name}: offline text reuses an unreachable word: {shared}"

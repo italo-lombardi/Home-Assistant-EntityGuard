@@ -174,6 +174,7 @@
       "empty_source_entity": "対象が追従するソースエンティティを選択してください。",
       "source_in_targets": "ソースエンティティを対象にすることはできません。",
       "attribute_invalid_for_target": "選択した対象エンティティのいずれも、Entity Guard が設定できる属性をサポートしていません。代わりに状態モードのルールを使用してください。",
+      "follow_target_no_on_off": "ダイナミック状態（追従モード）のルールは対象エンティティをオン・オフしますが、選択した対象エンティティのうち少なくとも 1 つはオンとオフの両方に切り替えられません。そのエンティティを外すか、代わりに固定状態のルールを使用してください。",
       "stored_attribute_unsupported": "選択した対象エンティティはルールの属性（{attribute}）をサポートしていません。サポートされている属性のいずれかを選択してください。",
       "source_attribute_required": "読み取るソース属性を選択するか、「値の読み取り元」を状態に設定してください。",
       "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。代わりに「状態」を選択してください。"
@@ -328,6 +329,7 @@
       "empty_source_entity": "対象が追従するソースエンティティを選択してください。",
       "source_in_targets": "ソースエンティティを対象にすることはできません。",
       "attribute_invalid_for_target": "選択した対象エンティティのいずれも、Entity Guard が設定できる属性をサポートしていません。代わりに状態モードのルールを使用してください。",
+      "follow_target_no_on_off": "ダイナミック状態（追従モード）のルールは対象エンティティをオン・オフしますが、選択した対象エンティティのうち少なくとも 1 つはオンとオフの両方に切り替えられません。そのエンティティを外すか、代わりに固定状態のルールを使用してください。",
       "stored_attribute_unsupported": "選択した対象エンティティはルールの属性（{attribute}）をサポートしていません。サポートされている属性のいずれかを選択してください。",
       "source_attribute_required": "読み取るソース属性を選択するか、「値の読み取り元」を状態に設定してください。",
       "source_has_no_attributes": "ソースエンティティには読み取れる属性がありません。代わりに「状態」を選択してください。"
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "{rule_id} という名前の Entity Guard ルールが複数あります。代わりにルールの UUID（その「ルール ID」センサーの状態）を使用してください。"
+    },
+    "summary_name": {
+      "message": "**名前:** {name}"
+    },
+    "summary_target": {
+      "message": "**対象:** {target}"
+    },
+    "summary_targets": {
+      "message": "**対象:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**ルール:** 状態が {triggers} のとき → `{target_state}` を強制"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**ルール:** ダイナミック状態 — {source} に追従（ミラー）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**ルール:** ダイナミック状態 — {source} に追従（反転）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**ルール:** ダイナミック属性 — `{attribute}` が {source} に追従"
+    },
+    "summary_rule_color": {
+      "message": "**ルール:** `{attribute}` が `{target_value}` と異なるとき → 一致するよう強制"
+    },
+    "summary_rule_clamp": {
+      "message": "**ルール:** `{attribute}` {operator} `{threshold}` のとき → `{target_value}` に制限"
+    },
+    "summary_delay": {
+      "message": "**遅延:** {delay}秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**遅延:** {delay}秒（即時）"
+    },
+    "summary_delay_on": {
+      "message": "**オンにするときの遅延:** {delay}秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**オンにするときの遅延:** {delay}秒（即時）"
+    },
+    "summary_delay_off": {
+      "message": "**オフにするときの遅延:** {delay}秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**オフにするときの遅延:** {delay}秒（即時）"
+    },
+    "summary_conditions": {
+      "message": "**条件（すべて一致する必要あり）:**"
+    },
+    "summary_conditions_none": {
+      "message": "**条件:** なし"
+    },
+    "summary_debounce": {
+      "message": "**デバウンス:** {seconds}秒"
+    },
+    "summary_debounce_off": {
+      "message": "**デバウンス:** 無効"
+    },
+    "summary_loop": {
+      "message": "**ループ保護:** 1 分あたり {rate} 回を超えると {minutes} 分間自動抑制"
+    },
+    "summary_loop_off": {
+      "message": "**ループ保護:** 無効"
+    },
+    "summary_safety": {
+      "message": "**安全性:** 承認済み"
+    },
+    "summary_verify": {
+      "message": "**検証:** 強制後に再確認し、到達していなければ再試行"
+    },
+    "state_hint": {
+      "message": "{entity_id} の現在の状態: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} の現在の状態: （不明 — エンティティが見つかりません）"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "ルールが強制ループを検出したとき",
       "verified": "ルールが対象の目的の状態への到達を確認したとき",
       "unreachable": "ルールが強制しても対象を目的の状態にできなかったとき",
-      "cancelled": "ルールが条件の変化により検証サイクルを中止したとき",
+      "cancelled": "ルールが条件の変化、または対象かソースの利用不可により検証サイクルを中止したとき",
       "suppressed": "ルールが手動で抑制されたとき（サービス、カード、または緊急停止）"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: ルールが検証サイクルを中止しました（条件が変化しました）",
-      "description": "外部条件が変化したため、ルールが開始済みの検証サイクルを判定なしで中止したときに発火します（ルールが抑制された、無効化された、ハブのマスタースイッチがオフになった、または条件が満たされなくなった場合）。",
+      "name": "Entity Guard: ルールが検証サイクルを中止しました（条件が変化したか、対象またはソースが利用不可になりました）",
+      "description": "外部条件が変化したため、ルールが開始済みの検証サイクルを判定なしで中止したときに発火します（ルールが抑制された、無効化された、ハブのマスタースイッチがオフになった、条件が満たされなくなった、または対象か追従するソースが利用不可になった場合）。",
       "fields": {
         "config_entry_id": {
           "name": "ルール（任意のルールの場合は空欄）",

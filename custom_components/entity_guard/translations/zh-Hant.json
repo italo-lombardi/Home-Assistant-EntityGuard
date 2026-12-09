@@ -174,6 +174,7 @@
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
       "source_in_targets": "來源實體不能同時為目標。",
       "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "follow_target_no_on_off": "動態狀態（跟隨模式）規則會開啟和關閉其目標實體，但所選目標實體中至少有一個無法同時支援開啟和關閉。請移除該實體，或改用固定狀態規則。",
       "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
       "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"
@@ -328,6 +329,7 @@
       "empty_source_entity": "請為目標選擇一個要跟隨的來源實體。",
       "source_in_targets": "來源實體不能同時為目標。",
       "attribute_invalid_for_target": "所選目標實體皆不支援 Entity Guard 可設定的屬性。請改用狀態模式規則。",
+      "follow_target_no_on_off": "動態狀態（跟隨模式）規則會開啟和關閉其目標實體，但所選目標實體中至少有一個無法同時支援開啟和關閉。請移除該實體，或改用固定狀態規則。",
       "stored_attribute_unsupported": "所選目標實體不支援此規則的屬性（{attribute}）。請選擇它們支援的屬性之一。",
       "source_attribute_required": "請選擇要讀取的來源屬性，或將「讀取值來源」設為狀態。",
       "source_has_no_attributes": "來源實體沒有可讀取的屬性。請改為選擇「狀態」。"
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 UUID（即其「規則 ID」感測器的狀態）。"
+    },
+    "summary_name": {
+      "message": "**名稱：** {name}"
+    },
+    "summary_target": {
+      "message": "**目標：** {target}"
+    },
+    "summary_targets": {
+      "message": "**目標：**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**規則：** 當狀態為 {triggers} → 強制 `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**規則：** 動態狀態 — 跟隨 {source}（鏡像）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**規則：** 動態狀態 — 跟隨 {source}（反向）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**規則：** 動態屬性 — `{attribute}` 跟隨 {source}"
+    },
+    "summary_rule_color": {
+      "message": "**規則：** 當 `{attribute}` 與 `{target_value}` 不同 → 強制使其一致"
+    },
+    "summary_rule_clamp": {
+      "message": "**規則：** 當 `{attribute}` {operator} `{threshold}` → 限制為 `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**延遲：** {delay} 秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**延遲：** {delay} 秒（立即）"
+    },
+    "summary_delay_on": {
+      "message": "**延遲（開啟）：** {delay} 秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**延遲（開啟）：** {delay} 秒（立即）"
+    },
+    "summary_delay_off": {
+      "message": "**延遲（關閉）：** {delay} 秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**延遲（關閉）：** {delay} 秒（立即）"
+    },
+    "summary_conditions": {
+      "message": "**條件（須全部符合）：**"
+    },
+    "summary_conditions_none": {
+      "message": "**條件：** 無"
+    },
+    "summary_debounce": {
+      "message": "**去抖動：** {seconds} 秒"
+    },
+    "summary_debounce_off": {
+      "message": "**去抖動：** 已停用"
+    },
+    "summary_loop": {
+      "message": "**迴圈保護：** 每分鐘超過 {rate} 次時自動抑制 {minutes} 分鐘"
+    },
+    "summary_loop_off": {
+      "message": "**迴圈保護：** 已停用"
+    },
+    "summary_safety": {
+      "message": "**安全：** 已確認"
+    },
+    "summary_verify": {
+      "message": "**驗證：** 強制執行後重新檢查；未達成則重試"
+    },
+    "state_hint": {
+      "message": "{entity_id} 目前為：{state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} 目前為：（未知 — 找不到實體）"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "規則偵測到強制執行迴圈",
       "verified": "規則已確認目標達到所需狀態",
       "unreachable": "規則無法使目標達到所需狀態",
-      "cancelled": "規則已放棄一次驗證循環（條件已改變）",
+      "cancelled": "規則已放棄一次驗證循環（條件已改變，或目標或來源實體無法使用）",
       "suppressed": "規則遭手動抑制（服務、卡片或緊急停止）"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard：規則放棄了一次驗證循環（條件已變更）",
-      "description": "當外部條件發生變更，規則放棄已開始的驗證循環且未得出結論時觸發（規則被抑制、被停用、中樞主開關被關閉，或其條件不再滿足）。",
+      "name": "Entity Guard：規則放棄了一次驗證循環（條件已變更，或目標或來源實體無法使用）",
+      "description": "當外部條件發生變更，規則放棄已開始的驗證循環且未得出結論時觸發（規則被抑制、被停用、中樞主開關被關閉、其條件不再滿足，或目標或所跟隨的來源實體無法使用）。",
       "fields": {
         "config_entry_id": {
           "name": "規則（留空表示任意規則）",

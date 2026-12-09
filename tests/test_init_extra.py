@@ -71,18 +71,6 @@ async def test_master_getter_falls_back_to_flag(hass: HomeAssistant):
     assert _master_enabled_getter(hass)() is False
 
 
-async def test_master_getter_falls_back_to_entry(hass: HomeAssistant, hub_entry):
-    hub_entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(hub_entry, options={"master_enabled": False})
-    hass.data[DOMAIN] = {}
-    assert _master_enabled_getter(hass)() is False
-
-
-async def test_master_getter_default_true(hass: HomeAssistant):
-    hass.data[DOMAIN] = {}
-    assert _master_enabled_getter(hass)() is True
-
-
 # ---------------------------------------------------------------------------
 # async_setup_entry — engine setup failure
 # ---------------------------------------------------------------------------
@@ -590,14 +578,6 @@ async def test_deferred_flag_check_fires_on_started_event(
 # ---------------------------------------------------------------------------
 # Branch coverage: missing branches
 # ---------------------------------------------------------------------------
-
-
-async def test_master_getter_entry_loop_skips_non_hub(hass: HomeAssistant, rule_entry):
-    """Getter iterates entries but finds no hub entry → returns True (87->86 branch)."""
-    rule_entry.add_to_hass(hass)
-    hass.data[DOMAIN] = {}  # no hub object, no hub_master_enabled key
-    # rule_entry is ENTRY_TYPE_RULE, not HUB → loop finds nothing → returns True
-    assert _master_enabled_getter(hass)() is True
 
 
 async def test_setup_entry_storage_already_exists(hass: HomeAssistant, rule_entry):

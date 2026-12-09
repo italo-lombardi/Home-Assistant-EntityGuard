@@ -174,6 +174,7 @@
       "empty_source_entity": "Velg en kildeenhet som målet skal følge.",
       "source_in_targets": "Kildeenheten kan ikke også være et mål.",
       "attribute_invalid_for_target": "Ingen av de valgte målenhetene støtter et attributt som Entity Guard kan angi. Bruk en regel i tilstandsmodus i stedet.",
+      "follow_target_no_on_off": "En regel med dynamisk tilstand (følgemodus) slår målenhetene sine på og av, men minst én av de valgte målenhetene kan ikke både slås på og av. Fjern den, eller bruk en regel med fast tilstand i stedet.",
       "stored_attribute_unsupported": "De valgte målenhetene støtter ikke regelens attributt ({attribute}). Velg et av attributtene de støtter.",
       "source_attribute_required": "Velg kildeattributtet som skal leses, eller sett «Les verdi fra» til Tilstand.",
       "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Velg «Tilstand» i stedet."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Velg en kildeenhet som målet skal følge.",
       "source_in_targets": "Kildeenheten kan ikke også være et mål.",
       "attribute_invalid_for_target": "Ingen av de valgte målenhetene støtter et attributt som Entity Guard kan angi. Bruk en regel i tilstandsmodus i stedet.",
+      "follow_target_no_on_off": "En regel med dynamisk tilstand (følgemodus) slår målenhetene sine på og av, men minst én av de valgte målenhetene kan ikke både slås på og av. Fjern den, eller bruk en regel med fast tilstand i stedet.",
       "stored_attribute_unsupported": "De valgte målenhetene støtter ikke regelens attributt ({attribute}). Velg et av attributtene de støtter.",
       "source_attribute_required": "Velg kildeattributtet som skal leses, eller sett «Les verdi fra» til Tilstand.",
       "source_has_no_attributes": "Kildeenheten har ingen attributter å lese. Velg «Tilstand» i stedet."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Flere Entity Guard-regler heter {rule_id}; bruk regelens UUID i stedet (tilstanden til dens Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Navn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Mål:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Mål:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** når tilstanden er {triggers} → tving til `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (speil)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (inverter)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisk attributt — `{attribute}` følger {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** når `{attribute}` avviker fra `{target_value}` → håndhev samsvar"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** når `{attribute}` {operator} `{threshold}` → begrens til `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Forsinkelse:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Forsinkelse:** {delay}s (umiddelbart)"
+    },
+    "summary_delay_on": {
+      "message": "**Forsinkelse (på):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Forsinkelse (på):** {delay}s (umiddelbart)"
+    },
+    "summary_delay_off": {
+      "message": "**Forsinkelse (av):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Forsinkelse (av):** {delay}s (umiddelbart)"
+    },
+    "summary_conditions": {
+      "message": "**Betingelser (alle må være oppfylt):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Betingelser:** ingen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** deaktivert"
+    },
+    "summary_loop": {
+      "message": "**Løkkebeskyttelse:** automatisk undertrykking i {minutes} min over {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Løkkebeskyttelse:** deaktivert"
+    },
+    "summary_safety": {
+      "message": "**Sikkerhet:** bekreftet"
+    },
+    "summary_verify": {
+      "message": "**Verifisering:** sjekk på nytt etter håndheving; prøv igjen hvis ikke nådd"
+    },
+    "state_hint": {
+      "message": "{entity_id} er for øyeblikket: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} er for øyeblikket: (ukjent — enheten ble ikke funnet)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Regel oppdaget en håndhevingsløkke",
       "verified": "Regel bekreftet at et mål nådde ønsket tilstand",
       "unreachable": "Regel klarte ikke å få et mål til ønsket tilstand",
-      "cancelled": "Regel forlot en verifiseringssyklus (betingelse endret seg)",
+      "cancelled": "Regel forlot en verifiseringssyklus (betingelse endret seg, eller mål eller kilde ble frakoblet)",
       "suppressed": "Regel ble undertrykt manuelt (tjeneste, kort eller panikkstopp)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: en regel forlot en verifiseringssyklus (en betingelse endret seg)",
-      "description": "Utløses når en regel forlater en påbegynt verifiseringssyklus uten resultat fordi en ekstern betingelse endret seg (regelen ble undertrykt, deaktivert, hovedbryteren ble slått av, eller betingelsene er ikke lenger oppfylt).",
+      "name": "Entity Guard: en regel forlot en verifiseringssyklus (en betingelse endret seg, eller målet eller kilden ble frakoblet)",
+      "description": "Utløses når en regel forlater en påbegynt verifiseringssyklus uten resultat fordi en ekstern betingelse endret seg (regelen ble undertrykt, deaktivert, hovedbryteren ble slått av, betingelsene er ikke lenger oppfylt, eller målet eller kilden som følges ble frakoblet).",
       "fields": {
         "config_entry_id": {
           "name": "Regel (la stå tom for alle regler)",

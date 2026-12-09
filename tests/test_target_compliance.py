@@ -374,7 +374,8 @@ async def test_dynamic_rgb_on_light_missing_attribute_is_null(
     """Q4: an ON light that publishes no rgb_color (e.g. it is in colour-temp mode)
     can't be judged → null, not a false ⚠. Only the value-is-None guard covers
     this: a colour attribute skips the numeric check, and the trigger decision
-    alone would call the missing colour non-compliant."""
+    holds (not triggered) on a missing target value, which alone would read
+    compliant."""
     await _set(hass, "input_text.colour", "on", rgb_color=[255, 0, 0])
     await _set(hass, "light.strip", "on")  # on, but no rgb_color attribute
     _, status = await _setup_rule(

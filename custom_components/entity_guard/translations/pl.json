@@ -174,6 +174,7 @@
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
       "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
       "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "follow_target_no_on_off": "Reguła dynamicznego stanu (tryb podążania) włącza i wyłącza swoje encje docelowe, ale co najmniej jednej z wybranych encji docelowych nie można zarówno włączyć, jak i wyłączyć. Usuń ją albo zamiast tego użyj reguły stałego stanu.",
       "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
       "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Wybierz encję źródłową, za którą ma podążać encja docelowa.",
       "source_in_targets": "Encja źródłowa nie może być jednocześnie encją docelową.",
       "attribute_invalid_for_target": "Żadna z wybranych encji docelowych nie obsługuje atrybutu, który Entity Guard może ustawić. Zamiast tego użyj reguły w trybie stanu.",
+      "follow_target_no_on_off": "Reguła dynamicznego stanu (tryb podążania) włącza i wyłącza swoje encje docelowe, ale co najmniej jednej z wybranych encji docelowych nie można zarówno włączyć, jak i wyłączyć. Usuń ją albo zamiast tego użyj reguły stałego stanu.",
       "stored_attribute_unsupported": "Wybrane encje docelowe nie obsługują atrybutu reguły ({attribute}). Wybierz jeden z obsługiwanych przez nie atrybutów.",
       "source_attribute_required": "Wybierz atrybut źródłowy do odczytu lub ustaw opcję „Odczytaj wartość z” na Stan.",
       "source_has_no_attributes": "Encja źródłowa nie ma atrybutów do odczytu. Zamiast tego wybierz „Stan”."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Istnieje wiele reguł Entity Guard o nazwie {rule_id}; użyj zamiast tego UUID reguły (stanu jej czujnika „Identyfikator reguły”)."
+    },
+    "summary_name": {
+      "message": "**Nazwa:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cel:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Cele:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Reguła:** gdy stan to {triggers} → wymuś `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Reguła:** dynamiczny stan — podąża za encją: {source} (odzwierciedlanie)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Reguła:** dynamiczny stan — podąża za encją: {source} (odwracanie)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Reguła:** dynamiczny atrybut — `{attribute}` podąża za encją: {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Reguła:** gdy `{attribute}` różni się od `{target_value}` → wymuś zgodność"
+    },
+    "summary_rule_clamp": {
+      "message": "**Reguła:** gdy `{attribute}` {operator} `{threshold}` → ogranicz do `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Opóźnienie:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Opóźnienie:** {delay}s (natychmiast)"
+    },
+    "summary_delay_on": {
+      "message": "**Opóźnienie (włączanie):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Opóźnienie (włączanie):** {delay}s (natychmiast)"
+    },
+    "summary_delay_off": {
+      "message": "**Opóźnienie (wyłączanie):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Opóźnienie (wyłączanie):** {delay}s (natychmiast)"
+    },
+    "summary_conditions": {
+      "message": "**Warunki (wszystkie muszą być spełnione):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Warunki:** brak"
+    },
+    "summary_debounce": {
+      "message": "**Debouncing:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debouncing:** wyłączony"
+    },
+    "summary_loop": {
+      "message": "**Ochrona przed pętlami:** automatyczne wstrzymanie na {minutes} min powyżej {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ochrona przed pętlami:** wyłączona"
+    },
+    "summary_safety": {
+      "message": "**Bezpieczeństwo:** potwierdzone"
+    },
+    "summary_verify": {
+      "message": "**Sprawdzanie:** ponowne sprawdzenie po wymuszeniu; ponowienie, jeśli cel nie został osiągnięty"
+    },
+    "state_hint": {
+      "message": "{entity_id} ma obecnie stan: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} ma obecnie stan: (nieznany — nie znaleziono encji)"
     }
   },
   "services": {
@@ -439,7 +516,7 @@
         "name": "Aktywna"
       },
       "in_cooldown": {
-        "name": "W trakcie odnowienia"
+        "name": "W czasie odnowienia"
       },
       "pending": {
         "name": "Oczekujące"
@@ -466,7 +543,7 @@
           "master_disabled": "Master wyłączony",
           "suppressed": "Wstrzymana",
           "enforcing": "Wymusza",
-          "cooldown": "Odnowienie",
+          "cooldown": "Czas odnowienia",
           "armed": "Uzbrojona",
           "conditional": "Oczekuje na warunki",
           "starting": "Uruchamianie",
@@ -490,10 +567,10 @@
         "name": "Pominięcia łącznie"
       },
       "cooldown_remaining": {
-        "name": "Pozostałe odnowienie"
+        "name": "Pozostały czas odnowienia"
       },
       "cooldown_ends": {
-        "name": "Koniec odnowienia"
+        "name": "Koniec czasu odnowienia"
       },
       "safety_status": {
         "name": "Status bezpieczeństwa",
@@ -542,7 +619,7 @@
     },
     "button": {
       "reset": {
-        "name": "Resetuj odnowienia"
+        "name": "Resetuj czasy odnowienia"
       },
       "test_enforce": {
         "name": "Testuj wymuszenie"
@@ -584,7 +661,7 @@
       "loop_detected": "Reguła wykryła pętlę wymuszania",
       "verified": "Reguła potwierdziła, że cel osiągnął żądany stan",
       "unreachable": "Reguła nie zdołała doprowadzić celu do żądanego stanu",
-      "cancelled": "Reguła porzuciła cykl weryfikacji (zmienił się warunek)",
+      "cancelled": "Reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo encja źródłowa stały się niedostępne)",
       "suppressed": "Reguła została wstrzymana ręcznie (usługa, karta lub zatrzymanie awaryjne)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: reguła porzuciła cykl weryfikacji (zmienił się warunek)",
-      "description": "Wyzwalane, gdy reguła porzuca rozpoczęty cykl weryfikacji bez wyniku, ponieważ zmienił się warunek zewnętrzny (reguła została wstrzymana, wyłączona, przełącznik główny został wyłączony lub jej warunki nie są już spełnione).",
+      "name": "Entity Guard: reguła porzuciła cykl weryfikacji (zmienił się warunek lub cel albo encja źródłowa stały się niedostępne)",
+      "description": "Wyzwalane, gdy reguła porzuca rozpoczęty cykl weryfikacji bez wyniku, ponieważ zmienił się warunek zewnętrzny (reguła została wstrzymana, wyłączona, przełącznik główny został wyłączony, jej warunki nie są już spełnione lub cel albo encja źródłowa stały się niedostępne).",
       "fields": {
         "config_entry_id": {
           "name": "Reguła (pozostaw puste dla dowolnej reguły)",

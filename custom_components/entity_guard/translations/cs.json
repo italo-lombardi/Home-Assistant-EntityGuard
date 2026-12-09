@@ -174,6 +174,7 @@
       "empty_source_entity": "Vyberte zdrojovou entitu, kterou má cíl sledovat.",
       "source_in_targets": "Zdrojová entita nemůže být zároveň cílem.",
       "attribute_invalid_for_target": "Žádná z vybraných cílových entit nepodporuje atribut, který by Entity Guard mohl nastavit. Použijte místo toho pravidlo v režimu stavu.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledování) své cílové entity zapíná i vypíná, ale alespoň jednu z vybraných cílových entit nelze zapnout i vypnout. Odeberte ji, nebo místo toho použijte pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cílové entity nepodporují atribut pravidla ({attribute}). Vyberte jeden z atributů, které podporují.",
       "source_attribute_required": "Vyberte zdrojový atribut ke čtení, nebo nastavte „Číst hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zvolte místo toho „Stav“."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Vyberte zdrojovou entitu, kterou má cíl sledovat.",
       "source_in_targets": "Zdrojová entita nemůže být zároveň cílem.",
       "attribute_invalid_for_target": "Žádná z vybraných cílových entit nepodporuje atribut, který by Entity Guard mohl nastavit. Použijte místo toho pravidlo v režimu stavu.",
+      "follow_target_no_on_off": "Pravidlo dynamického stavu (režim sledování) své cílové entity zapíná i vypíná, ale alespoň jednu z vybraných cílových entit nelze zapnout i vypnout. Odeberte ji, nebo místo toho použijte pravidlo pevného stavu.",
       "stored_attribute_unsupported": "Vybrané cílové entity nepodporují atribut pravidla ({attribute}). Vyberte jeden z atributů, které podporují.",
       "source_attribute_required": "Vyberte zdrojový atribut ke čtení, nebo nastavte „Číst hodnotu z“ na Stav.",
       "source_has_no_attributes": "Zdrojová entita nemá žádné atributy ke čtení. Zvolte místo toho „Stav“."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Více pravidel Entity Guard má název {rule_id}; použijte místo toho UUID pravidla (stav jeho senzoru „ID pravidla“)."
+    },
+    "summary_name": {
+      "message": "**Název:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cílová entita:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Cílové entity:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Pravidlo:** když je stav {triggers} → vynutit `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (zrcadlově)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Pravidlo:** dynamický stav — sleduje {source} (invertovaně)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Pravidlo:** dynamický atribut — `{attribute}` sleduje {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Pravidlo:** když se `{attribute}` liší od `{target_value}` → vynutit shodu"
+    },
+    "summary_rule_clamp": {
+      "message": "**Pravidlo:** když `{attribute}` {operator} `{threshold}` → omezit na `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Prodleva:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Prodleva:** {delay} s (okamžitě)"
+    },
+    "summary_delay_on": {
+      "message": "**Prodleva při zapínání:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Prodleva při zapínání:** {delay} s (okamžitě)"
+    },
+    "summary_delay_off": {
+      "message": "**Prodleva při vypínání:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Prodleva při vypínání:** {delay} s (okamžitě)"
+    },
+    "summary_conditions": {
+      "message": "**Podmínky (musí platit všechny):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Podmínky:** žádné"
+    },
+    "summary_debounce": {
+      "message": "**Potlačení zákmitů:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Potlačení zákmitů:** vypnuto"
+    },
+    "summary_loop": {
+      "message": "**Ochrana proti smyčkám:** automatické potlačení na {minutes} min nad {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ochrana proti smyčkám:** vypnuta"
+    },
+    "summary_safety": {
+      "message": "**Bezpečnost:** potvrzena"
+    },
+    "summary_verify": {
+      "message": "**Ověření:** po vynucení znovu zkontrolovat; opakovat, pokud nebylo dosaženo"
+    },
+    "state_hint": {
+      "message": "{entity_id} je aktuálně: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} je aktuálně: (neznámý — entita nenalezena)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Pravidlo zjistilo smyčku vynucení",
       "verified": "Pravidlo ověřilo, že cíl dosáhl požadovaného stavu",
       "unreachable": "Pravidlo nedokázalo přimět cíl dosáhnout požadovaného stavu",
-      "cancelled": "Pravidlo přerušilo ověřovací cyklus (změnila se podmínka)",
+      "cancelled": "Pravidlo přerušilo ověřovací cyklus (změnila se podmínka nebo jsou cíl či zdroj nedostupné)",
       "suppressed": "Pravidlo bylo ručně potlačeno (služba, karta nebo nouzové zastavení)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: pravidlo přerušilo ověřovací cyklus (změnila se podmínka)",
-      "description": "Spustí se, když pravidlo přeruší zahájený ověřovací cyklus bez výsledku, protože se změnila vnější podmínka (pravidlo bylo potlačeno, zakázáno, hlavní přepínač byl vypnut nebo jeho podmínky již nejsou splněny).",
+      "name": "Entity Guard: pravidlo přerušilo ověřovací cyklus (změnila se podmínka nebo jsou cíl či zdroj nedostupné)",
+      "description": "Spustí se, když pravidlo přeruší zahájený ověřovací cyklus bez výsledku, protože se změnila vnější podmínka (pravidlo bylo potlačeno, zakázáno, hlavní přepínač byl vypnut, jeho podmínky již nejsou splněny nebo cíl či zdrojová entita přestaly být dostupné).",
       "fields": {
         "config_entry_id": {
           "name": "Pravidlo (ponechte prázdné pro libovolné pravidlo)",

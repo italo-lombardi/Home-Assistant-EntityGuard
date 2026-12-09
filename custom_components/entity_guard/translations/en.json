@@ -174,6 +174,7 @@
       "empty_source_entity": "Pick a source entity for the target to follow.",
       "source_in_targets": "The source entity cannot also be a target.",
       "attribute_invalid_for_target": "None of the selected targets supports an attribute Entity Guard can set. Use a state rule instead.",
+      "follow_target_no_on_off": "A Dynamic state (Follow mode) rule turns its targets on and off, but at least one selected target can't be turned both on and off. Remove it, or use a Fixed state rule instead.",
       "stored_attribute_unsupported": "The selected targets don't support the rule's attribute ({attribute}). Pick one of the attributes they support.",
       "source_attribute_required": "Choose the source attribute to read, or set 'Read value from' to State.",
       "source_has_no_attributes": "The source entity has no attributes to read. Choose \"State\" instead."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Pick a source entity for the target to follow.",
       "source_in_targets": "The source entity cannot also be a target.",
       "attribute_invalid_for_target": "None of the selected targets supports an attribute Entity Guard can set. Use a state rule instead.",
+      "follow_target_no_on_off": "A Dynamic state (Follow mode) rule turns its targets on and off, but at least one selected target can't be turned both on and off. Remove it, or use a Fixed state rule instead.",
       "stored_attribute_unsupported": "The selected targets don't support the rule's attribute ({attribute}). Pick one of the attributes they support.",
       "source_attribute_required": "Choose the source attribute to read, or set 'Read value from' to State.",
       "source_has_no_attributes": "The source entity has no attributes to read. Choose \"State\" instead."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Multiple Entity Guard rules are named {rule_id}; use the rule's UUID instead (the state of its Rule ID sensor)."
+    },
+    "summary_name": {
+      "message": "**Name:** {name}"
+    },
+    "summary_target": {
+      "message": "**Target:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Targets:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Rule:** when state is {triggers} → force `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Rule:** dynamic state — follows {source} (mirror)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Rule:** dynamic state — follows {source} (invert)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Rule:** dynamic attribute — `{attribute}` follows {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Rule:** when `{attribute}` differs from `{target_value}` → enforce match"
+    },
+    "summary_rule_clamp": {
+      "message": "**Rule:** when `{attribute}` {operator} `{threshold}` → clamp to `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Delay:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Delay:** {delay}s (immediate)"
+    },
+    "summary_delay_on": {
+      "message": "**Delay (on):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Delay (on):** {delay}s (immediate)"
+    },
+    "summary_delay_off": {
+      "message": "**Delay (off):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Delay (off):** {delay}s (immediate)"
+    },
+    "summary_conditions": {
+      "message": "**Conditions (all must match):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Conditions:** none"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** disabled"
+    },
+    "summary_loop": {
+      "message": "**Loop protection:** auto-suppress for {minutes} min above {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Loop protection:** disabled"
+    },
+    "summary_safety": {
+      "message": "**Safety:** acknowledged"
+    },
+    "summary_verify": {
+      "message": "**Verify:** re-check after enforcing; retry if not reached"
+    },
+    "state_hint": {
+      "message": "{entity_id} is currently: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} is currently: (unknown — entity not found)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Rule detected an enforcement loop",
       "verified": "Rule verified a target reached the desired state",
       "unreachable": "Rule could not make a target reach the desired state",
-      "cancelled": "Rule abandoned a verify cycle (condition changed)",
+      "cancelled": "Rule abandoned a verify cycle (condition changed, or target or source offline)",
       "suppressed": "Rule suppressed manually (service, card or panic stop)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: a rule abandoned a verify cycle (a condition changed)",
-      "description": "Fires when a rule abandons an armed verify cycle with no verdict because an external condition changed (the rule was suppressed, disabled, the hub master switched off, or its conditions lapsed).",
+      "name": "Entity Guard: a rule abandoned a verify cycle (condition changed, or target or source offline)",
+      "description": "Fires when a rule abandons an armed verify cycle with no verdict because an external condition changed (the rule was suppressed, disabled, the hub master switched off, its conditions lapsed, or the target or follow source went offline).",
       "fields": {
         "config_entry_id": {
           "name": "Rule (leave empty for any rule)",

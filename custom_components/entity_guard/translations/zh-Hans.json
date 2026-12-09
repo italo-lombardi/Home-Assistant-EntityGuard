@@ -174,6 +174,7 @@
       "empty_source_entity": "请为目标实体选择一个要跟随的源实体。",
       "source_in_targets": "源实体不能同时是目标实体。",
       "attribute_invalid_for_target": "所选目标实体均不支持 Entity Guard 可设置的属性。请改用状态模式规则。",
+      "follow_target_no_on_off": "动态状态（跟随模式）规则会打开和关闭其目标实体，但所选目标实体中至少有一个无法同时支持打开和关闭。请移除该实体，或改用固定状态规则。",
       "stored_attribute_unsupported": "所选目标实体不支持该规则的属性（{attribute}）。请选择它们支持的属性之一。",
       "source_attribute_required": "请选择要读取的源属性，或将“读取值来源”设为状态。",
       "source_has_no_attributes": "源实体没有可读取的属性。请改为选择“状态”。"
@@ -328,6 +329,7 @@
       "empty_source_entity": "请为目标实体选择一个要跟随的源实体。",
       "source_in_targets": "源实体不能同时是目标实体。",
       "attribute_invalid_for_target": "所选目标实体均不支持 Entity Guard 可设置的属性。请改用状态模式规则。",
+      "follow_target_no_on_off": "动态状态（跟随模式）规则会打开和关闭其目标实体，但所选目标实体中至少有一个无法同时支持打开和关闭。请移除该实体，或改用固定状态规则。",
       "stored_attribute_unsupported": "所选目标实体不支持该规则的属性（{attribute}）。请选择它们支持的属性之一。",
       "source_attribute_required": "请选择要读取的源属性，或将“读取值来源”设为状态。",
       "source_has_no_attributes": "源实体没有可读取的属性。请改为选择“状态”。"
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "存在多个名为 {rule_id} 的 Entity Guard 规则；请改用该规则的 UUID（即其“规则 ID”传感器的状态）。"
+    },
+    "summary_name": {
+      "message": "**名称：** {name}"
+    },
+    "summary_target": {
+      "message": "**目标：** {target}"
+    },
+    "summary_targets": {
+      "message": "**目标：**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**规则：** 当状态为 {triggers} → 强制 `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**规则：** 动态状态 — 跟随 {source}（镜像）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**规则：** 动态状态 — 跟随 {source}（反转）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**规则：** 动态属性 — `{attribute}` 跟随 {source}"
+    },
+    "summary_rule_color": {
+      "message": "**规则：** 当 `{attribute}` 与 `{target_value}` 不同 → 强制执行匹配"
+    },
+    "summary_rule_clamp": {
+      "message": "**规则：** 当 `{attribute}` {operator} `{threshold}` → 限制为 `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**延迟：** {delay} 秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**延迟：** {delay} 秒（立即）"
+    },
+    "summary_delay_on": {
+      "message": "**延迟（开启）：** {delay} 秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**延迟（开启）：** {delay} 秒（立即）"
+    },
+    "summary_delay_off": {
+      "message": "**延迟（关闭）：** {delay} 秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**延迟（关闭）：** {delay} 秒（立即）"
+    },
+    "summary_conditions": {
+      "message": "**条件（须全部满足）：**"
+    },
+    "summary_conditions_none": {
+      "message": "**条件：** 无"
+    },
+    "summary_debounce": {
+      "message": "**防抖：** {seconds} 秒"
+    },
+    "summary_debounce_off": {
+      "message": "**防抖：** 已禁用"
+    },
+    "summary_loop": {
+      "message": "**循环保护：** 每分钟超过 {rate} 次时自动抑制 {minutes} 分钟"
+    },
+    "summary_loop_off": {
+      "message": "**循环保护：** 已禁用"
+    },
+    "summary_safety": {
+      "message": "**安全：** 已确认"
+    },
+    "summary_verify": {
+      "message": "**验证：** 强制执行后重新检查；未达到则重试"
+    },
+    "state_hint": {
+      "message": "{entity_id} 当前为：{state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} 当前为：（未知 — 未找到实体）"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "规则检测到强制执行循环",
       "verified": "规则已确认目标达到期望状态",
       "unreachable": "规则无法使目标达到期望状态",
-      "cancelled": "规则因外部条件变化而放弃了一次验证检查",
+      "cancelled": "规则因外部条件变化，或目标或源实体不可用，而放弃了一次验证检查",
       "suppressed": "规则被手动抑制（服务、卡片或紧急停止）"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard：规则放弃了一次验证检查（条件已变化）",
-      "description": "当外部条件发生变化，规则放弃已开始的验证检查且未得出结论时触发（规则被抑制、被禁用、中枢主开关被关闭，或其条件不再满足）。",
+      "name": "Entity Guard：规则放弃了一次验证检查（条件已变化，或目标或源实体不可用）",
+      "description": "当外部条件发生变化，规则放弃已开始的验证检查且未得出结论时触发（规则被抑制、被禁用、中枢主开关被关闭、其条件不再满足，或目标或所跟随的源实体不可用）。",
       "fields": {
         "config_entry_id": {
           "name": "规则（留空表示任意规则）",

@@ -15,10 +15,12 @@ Source of truth: `custom_components/entity_guard/rule_engine.py`. Event names:
 A rule watches its target entities and drives them to a desired state when they
 drift. The desired state comes from the rule's **mode**:
 
-- **static** — hold a fixed state (e.g. "this switch must stay `on`").
-- **follow** — mirror a source entity's state/attribute onto the target.
+- **Fixed state** (`fixed_state`) — hold a state you pick (e.g. "this switch must stay `on`").
+- **Fixed attribute** (`fixed_attribute`) — clamp a numeric attribute or match a color you pick.
+- **Dynamic state (Follow mode)** (`dynamic_state`) — the target's on/off follows a source entity, mirrored or inverted.
+- **Dynamic attribute (Follow mode)** (`dynamic_attribute`) — a target attribute follows a value read live from a source entity (its state or one of its attributes).
 
-Attribute rules (static or follow) only accept attributes a target's domain can set: light → brightness / rgb_color / color_temp_kelvin, media_player → volume_level, climate → temperature, fan → percentage. Other target domains are state-only.
+Attribute rules (fixed or dynamic) only accept attributes a target's domain can set: light → brightness / rgb_color / color_temp_kelvin, media_player → volume_level, climate / water_heater → temperature, fan → percentage. Other target domains are state-only.
 
 When the target drifts from desired, the rule **enforces** (sends the matching
 service call). Everything below is what happens around that single act.
@@ -44,16 +46,16 @@ fires **only when verify is enabled on the rule**.
 | **skipped** · `source_is_target` | target entity is also the source — never enforce the source onto itself | Follow rule where the picked target is the same entity as the source. | `entity_guard_skipped` (`source_is_target`). No write. |
 | **skipped** · `light_unavailable` | color rule only — target light is `unavailable`/`unknown`, so its color can't be set; a fixed-state rule hitting an unavailable target doesn't use this reason, it's one of the silent not-triggered cases that fire nothing | Color rule holds a bulb at red; the bulb drops to `unavailable`. | `entity_guard_skipped` (`light_unavailable`). No write. |
 | **skipped** · `light_off` | any attribute rule (fixed or Follow, numeric or color) — target light is off; the rule waits for the light to be on instead of turning it on. A **Test enforce** press does not skip: it sends the command and switches the light on. | Color rule holds a bulb at red; the bulb is switched off. | `entity_guard_skipped` (`light_off`). No write. |
-| **skipped** · `target_off` | any attribute rule (fixed or Follow) on a fan, media player or climate — the target is off (fan not `on`, media player `off` / `standby`, climate `off`); the rule waits for it to be on instead of turning it on. A **Test enforce** press does not skip: it sends the command (a fan switches on; a climate or media player gets the value but may stay off). | Fan speed rule holds a fan at 50 %; the fan is switched off. | `entity_guard_skipped` (`target_off`). No write. |
+| **skipped** · `target_off` | any attribute rule (fixed or Follow) on a fan, media player, climate or water heater — the target is off (fan not `on`, media player `off` / `standby`, climate or water heater `off`); the rule waits for it to be on instead of turning it on. A **Test enforce** press does not skip: it sends the command (a fan switches on; a climate, water heater or media player gets the value but may stay off). | Fan speed rule holds a fan at 50 %; the fan is switched off. | `entity_guard_skipped` (`target_off`). No write. |
 | **skipped** · `attribute_unavailable` | color rule with a fixed target only — the target light is on but its color attribute (`rgb_color` / `color_temp_kelvin`) is missing or unreadable, so it can't be compared | Color rule holds a bulb at 2700 K; the bulb is on in a mode that reports no `color_temp_kelvin`. | `entity_guard_skipped` (`attribute_unavailable`). No write. |
 | **skipped** · `source_offline` | follow (dynamic_state) rule only. At enforce time the engine re-reads the source and finds it offline/unknown, so it can't tell what on/off to copy — skips instead of guessing. No service call sent. | Follow-state rule; the source sensor goes `unavailable` between trigger and enforce. | `entity_guard_skipped` (`source_offline`). No write. |
 | **skipped** · `source_value_unavailable` | follow (dynamic_attribute) rule only. Twin of `source_offline` but for an attribute mirror: at enforce time the engine re-reads the source value and gets nothing — either the source is offline, or the specific attribute it copies is missing. Won't write an empty value — skips. No service call sent. | Follow-brightness rule; the source's `brightness` attribute is missing at enforce. | `entity_guard_skipped` (`source_value_unavailable`). No write. |
-| **skipped** · `no_service_mapping` | the engine couldn't find which Home Assistant service to call for this target and desired state. Two shapes: the target's **domain** has no mapping at all (Entity Guard can't drive it), or the domain IS mapped but this specific **state** has none — a non-on/off state with no recipe, or a mode state the device won't accept (e.g. `climate` → `banana`). No service call sent. | Rule targets a domain Entity Guard has no recipe for; or a `climate` rule asks for an hvac mode the device doesn't list. | `entity_guard_skipped` (`no_service_mapping`). No write. Raises a repair issue — a domain card when the whole domain is unsupported, a state card when only the state is. The card clears whenever the rule is edited or deleted, unless another rule still raises it; a rule that is still unsupported raises it again on its next enforce. |
+| **skipped** · `no_service_mapping` | the engine couldn't find which Home Assistant service to call for this target and desired state. Two shapes: the target's **domain** has no mapping at all (Entity Guard can't drive it), or the domain IS mapped but this specific **state** has none — a non-on/off state with no recipe, or a mode state the device won't accept (e.g. `climate` → `banana`). An attribute rule also lands here when its target is outside the attribute's domain (a fan in a brightness rule, a legacy `group.*`); a `water_heater` in a temperature rule is driven with `water_heater.set_temperature`. No service call sent. | Rule targets a domain Entity Guard has no recipe for; or a `climate` rule asks for an hvac mode the device doesn't list. | `entity_guard_skipped` (`no_service_mapping`). No write. Raises a repair issue — a domain card when the whole domain is unsupported, a state card when only the state is. The card clears whenever the rule is edited or deleted, unless another rule still raises it; a rule that is still unsupported raises it again on its next enforce. A domain card is raised only when the domain has no mapping at all (e.g. a legacy `group.*` in an attribute rule): an attribute rule aimed at a domain Entity Guard does map (a fan in a brightness rule) only skips. |
 | **skipped** · `member_unavailable` | the target is a group, and the group as a whole already reached the desired state, but one dead member in it raised an error when commanded. Entity Guard treats that as a harmless skip (the group is correct) instead of a failure — it does not climb toward the red error banner. The dead members (capped, with a "+N more" tail past three) ride the event payload and show on the rule's status card. | Light group commanded off; one bulb is offline and raises, but the group already reads off. | `entity_guard_skipped` (`member_unavailable`, `members`). No error climb. |
 | **skipped** · `service_call_failed` | the command was sent but the service raised an error or timed out. Unlike the others, this is a genuine failure: it carries the error, counts toward the error threshold, and enough in a row turns the rule's card red. Recorded with outcome "failed" — so is `unreachable_after_retries` below; every other reason records "skipped". Neither of the two counts toward the skip counters. | Switch rule enforces on; the integration throws on the `turn_on` call. | `entity_guard_skipped` (`service_call_failed`, `error`). Outcome "failed"; climbs toward red banner. |
 | **skipped** · `unreachable_after_retries` | verify only. The target was re-commanded up to `VERIFY_MAX_ATTEMPTS` (2) correctives and never reached the desired state, with no error raised — silent non-compliance (a device that acknowledges the command but doesn't move). Fires alongside the `unreachable` event, and is throttled to once per dead-device streak so it doesn't flood. | Dead bulb commanded on, then re-commanded 2× (VERIFY_MAX_ATTEMPTS), still off. | `entity_guard_skipped` (`unreachable_after_retries`). Also fires `unreachable`. Outcome "failed"; not counted in the skip counters. |
-| **loop_detected** · `rate_limit` | Counted enforces in a 60s window exceed `max_enforcements_per_minute` → rule self-suppresses. Counted = real triggers + self-heal re-enters; the verify cycle's own correctives and manual Force presses are not counted (a Force still adds to the Enforcements counters). | Light flaps 11×/min, limit 10. | Fires `entity_guard_loop_detected`; payload `cause="rate_limit"`, plus `suppressed_until` and `limit` (the `max_enforcements_per_minute` it breached). Rule auto-suppressed 15 min. Also raises a persistent notification "Entity Guard loop detected" (one per rule, replaced on a repeat trip, stays until dismissed). |
-| **loop_detected** · `unreachable_loop` | Dead-device kill-switch (**verify only**): a verify target never reached desired after `CONSECUTIVE_EXHAUSTION_LIMIT` (5) self-heal cycles. Backstop for when the rate limit is high or off — a low `max_enforcements_per_minute` trips `rate_limit` first (whichever threshold is lower wins). | Verify rule on a dead bulb exhausts 5 full self-heal cycles. | Fires `entity_guard_loop_detected`; payload `cause="unreachable_loop"`, plus `suppressed_until` and `limit`. Note `limit` is still `max_enforcements_per_minute`, not what tripped this path (the 5-cycle `CONSECUTIVE_EXHAUSTION_LIMIT`). Rule auto-suppressed 15 min. Also raises a persistent notification "Entity Guard loop detected" (one per rule, replaced on a repeat trip, stays until dismissed). |
+| **loop_detected** · `rate_limit` | Counted enforces in a 60s window exceed `max_enforcements_per_minute` → rule self-suppresses. Counted = real triggers + self-heal re-enters; the verify cycle's own correctives and manual Force presses are not counted (a Force still adds to the Enforcements counters). | Light flaps 11×/min, limit 10. | Fires `entity_guard_loop_detected`; payload `cause="rate_limit"`, plus `suppressed_until` and `limit` (the `max_enforcements_per_minute` it breached). Rule auto-suppressed 15 min. Also raises a persistent notification "Entity Guard loop detected" (one per rule, replaced on a repeat trip, stays until dismissed or Home Assistant restarts). |
+| **loop_detected** · `unreachable_loop` | Dead-device kill-switch (**verify only**): a verify target never reached desired after `CONSECUTIVE_EXHAUSTION_LIMIT` (5) self-heal cycles. Backstop for when the rate limit is high or off — a low `max_enforcements_per_minute` trips `rate_limit` first (whichever threshold is lower wins). | Verify rule on a dead bulb exhausts 5 full self-heal cycles. | Fires `entity_guard_loop_detected`; payload `cause="unreachable_loop"`, plus `suppressed_until` and `limit`. Note `limit` is still `max_enforcements_per_minute`, not what tripped this path (the 5-cycle `CONSECUTIVE_EXHAUSTION_LIMIT`). Rule auto-suppressed 15 min. Also raises a persistent notification "Entity Guard loop detected" (one per rule, replaced on a repeat trip, stays until dismissed or Home Assistant restarts). |
 | **suppressed** | Manual pause: `entity_guard.suppress` (service or the card's Suppress button), duration 1–1440 min (max 24h); also fired once per rule by `entity_guard.panic_stop` (60 min, §12). Automatic suppression never fires this — it fires `loop_detected`. For longer, disable the rule's switch (indefinite, no auto-resume). | `suppress` for 480 min (8h) overnight. | Fires `entity_guard_suppressed`; payload `suppressed_until` + `user_id`. Rule paused (all targets, pending enforces cancelled) until then. |
 | **verified** | Verify-on + target re-read **reached desired**. State-based (doesn't care who moved it). One pulse at confirm. `attempts` = commands this cycle sent: 1 = the original command only, N+1 = after N correctives. It is a true count even for a chatty device (attribute updates reset the internal retry budget, §8, but never this count). A corrective whose own acknowledgement reaches desired confirms immediately (no extra ~5 s wait). | Force switch off → engine enforces on → re-read sees on. | `entity_guard_enforced_verified` (attempts). Confirmed success. |
 | **unreachable** | Verify-on + target **never reached desired** after `VERIFY_MAX_ATTEMPTS` (2) correctives, service call did NOT raise (silent non-compliance). Fires on the first failure, then stays quiet until the target reports any state event (§8), so repeated failures don't spam the event. | Dead bulb commanded on, re-commanded 2×, still off. | `entity_guard_enforced_unreachable` (reason `unreachable_after_retries`, `attempts` = commands sent, normally 3). Also fires `skipped` (`unreachable_after_retries`). |
@@ -61,6 +63,8 @@ fires **only when verify is enabled on the rule**.
 
 > **Gate automations on `verified`, not `enforced`.** Under verify, `enforced`
 > is provisional — the command was sent but not yet confirmed landed.
+
+> **Groups.** A group target (for example a light group) is judged on the group's own state, which follows the group's own definition: an any-on group reads on when one member is on, an all-on group only when every member is. Entity Guard does not override it. A write to a group is sent to the group, so it reaches every member, including members that were off.
 
 ---
 
@@ -113,6 +117,15 @@ verdict instead of dropping `cancelled(flags_unmet)`. Shown below as
 
 Same outcome (`VERIFIED`); the only difference is whether `verifying` is
 visible — it parks **only** when a target doesn't confirm in-tick.
+**Turning verify on or off reloads the rule.** You change it in the rule's
+options or with its **Verify enforcement worked** switch
+(`switch.<rule>_verify_enforcement_worked`, state-mode rules only). Either way
+the rule reloads, which restarts its startup grace (§10). Turning verify back
+**on** after it was turned off causes one extra reload about 30 s later: Home
+Assistant schedules it because Entity Guard re-enables the rule's three
+`recently_enforced_*` verify sensors, which were disabled when verify went off.
+That reload restarts the grace again, so the rule does not act until the second
+grace ends.
 
 ---
 
@@ -204,7 +217,10 @@ Suppression **outlives disable and master-off.** Turning the rule's switch or
 the hub master off and back on does not clear it: a rule re-enabled inside its
 window comes back `suppressed` and stays paused until the window ends. To lift
 it early use `entity_guard.unsuppress` or the rule's **Clear suppression**
-button. The window is stored with the rule and survives a restart.
+button. Lifting it fires no `entity_guard_*` event. If the rule is enabled, the
+master switch is on and startup grace is over, every target is re-checked right
+away, the same as when the window ends on its own. The window is stored with the
+rule and survives a restart.
 
 ---
 
@@ -300,7 +316,8 @@ at 5 as designed.
 > word `on`: a `climate` target counts as on in `heat`/`cool`/`auto`/`heat_cool`/
 > `fan_only`/`dry`, a `water_heater` in `eco`/`electric`/`gas`/`heat_pump`/
 > `high_demand`/`performance`, a `vacuum` in `cleaning`, a `cover` in `open`, a `lawn_mower` in
-> `mowing`. Transient/error states (e.g. `returning`, `opening`/`closing`,
+> `mowing`, a `media_player` in `on`/`playing`/`paused`/`idle`/`buffering` (only
+> `off`/`standby` are off). Transient/error states (e.g. `returning`, `opening`/`closing`,
 > `error`) are not "on". A jammed `lock` and a `vacuum`/`lawn_mower` in `error` are
 > not "off" either: they are never at desired in any direction (see below). Binary and pinned domains — including `lock` (`unlocked`
 > = on, `locked` = off) — keep the flat on/off vocabulary. This is what stops a
@@ -330,6 +347,13 @@ at 5 as designed.
 > Event `target` stays `follow:<source>:on|off`. Lock, cover and valve targets
 > (climate targets too) require the safety acknowledgement when the rule is created, or when a target
 > from a safety domain the rule has not been acknowledged for is added.
+>
+> A Dynamic state rule also needs targets that can be turned both on and off: a
+> `climate` needs turn-on and turn-off support, a `water_heater` on/off support.
+> Creating the rule, or editing its target entities, rejects a target list in
+> which any target can't (the form shows the error). Saved rules are unchanged,
+> and a target that is unavailable or has no state yet is accepted.
+>
 > A **`jammed` lock, or a `vacuum`/`lawn_mower` in `error`, is never compliant** in
 > either direction: the rule enforces it (lock re-sends lock/unlock, the robot
 > re-sends its dock/start service), and with verify on it runs its correctives and
@@ -351,8 +375,8 @@ at 5 as designed.
 > one of the rule's trigger states. Re-sending the command to a jammed or errored
 > target is intended, and bounded by the verify retries, the rate limit and loop
 > protection (15-min auto-suppression).
-> Any other state outside the "on" set counts as "off", so with desired "off" a
-> `stopped` cover or an `idle`/`paused` vacuum reads compliant. A target still
+> Any other state outside the "on" set counts as "off", so with desired "off" an
+> `idle`/`paused` vacuum reads compliant. A target still
 > moving (`opening`/`closing`, `locking`/`unlocking`, `returning`) toward the
 > desired state is not re-commanded while it moves, verify on or off, up to its
 > transit cap. A target moving away from the desired state, or stuck past the
@@ -365,11 +389,17 @@ at 5 as designed.
 
 ## 10. Debounce cooldown and sticky ERROR
 
-**Debounce is a post-enforcement lockout.** With debounce enabled, each successful (non-corrective) enforcement starts a per-target cooldown of `debounce_seconds`. A drift inside the cooldown is not acted on, and status stays `cooldown` unless a higher-priority status applies (`disabled`, `master_disabled`, `error`, `suppressed`, `pending`, `verifying` or `conditional`). When the cooldown ends, Entity Guard re-checks that target once and enforces if it is still wrong. The re-check obeys every normal gate: nothing happens if the rule is disabled, the master switch is off, the rule is suppressed, its conditions are unmet, or startup grace is still running. Only current targets are re-checked. The cooldown-end timer is re-armed after a restart or reload (when startup grace ends), on re-enable and on master-ON, so a restored cooldown ends on time. (A suppression does not stop the timer, and every target is re-checked when the suppression ends.) A target that keeps drifting is therefore re-enforced at most once per debounce window. With verify on, a target whose verify cycle is still open when its cooldown ends is not re-checked; that cycle's own deadline judges it, so the reported attempts stay accurate.
+**Debounce is a post-enforcement lockout.** With debounce enabled, each successful (non-corrective) enforcement starts a per-target cooldown of `debounce_seconds`. A drift inside the cooldown is not acted on, and status stays `cooldown` unless a higher-priority status applies (`disabled`, `master_disabled`, `error`, `suppressed`, `pending`, `verifying` or `conditional`). When the cooldown ends (or you press **Reset cooldowns**, which ends it early), Entity Guard re-checks that target once and enforces if it is still wrong. The re-check obeys every normal gate: nothing happens if the rule is disabled, the master switch is off, the rule is suppressed, its conditions are unmet, or startup grace is still running. Only current targets are re-checked. The cooldown-end timer is re-armed after a restart or reload (when startup grace ends), on re-enable and on master-ON, so a restored cooldown ends on time. (A suppression does not stop the timer, and every target is re-checked when the suppression ends.) A target that keeps drifting is therefore re-enforced at most once per debounce window. With verify on, a target whose verify cycle is still open when its cooldown ends is not re-checked; that cycle's own deadline judges it, so the reported attempts stay accurate.
 
 **ERROR is sticky.** After `ERROR_THRESHOLD` (3) consecutive failed service calls (the call raised, or timed out after 30 s) the rule shows `error` and keeps it through every repaint: skips (`source_offline`, `source_value_unavailable`, color skips, `no_service_mapping`, `member_unavailable`), condition and source changes, cooldown hits, pending delays, manual suppression and loop-protection suppression. It also survives turning the rule or the hub master switch off and on, and a Home Assistant restart or rule reload: while the rule or the master is off the status shows `disabled` / `master_disabled`, and `error` returns when it is switched back on. A target that becomes compliant on its own or by hand does **not** clear it, because that is not an Entity Guard success. It clears after **one** successful Entity Guard enforcement, or via the **Clear history (counters)** button / `entity_guard.clear_history`. Three new consecutive failures after that bring it back.
 
+**Reset cooldowns and Clear history.** Neither touches suppression: an active window keeps running and still ends on time.
+- **Reset cooldowns** ends every cooldown of the rule now, re-checks those targets once like a cooldown that ends on its own, and switches off the `recently_enforced*` pulses. It keeps the counters, the rate-limit window and an `error` status.
+- **Clear history (counters)** / `entity_guard.clear_history` resets the enforcement and skip counters (today and total), last enforced, the cooldowns, the rate-limit window and the `recently_enforced*` pulses, and clears an `error` status. It keeps the self-heal streak (§9).
+
 **Startup grace is dormant.** For the startup grace window (60 s by default; the rule shows `starting`) the rule ignores every event: condition, target and source changes, including an entity that is both a condition and a target. Status stays `starting` and nothing is enforced; condition changes still refresh the card's condition rows. When grace ends, every target is checked once against the current conditions.
+
+> **Grace length override.** The `EG_STARTUP_GRACE_SECONDS` environment variable on the Home Assistant process sets the grace length in whole seconds. It is read once, when Home Assistant first loads Entity Guard, so a change needs a Home Assistant restart. A value that is not a whole number falls back to 60. The variable is meant for test and smoke runs; leave it unset in normal use.
 
 ---
 
@@ -378,11 +408,13 @@ at 5 as designed.
 The rule status sensor has an attribute `target_compliance: {entity_id: true | false | null}`. Each value is computed with the engine's own trigger decision.
 - `true`: the target is online and the rule would not enforce it.
 - `false`: the rule would enforce it. A jammed lock, or a vacuum / lawn mower in `error`, is always `false` (fixed and follow rules): it is at the desired state in neither direction.
-- `null`: not judged. The target is unavailable, unknown or missing; a follow rule's source is offline or missing its value; an attribute rule (fixed or follow, numeric or color) targets a device that is off (a light or fan not `on`, a media player `off` or `standby`, a climate `off`); the target's attribute is missing, even on a light that is on (any attribute mode), or is non-numeric for a numeric attribute; the target is still moving — in a transit state such as `opening`, `unlocking` or `returning` (§4) that it entered less than its transit cap ago (120 s; 600 s for vacuum and lawn_mower), unless that state is the rule's own fixed target state; past the cap the target is judged normally (a stuck Follow target reads `false` in either direction until it lands, because the rule re-commands it once per transit episode and direction); or the decision skipped the target.
+- `null`: not judged. The target is unavailable, unknown or missing; a follow rule's source is offline or missing its value; an attribute rule (fixed or follow, numeric or color) targets a device that is off (a light or fan not `on`, a media player `off` or `standby`, a climate or water heater `off`); the target's attribute is missing, even on a light that is on (any attribute mode), or is non-numeric for a numeric attribute; the target is still moving — in a transit state such as `opening`, `unlocking` or `returning` (§4) that it entered less than its transit cap ago (120 s; 600 s for vacuum and lawn_mower), unless that state is the rule's own fixed target state; past the cap the target is judged normally (a stuck Follow target reads `false` in either direction until it lands, because the rule re-commands it once per transit episode and direction); or the decision skipped the target.
 
 Conditions, suppression, and enabled/master state are not part of the verdict; the rule's status reports those. Enforcement is unchanged by a `null` verdict. The map is recomputed on every target, source and condition state change. A sensor update is pushed for it only when the map actually changes. The attribute is excluded from the recorder.
 
 Follow (dynamic_state) rules also publish `follow_desired_state: {entity_id: state}`: the state each target should be in, in the target domain's own words (lock `unlocked`/`locked`, cover and valve `open`/`closed`, vacuum `cleaning`/`docked`, lawn_mower `mowing`/`docked`, everything else `on`/`off`). It is `null` when the source is offline or the rule is not a follow rule, and it is excluded from the recorder.
+
+`entity_guard.list_rules` returns a short summary of every rule in one call. It takes no fields and only returns a response (`{"rules": [...]}`), one entry per rule: `rule_id`, `name`, `target_entities`, `mode` (`fixed_state`, `fixed_attribute`, `dynamic_state` or `dynamic_attribute`), `status` (the same value as the status sensor), `enabled` and `suppressed_until` (ISO time, or `null`). It does not include `target_compliance` or `follow_desired_state`; read those from the status sensor.
 
 ---
 
@@ -395,7 +427,8 @@ Follow (dynamic_state) rules also publish `follow_desired_state: {entity_id: sta
    off. Pending (delayed) enforcements are cancelled.
 2. **Clears all cooldowns** — like the **Reset cooldowns** button. This also
    switches off the rule's `recently_enforced*` pulses. It does not clear an
-   `error` status.
+   `error` status. Reset cooldowns normally re-checks the targets (§10); here the
+   rule is already disabled (step 1), so that re-check sends nothing.
 3. **Suppresses the rule for 60 minutes** — the same as `entity_guard.suppress`
    with `duration_minutes: 60`.
 
@@ -428,6 +461,14 @@ window are stored with each rule; the master switch state is stored on the hub.
 The 60-minute window is wall-clock: it ends 60 minutes after the stop, even if
 the rule stays disabled or Home Assistant restarts in between.
 
+**Without a hub entry, master-off is not stored.** The master switch lives on
+the hub entry. Entity Guard recreates a missing hub when a rule loads, and
+straight away if the hub is deleted while rules exist. If `panic_stop` runs
+while no hub entry exists, the master-off is held only in memory. A hub created
+before the next restart keeps it off. After a restart without one, the master
+is back on. The rules themselves stay disabled and suppressed, because those are
+stored with each rule.
+
 **Status after a panic stop:** `master_disabled` → (master back on) `disabled`
 → (rule back on, still inside the window) `suppressed`. A rule that was in sticky `error` before the stop shows `error` instead of `suppressed` once it is back on (§10).
 
@@ -444,3 +485,107 @@ targets right away and enforces any that drifted while it was stopped.
 
 After the 60 minutes, step 2 is not needed: the window has ended on its own, and
 the rule re-checks its targets as soon as it is enabled again.
+
+---
+
+## 13. Enforcement delay and `pending`
+
+A rule can wait before it enforces. The wait is in seconds, 0–86400. 0 (the default) means act at once.
+
+- Fixed rules and follow attribute rules (`dynamic_attribute`) have one delay, `delay_seconds`.
+- Follow state rules (`dynamic_state`) have two: **Delay when turning on** (`delay_on_seconds`) and **Delay when turning off** (`delay_off_seconds`). The direction is the one the target is driven to, after `follow_invert`. One direction can be 0 (act at once) while the other waits. A direction with no value of its own uses `delay_seconds`.
+
+**`pending`.** The countdown starts when a target drifts and the rule decides to enforce it. Each target has its own countdown. While any countdown runs, the status is `pending` and `binary_sensor.<rule>_pending` is on, unless `disabled`, `master_disabled`, `error` or `suppressed` applies, or a command is being sent (`enforcing`). `pending` outranks `verifying`, `conditional` and `cooldown`. The status sensor's `pending_enforcement_due` attribute shows when each target's countdown ends.
+
+A drift inside a debounce cooldown does not start a countdown; it is dropped (§10). Any new state event from the target (an attribute-only update counts), from the source or from a condition entity re-checks the target. If it still needs the command, its countdown starts again from the full delay for the current direction. So a target that reports more often than the delay is not enforced until it stays quiet for the whole delay.
+
+**What cancels a countdown.** Nothing is sent when, before the countdown ends:
+
+- the target is back at the desired state, or a skip applies (`skipped` fires);
+- the rule's conditions go unmet;
+- the rule is suppressed: manually, by loop protection or by `panic_stop` (§6, §12);
+- the rule is disabled or the hub master switch is turned off.
+
+**When the countdown ends**, the rule checks again before it sends. The rule must be enabled, the master switch on and the rule not suppressed. The target's live state must still need the command, and the conditions must be met. On a follow rule the source is read again too, so if the target is now correct, nothing is sent. A skip found at this point fires `skipped`. Otherwise the rule enforces as usual.
+
+**Not kept across a restart.** A countdown lives in memory only. A Home Assistant restart or rule reload drops it. When startup grace ends, the target is checked again (§10) and a still-wrong target starts a fresh countdown.
+
+**Other paths.** The self-heal re-enforce after a verify cycle exhausts (§9) also waits the delay for the current direction, and the rule shows `pending` while it waits. A **Test enforce** press does not wait: it sends at once (§5).
+
+---
+
+## 14. `recently_enforced*` pulse sensors
+
+Each rule has up to four pulse sensors. Each one turns on for 30 seconds (`RECENTLY_ENFORCED_WINDOW_SECONDS`) when its event fires, then turns off by itself.
+
+| Sensor | Turns on when | Exists |
+|---|---|---|
+| **Recently enforced** (`binary_sensor.<rule>_recently_enforced`) | `enforced` fires: a command was sent and returned without error. This includes verify correctives and **Test enforce** presses. | always |
+| **Recently enforced (verified)** (`binary_sensor.<rule>_recently_enforced_verified`) | `verified` fires | verify on only |
+| **Recently enforced (unreachable)** (`binary_sensor.<rule>_recently_enforced_unreachable`) | `unreachable` fires (once per dead-device streak, §8) | verify on only |
+| **Recently enforced (cancelled)** (`binary_sensor.<rule>_recently_enforced_cancelled`) | `cancelled` fires (never for `unloaded`, §4) | verify on only |
+
+The pulse contract:
+
+- **Rule-wide.** There is one sensor of each kind per rule, not one per target. An event for any target pulses it.
+- **Re-trigger.** If the sensor is already on when its event fires again, it turns off and straight back on, and the 30 seconds start again from the new event. A state trigger with `to: "on"` therefore fires once per event.
+- **One verdict at a time.** The verified, unreachable and cancelled sensors exclude each other: when one turns on, the other two turn off at once. **Recently enforced** is not part of this group; it can be on at the same time as any verdict sensor.
+- **Early off.** The **Reset cooldowns** button (also step 2 of `panic_stop`, §12) and the **Clear history (counters)** button / `entity_guard.clear_history` turn all four off at once.
+- **Not stored.** The pulses live in memory only. After a restart or rule reload all four start off.
+- **Verify off.** Turning verify off disables the three verify sensors (they are not deleted). Turning it back on enables them again.
+- **Attributes.** All four carry `rule_name`, `target_entities`, `target_entity_names`, `target` and `delay_seconds`. On follow rules `target` is the live desired value. On follow state rules (`dynamic_state`) `delay_seconds` is the delay for the current direction (§13).
+
+---
+
+## 15. Repair issues and notifications
+
+Entity Guard raises these cards under **Settings → System → Repairs**. All are
+warnings. None has a fix button: fix the rule or the entity, and the card clears.
+Home Assistant does not keep these cards across a restart; each row says what
+raises a card again.
+
+| Repair | Raised when | Clears when |
+|---|---|---|
+| `target_entity_missing` | a target, or a follow rule's source, is gone: it is not in the entity registry and has no state. Checked once Home Assistant has started, each time the rule loads, and when a watched entity is renamed or removed. The rule keeps watching the old entity id and can no longer enforce it. Entity Guard does not re-point the rule for you. | a later check finds every entity again (for example after you edit the rule, or rename the entity back), or the rule is deleted |
+| `flag_entity_missing` | the same check, for the rule's condition entities. A missing condition counts as unmet (§7), so the rule does not act. | same as `target_entity_missing` |
+| `unsupported_domain` | an enforce hits `no_service_mapping` (§2) and Entity Guard has no recipe for the target's domain. One card per domain, shared by every rule that hits it. **Learn more** opens a GitHub form with the domain filled in. | the rule that raised it is edited, reloaded or deleted, and no other loaded rule still holds it; or Home Assistant restarts. A rule that is still unsupported raises it again on its next enforce. |
+| `unsupported_state` | an enforce hits `no_service_mapping` on a state-mode rule: Entity Guard knows the domain, but not this state. One card per domain and state. **Learn more** opens a GitHub form with the domain and state filled in. | same as `unsupported_domain` |
+| `migrated_follow_no_source` | a pre-release Follow rule was migrated to Dynamic state without a source entity, so it never enforces. | a source entity is added to the rule, the rule is deleted, or Home Assistant restarts. It is raised only once, during the migration, so after a restart it does not come back, even if the rule still has no source. |
+
+Loop protection does not use Repairs. When a rule suppresses itself
+(`loop_detected`, either cause, §2), Entity Guard posts a persistent
+notification titled "Entity Guard loop detected". There is one per rule: a
+repeat trip replaces it. It stays until you dismiss it or Home Assistant
+restarts. Its text names the cause: too many enforcements per minute, or a
+target that never reached the desired state after 5 verify cycles.
+
+---
+
+## 16. Triggers, diagnostics and logbook
+
+**Two kinds of trigger, same seven events.** Both fire on the events in §2.
+
+| | Device trigger | Integration trigger |
+|---|---|---|
+| Where | on each rule's device in the automation editor (the hub device offers none) | in the general trigger picker, named "Entity Guard: …" |
+| Scope | that one rule | one rule if **Rule** is set; any rule if it is left empty |
+| Works like | an `event` trigger on the event, filtered to the rule's `rule_id` | the same, with the rule filter optional |
+| Trigger data | the event, as for an `event` trigger | `rule_id`, `rule_name`, `entity_id`, `event_type`, and the full payload in `event_data` |
+| Rule deleted | the automation fails validation (unknown device); if it is already attached, it matches nothing | the automation fails validation; if it is already attached, it matches nothing. It never widens to any rule. |
+
+**Diagnostics.** Each entry has **Download diagnostics**. A rule entry gives its
+config entry (data and options), its rule config, and its live state: status,
+counters, cooldowns, pending enforcements, suppression, error count and last
+error, the rate-limit window, and each target's last outcome. The hub entry
+gives its config entry, the master switch state and the list of rule entry ids.
+The user id of whoever last triggered an enforce is redacted. Entity ids are
+kept, because they are what the dump is for.
+
+**Logbook.** All seven events appear in the logbook under the rule's name. Each
+line is attached to the event's `entity_id` (§2): the rule's status sensor for
+most events, the target for `skipped` and `loop_detected`. Examples:
+`enforced light.lamp → on`, `skipped light.lamp (light_off)`,
+`verify cancelled for light.lamp → on (target_offline)`,
+`rate limit hit — rule auto-suppressed`. If the logbook integration is not
+loaded when Entity Guard starts, Entity Guard logs a warning and its events do
+not appear there.

@@ -174,6 +174,7 @@
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
       "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
       "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "follow_target_no_on_off": "O regulă cu stare dinamică (mod urmărire) pornește și oprește entitățile țintă, dar cel puțin una dintre entitățile țintă selectate nu poate fi atât pornită, cât și oprită. Eliminați-o sau folosiți în schimb o regulă cu stare fixă.",
       "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
       "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Alegeți o entitate sursă pe care ținta să o urmărească.",
       "source_in_targets": "Entitatea sursă nu poate fi și o țintă.",
       "attribute_invalid_for_target": "Niciuna dintre entitățile țintă selectate nu acceptă un atribut pe care Entity Guard îl poate seta. Folosiți în schimb o regulă în mod stare.",
+      "follow_target_no_on_off": "O regulă cu stare dinamică (mod urmărire) pornește și oprește entitățile țintă, dar cel puțin una dintre entitățile țintă selectate nu poate fi atât pornită, cât și oprită. Eliminați-o sau folosiți în schimb o regulă cu stare fixă.",
       "stored_attribute_unsupported": "Entitățile țintă selectate nu acceptă atributul regulii ({attribute}). Alegeți unul dintre atributele pe care le acceptă.",
       "source_attribute_required": "Alegeți atributul sursă de citit sau setați „Citește valoarea din” pe Stare.",
       "source_has_no_attributes": "Entitatea sursă nu are atribute de citit. Alegeți în schimb „Stare”."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Mai multe reguli Entity Guard poartă numele {rule_id}; folosiți în schimb UUID-ul regulii (starea senzorului său „ID regulă”)."
+    },
+    "summary_name": {
+      "message": "**Nume:** {name}"
+    },
+    "summary_target": {
+      "message": "**Țintă:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ținte:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regulă:** când starea este {triggers} → forțează `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regulă:** stare dinamică — urmărește {source} (oglindire)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regulă:** stare dinamică — urmărește {source} (inversare)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regulă:** atribut dinamic — `{attribute}` urmărește {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regulă:** când `{attribute}` diferă de `{target_value}` → impune potrivirea"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regulă:** când `{attribute}` {operator} `{threshold}` → limitează la `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Întârziere:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Întârziere:** {delay}s (imediat)"
+    },
+    "summary_delay_on": {
+      "message": "**Întârziere (la pornire):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Întârziere (la pornire):** {delay}s (imediat)"
+    },
+    "summary_delay_off": {
+      "message": "**Întârziere (la oprire):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Întârziere (la oprire):** {delay}s (imediat)"
+    },
+    "summary_conditions": {
+      "message": "**Condiții (toate trebuie îndeplinite):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condiții:** niciuna"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** dezactivat"
+    },
+    "summary_loop": {
+      "message": "**Protecție împotriva buclelor:** suprimare automată timp de {minutes} min peste {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protecție împotriva buclelor:** dezactivată"
+    },
+    "summary_safety": {
+      "message": "**Siguranță:** confirmată"
+    },
+    "summary_verify": {
+      "message": "**Verificare:** reverificare după impunere; reîncercare dacă ținta nu este atinsă"
+    },
+    "state_hint": {
+      "message": "{entity_id} este în prezent: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} este în prezent: (necunoscută — entitatea nu a fost găsită)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Regula a detectat o buclă de impunere",
       "verified": "Regula a confirmat că o țintă a ajuns la starea dorită",
       "unreachable": "Regula nu a putut aduce o țintă la starea dorită",
-      "cancelled": "Regula a abandonat o verificare (condiția s-a schimbat)",
+      "cancelled": "Regula a abandonat o verificare (condiția s-a schimbat sau ținta ori entitatea sursă a devenit indisponibilă)",
       "suppressed": "Regula a fost suprimată manual (serviciu, card sau oprire de urgență)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: o regulă a abandonat un ciclu de verificare (o condiție s-a schimbat)",
-      "description": "Se declanșează când o regulă abandonează un ciclu de verificare început fără verdict deoarece o condiție externă s-a schimbat (regula a fost suprimată, dezactivată, întrerupătorul principal a fost oprit sau condițiile sale nu mai sunt îndeplinite).",
+      "name": "Entity Guard: o regulă a abandonat un ciclu de verificare (o condiție s-a schimbat sau ținta ori entitatea sursă a devenit indisponibilă)",
+      "description": "Se declanșează când o regulă abandonează un ciclu de verificare început fără verdict deoarece o condiție externă s-a schimbat (regula a fost suprimată, dezactivată, întrerupătorul principal a fost oprit, condițiile sale nu mai sunt îndeplinite sau ținta ori entitatea sursă a devenit indisponibilă).",
       "fields": {
         "config_entry_id": {
           "name": "Regulă (lăsați gol pentru orice regulă)",

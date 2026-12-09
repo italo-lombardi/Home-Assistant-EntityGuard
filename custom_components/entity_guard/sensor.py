@@ -81,6 +81,15 @@ async def async_setup_entry(
         if existing is not None and ent_reg.async_get(existing).disabled_by is (
             er.RegistryEntryDisabler.INTEGRATION
         ):
+            # ponytail: HA answers this disabled_by change with ONE extra entry
+            # reload RELOAD_AFTER_UPDATE_DELAY (~30 s) later (only CONFIG_ENTRY
+            # re-enables skip it), which restarts startup grace and drops any
+            # armed verify as unloaded. Ceiling: one bounded reload per safety
+            # target remove->re-add, locked by
+            # test_safety_status_reenable_triggers_one_extra_delayed_reload.
+            # Upgrade path: when the safety targets go, keep the sensor
+            # registered but report it unavailable instead of registry-disabling
+            # it, so re-adding is no registry change and costs no second reload.
             ent_reg.async_update_entity(existing, disabled_by=None)
         sensors.append(EntityGuardSafetyStatusSensor(entry, engine))
     elif existing is not None and ent_reg.async_get(existing).disabled_by is None:

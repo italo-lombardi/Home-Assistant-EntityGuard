@@ -53,7 +53,7 @@
           "add_flags": "Seleziona per richiedere condizioni aggiuntive (es. applicare solo quando nessuno è in casa, solo dopo il tramonto). Lascia deselezionato per applicare ogni volta che il trigger si attiva.",
           "custom_rate_limit": "La protezione anti-loop sopprime automaticamente la regola se si attiva più di 10 volte al minuto (predefinito). Lascia deselezionato per usare il valore predefinito. Seleziona per impostare un valore personalizzato o per disattivare completamente la protezione anti-loop in una schermata successiva.",
           "add_debounce": "Seleziona per aggiungere un cooldown dopo ogni applicazione: quando la regola applica una destinazione, trattiene le ulteriori applicazioni su quella destinazione per il tempo impostato in una schermata successiva e, allo scadere della finestra, ricontrolla la destinazione una volta. Non ritarda la prima applicazione: per questo usa il ritardo. Lascia deselezionato per agire ad ogni cambiamento.",
-          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene sospesa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
+          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene soppressa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
         }
       },
       "flags": {
@@ -174,6 +174,7 @@
       "empty_source_entity": "Scegli un'entità sorgente che la destinazione dovrà seguire.",
       "source_in_targets": "L'entità sorgente non può essere anche una destinazione.",
       "attribute_invalid_for_target": "Nessuna delle entità di destinazione selezionate supporta un attributo che Entity Guard possa impostare. Usa invece una regola in modalità Stato.",
+      "follow_target_no_on_off": "Una regola a stato dinamico (Modalità Segui) accende e spegne le sue entità di destinazione, ma almeno una delle entità di destinazione selezionate non si può sia accendere sia spegnere. Rimuovila oppure usa invece una regola a stato fisso.",
       "stored_attribute_unsupported": "Le entità di destinazione selezionate non supportano l'attributo della regola ({attribute}). Scegli uno degli attributi che supportano.",
       "source_attribute_required": "Scegli l'attributo sorgente da leggere, oppure imposta 'Leggi il valore da' su Stato.",
       "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Scegli invece \"Stato\"."
@@ -253,7 +254,7 @@
           "debounce_seconds": "Finestra in secondi. Min 0, max 86400 (24h).",
           "rate_limit_enabled": "Seleziona per mantenere attiva la protezione anti-loop (consigliato). Deseleziona per disabilitarla per questa regola — i loop incontrollati non verranno fermati automaticamente.",
           "max_enforcements_per_minute": "Quante applicazioni al minuto sono consentite prima che la regola venga auto-soppressa per 15 minuti. Min 1, max 600. Ignorato quando la protezione anti-loop è deselezionata sopra.",
-          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene sospesa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
+          "verify_enabled": "Seleziona per confermare che la destinazione abbia effettivamente raggiunto lo stato desiderato dopo l'applicazione. La regola osserva il cambiamento di stato del dispositivo stesso (di solito entro un secondo) e continua a riapplicare finché non lo raggiunge, se il comando è stato accettato ma nulla è cambiato; una scadenza di alcuni secondi fa da rete di sicurezza per un dispositivo che resta silenzioso. Una destinazione che non si riprende mai viene soppressa automaticamente dalla protezione anti-loop, poi viene riprovata. Mostrato solo per le regole in modalità Stato."
         }
       },
       "edit_attribute_params": {
@@ -328,6 +329,7 @@
       "empty_source_entity": "Scegli un'entità sorgente che la destinazione dovrà seguire.",
       "source_in_targets": "L'entità sorgente non può essere anche una destinazione.",
       "attribute_invalid_for_target": "Nessuna delle entità di destinazione selezionate supporta un attributo che Entity Guard possa impostare. Usa invece una regola in modalità Stato.",
+      "follow_target_no_on_off": "Una regola a stato dinamico (Modalità Segui) accende e spegne le sue entità di destinazione, ma almeno una delle entità di destinazione selezionate non si può sia accendere sia spegnere. Rimuovila oppure usa invece una regola a stato fisso.",
       "stored_attribute_unsupported": "Le entità di destinazione selezionate non supportano l'attributo della regola ({attribute}). Scegli uno degli attributi che supportano.",
       "source_attribute_required": "Scegli l'attributo sorgente da leggere, oppure imposta 'Leggi il valore da' su Stato.",
       "source_has_no_attributes": "L'entità sorgente non ha attributi da leggere. Scegli invece \"Stato\"."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'UUID della regola (lo stato del suo sensore «ID regola»)."
+    },
+    "summary_name": {
+      "message": "**Nome:** {name}"
+    },
+    "summary_target": {
+      "message": "**Destinazione:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Destinazioni:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regola:** quando lo stato è {triggers} → forza `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regola:** stato dinamico — segue {source} (rispecchiato)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regola:** stato dinamico — segue {source} (invertito)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regola:** attributo dinamico — `{attribute}` segue {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regola:** quando `{attribute}` differisce da `{target_value}` → applica la corrispondenza"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regola:** quando `{attribute}` {operator} `{threshold}` → limita a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Ritardo:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Ritardo:** {delay} s (immediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Ritardo all'attivazione:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Ritardo all'attivazione:** {delay} s (immediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Ritardo alla disattivazione:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Ritardo alla disattivazione:** {delay} s (immediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condizioni (devono corrispondere tutte):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condizioni:** nessuna"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** disabilitato"
+    },
+    "summary_loop": {
+      "message": "**Protezione anti-loop:** auto-soppressione per {minutes} min sopra {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protezione anti-loop:** disabilitata"
+    },
+    "summary_safety": {
+      "message": "**Sicurezza:** confermata"
+    },
+    "summary_verify": {
+      "message": "**Verifica:** ricontrolla dopo l'applicazione; riprova se non raggiunto"
+    },
+    "state_hint": {
+      "message": "{entity_id} è attualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} è attualmente: (sconosciuto — entità non trovata)"
     }
   },
   "services": {
@@ -439,7 +516,7 @@
         "name": "Attiva"
       },
       "in_cooldown": {
-        "name": "In pausa"
+        "name": "In cooldown"
       },
       "pending": {
         "name": "In attesa"
@@ -584,7 +661,7 @@
       "loop_detected": "La regola ha rilevato un loop di applicazione",
       "verified": "La regola ha verificato che una destinazione ha raggiunto lo stato desiderato",
       "unreachable": "La regola non è riuscita a far raggiungere lo stato desiderato a una destinazione",
-      "cancelled": "La regola ha abbandonato un ciclo di verifica (condizione cambiata)",
+      "cancelled": "La regola ha abbandonato un ciclo di verifica (condizione cambiata, o destinazione o sorgente non disponibili)",
       "suppressed": "La regola è stata soppressa manualmente (servizio, scheda o arresto di emergenza)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: una regola ha abbandonato un ciclo di verifica (una condizione è cambiata)",
-      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata sospesa, disabilitata, l'interruttore principale è stato spento o le sue condizioni non sono più soddisfatte).",
+      "name": "Entity Guard: una regola ha abbandonato un ciclo di verifica (una condizione è cambiata, o la destinazione o la sorgente non è disponibile)",
+      "description": "Si attiva quando una regola abbandona un ciclo di verifica avviato senza verdetto perché una condizione esterna è cambiata (la regola è stata soppressa, disabilitata, l'interruttore principale è stato spento, le sue condizioni non sono più soddisfatte o la destinazione o la sorgente seguita non è disponibile).",
       "fields": {
         "config_entry_id": {
           "name": "Regola (lasciare vuoto per qualsiasi regola)",

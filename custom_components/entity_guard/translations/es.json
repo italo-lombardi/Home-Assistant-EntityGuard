@@ -32,7 +32,7 @@
       },
       "attribute": {
         "title": "Modo Atributo",
-        "description": "Elige qué atributo debe aplicar esta regla. Los atributos numéricos se ajustan a un valor objetivo; los atributos de color coinciden con un color objetivo.",
+        "description": "Elija qué atributo debe aplicar esta regla. Los atributos numéricos se ajustan a un valor objetivo; los atributos de color coinciden con un color objetivo.",
         "data": {
           "attribute": "Atributo"
         },
@@ -53,7 +53,7 @@
           "add_flags": "Marque para requerir condiciones extra (p. ej. solo actuar cuando no haya nadie en casa, solo después del atardecer). Deje sin marcar para actuar cada vez que se dispare el disparador.",
           "custom_rate_limit": "La protección contra bucles suprime automáticamente la regla si se dispara más de 10 veces por minuto (predeterminado). Deje sin marcar para usar el valor predeterminado. Marque para establecer su propio número, o para desactivar por completo la protección contra bucles en una pantalla posterior.",
           "add_debounce": "Marque para añadir un enfriamiento tras cada actuación: cuando la regla actúa sobre un objetivo, retiene las siguientes actuaciones sobre ese objetivo durante el tiempo que establezca en una pantalla posterior y, al terminar la ventana, vuelve a comprobarlo una vez. No retrasa la primera actuación; para eso, use el retardo. Deje sin marcar para actuar ante cada cambio.",
-          "verify_enabled": "Marca esta opción para confirmar que el objetivo alcanzó realmente el estado deseado tras actuar. La regla observa el propio cambio de estado del dispositivo (normalmente en un segundo) y sigue reaplicando hasta que lo alcance si el comando se aceptó pero nada cambió; un plazo de unos segundos sirve de red de seguridad para un dispositivo que no responde. Un objetivo que nunca se recupera queda suspendido automáticamente por la protección contra bucles y después se vuelve a reintentar. Solo se muestra en las reglas de modo de estado."
+          "verify_enabled": "Marque esta opción para confirmar que el objetivo alcanzó realmente el estado deseado tras actuar. La regla observa el propio cambio de estado del dispositivo (normalmente en un segundo) y sigue reaplicando hasta que lo alcance si el comando se aceptó pero nada cambió; un plazo de unos segundos sirve de red de seguridad para un dispositivo que no responde. Un objetivo que nunca se recupera queda suprimido automáticamente por la protección contra bucles y después se vuelve a reintentar. Solo se muestra en las reglas de modo de estado."
         }
       },
       "flags": {
@@ -97,7 +97,7 @@
       },
       "attribute_params": {
         "title": "Parámetros del atributo",
-        "description": "Configura los valores de aplicación para el atributo seleccionado.",
+        "description": "Configure los valores de aplicación para el atributo seleccionado.",
         "data": {
           "operator": "Operador",
           "threshold": "Umbral",
@@ -174,6 +174,7 @@
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
       "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
       "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "follow_target_no_on_off": "Una regla de estado dinámico (Modo Seguir) enciende y apaga sus entidades objetivo, pero al menos una de las entidades objetivo seleccionadas no se puede tanto encender como apagar. Quítela o use una regla de estado fijo en su lugar.",
       "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
       "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."
@@ -225,14 +226,14 @@
       },
       "edit_attribute": {
         "title": "Editar modo Atributo",
-        "description": "Elige qué atributo debe aplicar esta regla. Los atributos numéricos se ajustan a un valor objetivo; los atributos de color coinciden con un color objetivo.",
+        "description": "Elija qué atributo debe aplicar esta regla. Los atributos numéricos se ajustan a un valor objetivo; los atributos de color coinciden con un color objetivo.",
         "data": {
           "attribute": "Atributo"
         }
       },
       "edit_flags": {
         "title": "Editar condiciones",
-        "description": "Condiciones actuales: {summary}\n\n{current_state}. Elige 'anadir' para anadir, 'reemplazar' para reemplazar todas, 'borrar' para quitar todas o 'guardar' para dejar sin cambios.",
+        "description": "Condiciones actuales: {summary}\n\n{current_state}. Elija 'añadir' para añadir, 'reemplazar' para reemplazar todas, 'borrar' para quitar todas o 'guardar' para dejar sin cambios.",
         "data": {
           "entity": "Entidad de condición",
           "match_state": "Estado requerido",
@@ -253,12 +254,12 @@
           "debounce_seconds": "Ventana en segundos. Mín. 0, máx. 86400 (24h).",
           "rate_limit_enabled": "Marque para mantener la protección contra bucles activada (recomendado). Desmarque para desactivarla en esta regla — los bucles descontrolados no se detendrán automáticamente.",
           "max_enforcements_per_minute": "Cuántas actuaciones por minuto se permiten antes de que la regla se autosuprima durante 15 minutos. Mín. 1, máx. 600. Se ignora cuando la protección contra bucles está desmarcada arriba.",
-          "verify_enabled": "Marca esta opción para confirmar que el objetivo alcanzó realmente el estado deseado tras actuar. La regla observa el propio cambio de estado del dispositivo (normalmente en un segundo) y sigue reaplicando hasta que lo alcance si el comando se aceptó pero nada cambió; un plazo de unos segundos sirve de red de seguridad para un dispositivo que no responde. Un objetivo que nunca se recupera queda suspendido automáticamente por la protección contra bucles y después se vuelve a reintentar. Solo se muestra en las reglas de modo de estado."
+          "verify_enabled": "Marque esta opción para confirmar que el objetivo alcanzó realmente el estado deseado tras actuar. La regla observa el propio cambio de estado del dispositivo (normalmente en un segundo) y sigue reaplicando hasta que lo alcance si el comando se aceptó pero nada cambió; un plazo de unos segundos sirve de red de seguridad para un dispositivo que no responde. Un objetivo que nunca se recupera queda suprimido automáticamente por la protección contra bucles y después se vuelve a reintentar. Solo se muestra en las reglas de modo de estado."
         }
       },
       "edit_attribute_params": {
         "title": "Editar parámetros del atributo",
-        "description": "Configura los valores de aplicación para el atributo seleccionado.",
+        "description": "Configure los valores de aplicación para el atributo seleccionado.",
         "data": {
           "operator": "Operador",
           "threshold": "Umbral",
@@ -328,6 +329,7 @@
       "empty_source_entity": "Elija una entidad de origen a la que seguirá el objetivo.",
       "source_in_targets": "La entidad de origen no puede ser también un objetivo.",
       "attribute_invalid_for_target": "Ninguna de las entidades objetivo seleccionadas admite un atributo que Entity Guard pueda establecer. Use una regla de modo de estado en su lugar.",
+      "follow_target_no_on_off": "Una regla de estado dinámico (Modo Seguir) enciende y apaga sus entidades objetivo, pero al menos una de las entidades objetivo seleccionadas no se puede tanto encender como apagar. Quítela o use una regla de estado fijo en su lugar.",
       "stored_attribute_unsupported": "Las entidades objetivo seleccionadas no son compatibles con el atributo de la regla ({attribute}). Elija uno de los atributos compatibles.",
       "source_attribute_required": "Elija el atributo de origen a leer, o establezca 'Leer valor desde' en Estado.",
       "source_has_no_attributes": "La entidad de origen no tiene atributos que leer. Elija \"Estado\" en su lugar."
@@ -341,7 +343,82 @@
       "message": "No se encontró ninguna regla de Entity Guard que coincida con '{rule_id}'."
     },
     "rule_name_ambiguous": {
-      "message": "Hay varias reglas de Entity Guard con el nombre {rule_id}; usa en su lugar el UUID de la regla (el estado de su sensor «ID de regla»)."
+      "message": "Hay varias reglas de Entity Guard con el nombre {rule_id}; use en su lugar el UUID de la regla (el estado de su sensor «ID de regla»)."
+    },
+    "summary_name": {
+      "message": "**Nombre:** {name}"
+    },
+    "summary_target": {
+      "message": "**Objetivo:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Objetivos:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regla:** cuando el estado es {triggers} → forzar `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regla:** estado dinámico — sigue a {source} (replicado)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regla:** estado dinámico — sigue a {source} (invertido)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regla:** atributo dinámico — `{attribute}` sigue a {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regla:** cuando `{attribute}` difiere de `{target_value}` → forzar coincidencia"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regla:** cuando `{attribute}` {operator} `{threshold}` → limitar a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Retardo:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Retardo:** {delay}s (inmediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Retardo (al encender):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Retardo (al encender):** {delay}s (inmediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Retardo (al apagar):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Retardo (al apagar):** {delay}s (inmediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condiciones (deben cumplirse todas):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condiciones:** ninguna"
+    },
+    "summary_debounce": {
+      "message": "**Antirrebote:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Antirrebote:** desactivado"
+    },
+    "summary_loop": {
+      "message": "**Protección contra bucles:** suprimir automáticamente durante {minutes} min por encima de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protección contra bucles:** desactivada"
+    },
+    "summary_safety": {
+      "message": "**Seguridad:** reconocida"
+    },
+    "summary_verify": {
+      "message": "**Verificación:** volver a comprobar tras actuar; reintentar si no se alcanza"
+    },
+    "state_hint": {
+      "message": "{entity_id} está actualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} está actualmente: (desconocido — entidad no encontrada)"
     }
   },
   "services": {
@@ -558,23 +635,23 @@
   "issues": {
     "unsupported_domain": {
       "title": "Entity Guard aún no puede controlar el dominio \"{domain}\"",
-      "description": "Una regla apunta a una entidad del dominio \"{domain}\" con un estado para el que Entity Guard no tiene asignación de servicio, así que omite su aplicación de forma silenciosa. Entity Guard solo sabe gobernar los dominios para los que incluye una asignación. Haz clic en \"Más información\" para abrir un breve formulario de GitHub (el dominio viene precargado) y así poder añadir compatibilidad con \"{domain}\" en una versión futura."
+      "description": "Una regla apunta a una entidad del dominio \"{domain}\" con un estado para el que Entity Guard no tiene asignación de servicio, así que omite su aplicación de forma silenciosa. Entity Guard solo sabe gobernar los dominios para los que incluye una asignación. Haga clic en \"Más información\" para abrir un breve formulario de GitHub (el dominio viene precargado) y así poder añadir compatibilidad con \"{domain}\" en una versión futura."
     },
     "unsupported_state": {
       "title": "Entity Guard no puede establecer \"{domain}\" en \"{state}\"",
-      "description": "Una regla quiere llevar una entidad del dominio \"{domain}\" al estado \"{state}\", pero Entity Guard no tiene asignación de servicio para ese estado, así que omite su aplicación de forma silenciosa. Entity Guard sí sabe controlar \"{domain}\" para sus estados conocidos, pero no \"{state}\". Puede que sea un estado que Entity Guard pueda admitir en el futuro, o uno que no se puede establecer directamente (por ejemplo, un estado de solo lectura que el dispositivo únicamente informa). Haz clic en \"Más información\" para abrir un breve formulario de GitHub (el dominio y el estado vienen precargados) y así poder revisarlo."
+      "description": "Una regla quiere llevar una entidad del dominio \"{domain}\" al estado \"{state}\", pero Entity Guard no tiene asignación de servicio para ese estado, así que omite su aplicación de forma silenciosa. Entity Guard sí sabe controlar \"{domain}\" para sus estados conocidos, pero no \"{state}\". Puede que sea un estado que Entity Guard pueda admitir en el futuro, o uno que no se puede establecer directamente (por ejemplo, un estado de solo lectura que el dispositivo únicamente informa). Haga clic en \"Más información\" para abrir un breve formulario de GitHub (el dominio y el estado vienen precargados) y así poder revisarlo."
     },
     "flag_entity_missing": {
       "title": "Entidad de condición faltante en la regla \"{rule_name}\"",
-      "description": "Las siguientes entidades de condición ya no existen pero se hace referencia a ellas en la regla: {missing_entities}. La regla no se aplicará cuando estas condiciones no se puedan evaluar. Actualiza o elimina la regla para resolver este problema."
+      "description": "Las siguientes entidades de condición ya no existen pero se hace referencia a ellas en la regla: {missing_entities}. La regla no se aplicará cuando estas condiciones no se puedan evaluar. Actualice o elimine la regla para resolver este problema."
     },
     "migrated_follow_no_source": {
       "title": "La regla migrada \"{rule}\" necesita una entidad de origen",
-      "description": "La regla \"{rule}\" se migró de un Modo Seguir preliminar a Estado dinámico, pero no tiene ninguna entidad de origen y no se aplicará. Elimínala y vuelve a crearla eligiendo una entidad de origen."
+      "description": "La regla \"{rule}\" se migró de un Modo Seguir preliminar a Estado dinámico, pero no tiene ninguna entidad de origen y no se aplicará. Elimínela y vuelva a crearla eligiendo una entidad de origen."
     },
     "target_entity_missing": {
       "title": "Falta una entidad en la regla \"{rule_name}\"",
-      "description": "La siguiente entidad o entidades que usa la regla ya no existen: {missing_entities}. Si se renombra o elimina un destino o el origen, la regla sigue vigilando una entidad inexistente y ya no puede aplicar el estado. Actualiza o elimina la regla para resolver este problema."
+      "description": "La siguiente entidad o entidades que usa la regla ya no existen: {missing_entities}. Si se renombra o elimina un objetivo o el origen, la regla sigue vigilando una entidad inexistente y ya no puede aplicar el estado. Actualice o elimine la regla para resolver este problema."
     }
   },
   "device_automation": {
@@ -584,7 +661,7 @@
       "loop_detected": "La regla detectó un bucle de actuación",
       "verified": "La regla verificó que un objetivo alcanzó el estado deseado",
       "unreachable": "La regla no logró que un objetivo alcanzara el estado deseado",
-      "cancelled": "La regla abandonó un ciclo de verificación (cambió una condición)",
+      "cancelled": "La regla abandonó un ciclo de verificación (cambió una condición, o el objetivo o el origen no está disponible)",
       "suppressed": "La regla se suprimió manualmente (servicio, tarjeta o parada de emergencia)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: Una regla abandonó un ciclo de verificación (cambió una condición)",
-      "description": "Se activa cuando una regla abandona un ciclo de verificación iniciado sin veredicto porque cambió una condición externa (la regla se suprimió, se desactivó, el interruptor maestro se apagó o sus condiciones ya no se cumplen).",
+      "name": "Entity Guard: Una regla abandonó un ciclo de verificación (cambió una condición, o el objetivo o el origen no está disponible)",
+      "description": "Se activa cuando una regla abandona un ciclo de verificación iniciado sin veredicto porque cambió una condición externa (la regla se suprimió, se desactivó, el interruptor maestro se apagó, sus condiciones ya no se cumplen o el objetivo o la entidad de origen dejó de estar disponible).",
       "fields": {
         "config_entry_id": {
           "name": "Regla (dejar vacío para cualquier regla)",

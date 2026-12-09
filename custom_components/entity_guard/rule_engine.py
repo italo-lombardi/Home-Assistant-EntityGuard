@@ -32,6 +32,7 @@ from .const import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_PERCENTAGE,
     ATTR_RGB_COLOR,
+    ATTR_TEMPERATURE,
     ATTRIBUTE_SERVICE_MAP,
     COLOR_ATTRIBUTES,
     COLOR_RGB_TOLERANCE,
@@ -52,6 +53,7 @@ from .const import (
     EVENT_SUPPRESSED,
     EVENT_UNREACHABLE,
     EVENT_VERIFIED,
+    FOLLOW_ATTRIBUTE_ON_STATES,
     FOLLOW_ON_STATES,
     FOLLOW_STATE_ALIASES,
     INT_ATTRIBUTES,
@@ -649,7 +651,7 @@ class RuleEngine:
                 # A skipped target (e.g. light_off / target_off) is not judged:
                 # it has not recovered, so keep its outcome.
                 if not triggered and skip is None:
-                    self._clear_target_outcome_if_live(entity_id, new_state, now)
+                    self._clear_target_outcome_if_live(entity_id, now)
                     if self._state.target_outcomes.get(entity_id) is not before:
                         self._broadcast_status()
             return
@@ -718,8 +720,11 @@ class RuleEngine:
             for target in self._config.target_entities:
                 if target == entity_id:
                     continue  # handled below as a target if also a target entity
+                # A missing target decides (False, None): nothing scheduled.
                 current = self._hass.states.get(target)
-                if current is not None and self._is_triggered(target, current):
+                # Skips (light_off / target_off / light_unavailable) fire on
+                # every sweep, same as the source / re-enable / grace-end sweeps.
+                if any(self._trigger_decision(target, current)):
                     self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
@@ -762,7 +767,7 @@ class RuleEngine:
             # offline target is NOT falsely marked healthy, and only written when
             # an outcome actually needs clearing (avoid broadcast churn).
             before = self._state.target_outcomes.get(entity_id)
-            self._clear_target_outcome_if_live(entity_id, new_state, now)
+            self._clear_target_outcome_if_live(entity_id, now)
             # If the clear actually overwrote the outcome object, repaint — the
             # _set_or_force_broadcast below derives ARMED and dedupes on an
             # already-ARMED rule, which would leave the recovered target latched in
@@ -821,27 +826,19 @@ class RuleEngine:
                 return False
         return True
 
-    def _is_triggered(self, entity_id: str, new_state: Any) -> bool:
-        """Return True if the rule's trigger condition holds for entity_id's state."""
-        triggered, _skip_reason = self._trigger_decision(entity_id, new_state)
-        return triggered
-
-    def _clear_target_outcome_if_live(
-        self, entity_id: str, new_state: Any, now: datetime
-    ) -> None:
+    def _clear_target_outcome_if_live(self, entity_id: str, now: datetime) -> None:
         """Clear a stale non-ok target outcome once the target is live + compliant.
 
         Called from the not-triggered branch: a target that no longer triggers the
         rule and is reachable has reached its desired state on its own (e.g. it
         recovered from the offline failure that latched target_outcomes[...] =
         failed). Overwrite that to ok so "Targets needing attention" drops it.
-        Skips offline targets (None / unavailable / unknown) and no-ops when there
+        Only a target judged compliant (_target_compliant is True) clears: an
+        offline target, or a follow rule whose source is offline / missing its
+        value (not judged → null), keeps the latched outcome. No-ops when there
         is nothing non-ok to clear, so it never writes/broadcasts needlessly.
         """
-        if new_state is None or getattr(new_state, "state", None) in (
-            STATE_UNAVAILABLE,
-            STATE_UNKNOWN,
-        ):
+        if self._target_compliant(entity_id) is not True:
             return
         prev = self._state.target_outcomes.get(entity_id)
         if prev is None or prev.get("outcome") == "ok":
@@ -900,7 +897,7 @@ class RuleEngine:
             )
             try:
                 value_f = float(value)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 return False, None
             return _compare(value_f, op, threshold), None
 
@@ -934,7 +931,7 @@ class RuleEngine:
             value = src.attributes.get(name)
             if value is None:
                 return None
-            on = _value_is_on(value)
+            on = _value_is_on(value, FOLLOW_ATTRIBUTE_ON_STATES)
         else:
             domain = source_id.split(".", 1)[0]
             on = (
@@ -1014,7 +1011,10 @@ class RuleEngine:
         all see the same number (a '127.6' source sends 128 and the device's 128 reads
         compliant — no retrigger loop). Unusable (nan/inf/non-numeric) → None →
         not-triggered / source_value_unavailable skip, never a raise out of _enforce.
-        Float kwargs (volume_level, temperature) are left raw: HA coerces them.
+        Float kwargs (volume_level, temperature) are left raw (HA coerces them)
+        once they parse as a finite number; else None, like the int kwargs.
+        rgb_color is normalised to a 3-int tuple (_normalize_rgb_color); a State
+        text or wrong-shape value → None.
         """
         source_id = self._config.source_entity
         if not source_id:
@@ -1031,12 +1031,18 @@ class RuleEngine:
             value = src.attributes.get(name)
         else:
             value = src.state
-        if value is None or self._config.attribute not in INT_ATTRIBUTES:
+        attr = self._config.attribute
+        if value is None or attr is None:  # attr None: dynamic_state (raw source)
             return value
+        if attr == ATTR_RGB_COLOR:
+            return _normalize_rgb_color(value)
         try:
-            return round(float(value))
+            f = float(value)
         except (TypeError, ValueError, OverflowError):
             return None
+        if not math.isfinite(f):
+            return None
+        return round(f) if attr in INT_ATTRIBUTES else value
 
     def _dynamic_attribute_trigger_decision(
         self, entity_id: str, new_state: Any
@@ -1059,8 +1065,11 @@ class RuleEngine:
         attr = self._config.attribute
         if attr is None:
             return False, None
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        if new_state is None:
             return False, None
+        if new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # Colour rule: light_unavailable, same as fixed colour; numeric: silent.
+            return False, ("light_unavailable" if attr in COLOR_ATTRIBUTES else None)
         if self._off_by_own_write(entity_id, new_state):
             # Switched off by our own 0 (or a negative): back on only for > 0.
             # (brightness / percentage: always an int, _dynamic_source_value.)
@@ -1071,6 +1080,8 @@ class RuleEngine:
         tgt_val = (
             new_state.attributes.get(attr) if hasattr(new_state, "attributes") else None
         )
+        if tgt_val is None:
+            return False, None  # no value to compare: hold, like fixed numeric
         if self._attr_values_match(attr, value, tgt_val):
             return False, None
         return True, None
@@ -1106,7 +1117,7 @@ class RuleEngine:
         # Numeric best-effort: compare as floats when both coerce, else as strings.
         try:
             return float(desired) == float(current)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return str(desired) == str(current)
 
     def _color_trigger_decision(self, new_state: Any) -> tuple[bool, str | None]:
@@ -1208,18 +1219,7 @@ class RuleEngine:
             if self._is_unloaded or self._hass.is_stopping:
                 return
             self._apply_idle_status()
-            # F-010: the cooldown lockout dropped any drift that happened inside
-            # it, so re-check the target once now that it has ended. async_evaluate
-            # owns the enabled / master / startup-grace / suppression / conditions
-            # gates. Only for a current target: a cooldown restored for an entity
-            # an options edit removed from the rule must never be commanded.
-            # A pending verify cycle owns the entity: its deadline re-judges it,
-            # and an extra command here would skew the reported attempts.
-            if (
-                _eid in self._config.target_entities
-                and _eid not in self._pending_verifications
-            ):
-                self._schedule_eval_task(_eid, self._hass.states.get(_eid))
+            self._recheck_after_cooldown(_eid)
 
         # HassJob(cancel_on_shutdown): test-harness lingering-timer tolerance; the
         # prod core-shutdown guard is the is_stopping check above. See async_setup.
@@ -1233,6 +1233,22 @@ class RuleEngine:
             ),
         )
         self._cooldown_broadcast_unsubs[entity_id] = unsub
+
+    def _recheck_after_cooldown(self, entity_id: str) -> None:
+        """Re-check one target once its cooldown has ended (F-010).
+
+        The cooldown lockout dropped any drift that happened inside it.
+        async_evaluate owns the enabled / master / startup-grace / suppression /
+        conditions gates. Only for a current target: a cooldown restored for an
+        entity an options edit removed from the rule must never be commanded.
+        A pending verify cycle owns the entity: its deadline re-judges it, and an
+        extra command here would skew the reported attempts.
+        """
+        if (
+            entity_id in self._config.target_entities
+            and entity_id not in self._pending_verifications
+        ):
+            self._schedule_eval_task(entity_id, self._hass.states.get(entity_id))
 
     def _rearm_cooldown_broadcasts(self, now: datetime) -> None:
         """Re-arm expiry timers for every still-live cooldown.
@@ -1977,9 +1993,10 @@ class RuleEngine:
                 #     specific state has no mapping / isn't in the device's valid
                 #     set (climate→"banana"). Entity Guard controls the domain, just
                 #     not this state.
-                # Only the state modes can produce a state-level miss; attribute
-                # modes resolve via _resolve_attribute_service (dead-defensive) and
-                # carry no meaningful state string → always Card A.
+                # Only the state modes can produce a state-level miss. An attribute
+                # miss (a target outside the attribute service's domain) has no
+                # state string: Card A only when the domain is unmapped (group.*);
+                # a mapped domain (legacy brightness rule on a fan) just skips.
                 domain = entity_id.split(".", 1)[0]
                 if self._config.mode == MODE_FIXED_STATE:
                     bad_state: str | None = self._config.target_state
@@ -1987,16 +2004,19 @@ class RuleEngine:
                     bad_state = state_override
                 else:
                     bad_state = None
-                if bad_state is not None and (
-                    domain in DOMAIN_SERVICE_MAP or domain in DOMAIN_MODE_SERVICE_MAP
+                if (
+                    domain not in DOMAIN_SERVICE_MAP
+                    and domain not in DOMAIN_MODE_SERVICE_MAP
                 ):
-                    self.raised_issue_ids.add(
-                        async_raise_unsupported_state(self._hass, domain, bad_state)
-                    )
-                else:
                     self.raised_issue_ids.add(
                         async_raise_unsupported_domain(self._hass, domain)
                     )
+                elif bad_state is not None:
+                    self.raised_issue_ids.add(
+                        async_raise_unsupported_state(self._hass, domain, bad_state)
+                    )
+                # else: a domain Entity Guard drives, hit by an attribute rule of
+                # another domain (legacy brightness rule on a fan): only the skip.
                 self._set_status(self._derive_idle_status(now))
                 return
 
@@ -2509,6 +2529,14 @@ class RuleEngine:
             return None
         full, kwarg = mapping
         svc_domain, svc_name = full.split(".", 1)
+        # Per-target domain: a water_heater takes its own set_temperature; any
+        # other target outside the service's domain (fan in a brightness rule,
+        # legacy group.*) is not driven → None = skipped no_service_mapping.
+        tgt_domain = entity_id.split(".", 1)[0]
+        if tgt_domain == "water_heater" and attr == ATTR_TEMPERATURE:
+            svc_domain = tgt_domain
+        elif tgt_domain != svc_domain:
+            return None
         return svc_domain, svc_name, {"entity_id": entity_id, kwarg: value}
 
     def _resolve_state_service(
@@ -2754,13 +2782,15 @@ class RuleEngine:
             self._schedule_suppression_timer()
 
     async def async_reset_cooldowns(self) -> None:
-        """Clear all per-entity cooldowns immediately.
+        """Clear all per-entity cooldowns immediately and re-check those targets.
 
         Suppression state is preserved (use async_unsuppress to clear it). The
         EG-4 expiry timer is re-armed so a pending suppression window still
         fires its expiry callback after this reset.
         """
         _LOGGER.info("Resetting cooldowns for rule '%s'", self._config.name)
+        now = dt_util.now()
+        live = [e for e, end in self._state.cooldowns.items() if end > now]
         self._state.cooldowns.clear()
         for cancel in list(self._cooldown_broadcast_unsubs.values()):
             try:
@@ -2798,6 +2828,10 @@ class RuleEngine:
         # sensors reflecting recently_enforced refresh.
         if had_recently_enforced and self._current_status == prev_status:
             self._broadcast_status()
+        # The reset ends every live cooldown early: re-check those targets once,
+        # exactly like a natural expiry (drift inside the lockout was dropped).
+        for entity_id in live:
+            self._recheck_after_cooldown(entity_id)
 
     async def async_suppress(
         self, duration_minutes: float, user_id: str | None = None
@@ -3064,6 +3098,8 @@ class RuleEngine:
         if self._off_by_own_write(entity_id, st):
             return None  # off (by our own 0), like any off target
         if self._config.mode in (MODE_FIXED_ATTRIBUTE, MODE_DYNAMIC_ATTRIBUTE):
+            if self._resolve_attribute_service(entity_id, attr, 0) is None:
+                return None  # not driven by this rule's service (value irrelevant)
             # Q4: a missing value (an OFF light publishes None) or a non-numeric
             # numeric attr can't be judged → null. An OFF target is nulled by
             # the light_off / target_off skip of the decision below.
@@ -3073,7 +3109,7 @@ class RuleEngine:
             if attr not in COLOR_ATTRIBUTES:
                 try:
                     float(value)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     return None
         if self._moving(entity_id, st):
             return None  # still moving: neither compliant nor violating yet
@@ -3165,16 +3201,19 @@ class RuleEngine:
         Priority (highest first):
           1. Master switch off -> MASTER_DISABLED.
           2. Per-rule disabled -> DISABLED.
-          3. STATUS_ERROR sticky -> ERROR (only when rule is active).
-          4. Active suppression -> SUPPRESSED.
-          5. Action in flight (PENDING/VERIFYING) -> that action.
-          6. Conditional flags unmet -> CONDITIONAL.
-          7. Otherwise -> derive ARMED / COOLDOWN.
+          3. Inside startup grace -> STARTING (grace end repaints).
+          4. STATUS_ERROR sticky -> ERROR (only when rule is active).
+          5. Active suppression -> SUPPRESSED.
+          6. Action in flight (PENDING/VERIFYING) -> that action.
+          7. Conditional flags unmet -> CONDITIONAL.
+          8. Otherwise -> derive ARMED / COOLDOWN.
         """
         if not self._master_enabled_getter():
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
+        if not self._startup_complete:
+            return STATUS_STARTING
         if self._in_error():
             return STATUS_ERROR
         if now is None:
@@ -3628,7 +3667,11 @@ def _attr_target_off_reason(entity_id: str, state: str) -> str | None:
     return "target_off" if off else None
 
 
-_ATTR_OFF_STATES = {"media_player": ("off", "standby"), "climate": ("off",)}
+_ATTR_OFF_STATES = {
+    "media_player": ("off", "standby"),
+    "climate": ("off",),
+    "water_heater": ("off",),
+}
 
 
 def _never_reached(domain: str, state: str) -> bool:
@@ -3640,7 +3683,7 @@ def _never_reached(domain: str, state: str) -> bool:
     return state in NEVER_REACHED_STATES.get(domain, ())
 
 
-def _value_is_on(value: Any) -> bool:
+def _value_is_on(value: Any, on_words: frozenset[str] = FOLLOW_ON_STATES) -> bool:
     """Reduce an arbitrary LIVE source value to on/off for dynamic_state.
 
     Called when dynamic_state reads a source ATTRIBUTE, or a source STATE whose
@@ -3657,23 +3700,30 @@ def _value_is_on(value: Any) -> bool:
                            the state path (not-in-FOLLOW_ON_STATES = off), NOT a
                            generic non-empty-truthy.
       4. other non-None  → Python truthiness (e.g. a non-empty list/tuple).
+    on_words: the on-ish set for strings; the source ATTRIBUTE path passes
+    FOLLOW_ATTRIBUTE_ON_STATES (adds running words such as hvac_action heating).
     """
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
         # Non-finite (nan/inf) is not a meaningful on signal → off.
-        return math.isfinite(value) and value != 0
+        # An int is always finite (math.isfinite raises OverflowError on 10**400).
+        return (
+            value != 0
+            if isinstance(value, int)
+            else math.isfinite(value) and value != 0
+        )
     if isinstance(value, str):
         s = value.strip().lower()
         try:
             f = float(s)
         except ValueError:
-            return s in FOLLOW_ON_STATES
+            return s in on_words
         # A numeric string that parsed to nan/inf falls through to the on-ish
         # check (so a literal "nan"/"inf" is not on unless it is in FOLLOW_ON_STATES,
         # which it is not) rather than reading as on.
         if not math.isfinite(f):
-            return s in FOLLOW_ON_STATES
+            return s in on_words
         return f != 0
     return bool(value)
 

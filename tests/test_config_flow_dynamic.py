@@ -44,6 +44,8 @@ from custom_components.entity_guard.const import (
 )
 from custom_components.entity_guard.models import parse_rule_config
 
+from .flow_texts import EN_TEXTS
+
 
 @pytest.fixture(autouse=True)
 def _no_setup():
@@ -289,7 +291,8 @@ def test_summary_dynamic_state_mirror():
             CONF_MODE: MODE_DYNAMIC_STATE,
             CONF_SOURCE_ENTITY: "binary_sensor.motion",
             CONF_FOLLOW_INVERT: False,
-        }
+        },
+        EN_TEXTS,
     )
     assert "dynamic state" in s and "(mirror)" in s
 
@@ -302,7 +305,8 @@ def test_summary_dynamic_state_invert():
             CONF_MODE: MODE_DYNAMIC_STATE,
             CONF_SOURCE_ENTITY: "binary_sensor.motion",
             CONF_FOLLOW_INVERT: True,
-        }
+        },
+        EN_TEXTS,
     )
     assert "(invert)" in s
 
@@ -317,7 +321,8 @@ def test_summary_dynamic_state_from_attribute():
             CONF_FOLLOW_INVERT: False,
             CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_ATTRIBUTE,
             CONF_SOURCE_ATTRIBUTE: "battery_level",
-        }
+        },
+        EN_TEXTS,
     )
     assert "battery_level" in s
 
@@ -331,7 +336,8 @@ def test_summary_dynamic_attribute_from_state():
             CONF_SOURCE_ENTITY: "sensor.lux",
             CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_STATE,
             CONF_ATTRIBUTE: "brightness",
-        }
+        },
+        EN_TEXTS,
     )
     assert "dynamic attribute" in s and "`sensor.lux`.state" in s
 
@@ -346,7 +352,8 @@ def test_summary_dynamic_attribute_from_attribute():
             CONF_SOURCE_VALUE_FROM: SOURCE_VALUE_FROM_ATTRIBUTE,
             CONF_SOURCE_ATTRIBUTE: "brightness",
             CONF_ATTRIBUTE: "brightness",
-        }
+        },
+        EN_TEXTS,
     )
     assert "`light.src`.brightness" in s
 

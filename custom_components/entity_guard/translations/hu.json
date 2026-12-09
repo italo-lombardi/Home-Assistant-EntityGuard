@@ -53,7 +53,7 @@
           "add_flags": "Jelölje be, ha további feltételeket szeretne megkövetelni (pl. csak akkor kényszerítsen, ha senki sincs otthon, csak naplemente után). Hagyja bejelöletlenül, hogy minden alkalommal kényszerítsen, amikor a trigger aktiválódik.",
           "custom_rate_limit": "A hurokvédelem automatikusan elnyomja a szabályt, ha percenként több mint 10-szer aktiválódik (alapértelmezett). Hagyja bejelöletlenül az alapértelmezett használatához. Jelölje be, hogy saját számot állítson be, vagy hogy a hurokvédelmet teljesen kikapcsolja egy későbbi képernyőn.",
           "add_debounce": "Jelölje be, hogy minden kényszerítés után várakozási idő következzen: miután a szabály kényszerített egy célt, a későbbi képernyőn beállított ideig visszatartja az adott célra vonatkozó további kényszerítéseket, majd az ablak lejártakor még egyszer ellenőrzi a célt. Az első kényszerítést nem késlelteti – arra a késleltetést használja. Hagyja bejelöletlenül, hogy minden változásra fellépjen.",
-          "verify_enabled": "Jelölje be, hogy a kényszerítés után megerősítse, a cél valóban elérte-e a kívánt állapotot. A szabály az eszköz saját állapotváltozását figyeli (általában egy másodpercen belül), és addig ismétli a kényszerítést, amíg a cél be nem áll, ha az eszköz elfogadta a parancsot, de valójában nem változott meg; néhány másodperces határidő csak tartalékként szolgál a néma eszközökhöz. Azt a célt, amely egyáltalán nem áll helyre, a hurokvédelem automatikusan felfüggeszti, majd ismét újrapróbálkozik. Csak állapot módú szabályoknál jelenik meg."
+          "verify_enabled": "Jelölje be, hogy a kényszerítés után megerősítse, a cél valóban elérte-e a kívánt állapotot. A szabály az eszköz saját állapotváltozását figyeli (általában egy másodpercen belül), és addig ismétli a kényszerítést, amíg a cél be nem áll, ha az eszköz elfogadta a parancsot, de valójában nem változott meg; néhány másodperces határidő csak tartalékként szolgál a néma eszközökhöz. Azt a célt, amely egyáltalán nem áll helyre, a hurokvédelem automatikusan elnyomja, majd ismét újrapróbálkozik. Csak állapot módú szabályoknál jelenik meg."
         }
       },
       "flags": {
@@ -174,6 +174,7 @@
       "empty_source_entity": "Válasszon egy forrás entitást, amelyet a cél követni fog.",
       "source_in_targets": "A forrás entitás nem lehet egyben cél is.",
       "attribute_invalid_for_target": "A kiválasztott cél entitások egyike sem támogat olyan attribútumot, amelyet az Entity Guard be tud állítani. Használjon helyette állapot módú szabályt.",
+      "follow_target_no_on_off": "A dinamikus állapotú (követési módú) szabály be- és kikapcsolja a cél entitásait, de a kiválasztott cél entitások közül legalább egy nem kapcsolható be is, ki is. Távolítsa el, vagy használjon helyette rögzített állapotú szabályt.",
       "stored_attribute_unsupported": "A kiválasztott cél entitások nem támogatják a szabály attribútumát ({attribute}). Válasszon egyet az általuk támogatott attribútumok közül.",
       "source_attribute_required": "Válassza ki a beolvasandó forrás attribútumot, vagy állítsa az 'Érték olvasása innen' beállítást Állapotra.",
       "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Válassza inkább az „Állapot” lehetőséget."
@@ -253,7 +254,7 @@
           "debounce_seconds": "Ablak másodpercben. Min. 0, max. 86400 (24 óra).",
           "rate_limit_enabled": "Jelölje be a hurokvédelem bekapcsolva tartásához (ajánlott). Vegye ki a jelölést, hogy letiltsa ehhez a szabályhoz — a megszaladt hurkok nem állnak le automatikusan.",
           "max_enforcements_per_minute": "Hány kényszerítés engedélyezett percenként, mielőtt a szabály automatikusan elnyomja magát 15 percre. Min. 1, max. 600. Figyelmen kívül hagyva, ha a hurokvédelem fentebb ki van kapcsolva.",
-          "verify_enabled": "Jelölje be, hogy a kényszerítés után megerősítse, a cél valóban elérte-e a kívánt állapotot. A szabály az eszköz saját állapotváltozását figyeli (általában egy másodpercen belül), és addig ismétli a kényszerítést, amíg a cél be nem áll, ha az eszköz elfogadta a parancsot, de valójában nem változott meg; néhány másodperces határidő csak tartalékként szolgál a néma eszközökhöz. Azt a célt, amely egyáltalán nem áll helyre, a hurokvédelem automatikusan felfüggeszti, majd ismét újrapróbálkozik. Csak állapot módú szabályoknál jelenik meg."
+          "verify_enabled": "Jelölje be, hogy a kényszerítés után megerősítse, a cél valóban elérte-e a kívánt állapotot. A szabály az eszköz saját állapotváltozását figyeli (általában egy másodpercen belül), és addig ismétli a kényszerítést, amíg a cél be nem áll, ha az eszköz elfogadta a parancsot, de valójában nem változott meg; néhány másodperces határidő csak tartalékként szolgál a néma eszközökhöz. Azt a célt, amely egyáltalán nem áll helyre, a hurokvédelem automatikusan elnyomja, majd ismét újrapróbálkozik. Csak állapot módú szabályoknál jelenik meg."
         }
       },
       "edit_attribute_params": {
@@ -328,6 +329,7 @@
       "empty_source_entity": "Válasszon egy forrás entitást, amelyet a cél követni fog.",
       "source_in_targets": "A forrás entitás nem lehet egyben cél is.",
       "attribute_invalid_for_target": "A kiválasztott cél entitások egyike sem támogat olyan attribútumot, amelyet az Entity Guard be tud állítani. Használjon helyette állapot módú szabályt.",
+      "follow_target_no_on_off": "A dinamikus állapotú (követési módú) szabály be- és kikapcsolja a cél entitásait, de a kiválasztott cél entitások közül legalább egy nem kapcsolható be is, ki is. Távolítsa el, vagy használjon helyette rögzített állapotú szabályt.",
       "stored_attribute_unsupported": "A kiválasztott cél entitások nem támogatják a szabály attribútumát ({attribute}). Válasszon egyet az általuk támogatott attribútumok közül.",
       "source_attribute_required": "Válassza ki a beolvasandó forrás attribútumot, vagy állítsa az 'Érték olvasása innen' beállítást Állapotra.",
       "source_has_no_attributes": "A forrás entitásnak nincsenek beolvasható attribútumai. Válassza inkább az „Állapot” lehetőséget."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Több Entity Guard szabály is a(z) {rule_id} nevet viseli; használja helyette a szabály UUID-ját (a hozzá tartozó Szabály azonosító érzékelő állapotát)."
+    },
+    "summary_name": {
+      "message": "**Név:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cél:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Célok:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Szabály:** ha az állapot {triggers} → kényszerítés: `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Szabály:** dinamikus állapot — követi: {source} (tükrözés)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Szabály:** dinamikus állapot — követi: {source} (invertálás)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Szabály:** dinamikus attribútum — `{attribute}` követi: {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Szabály:** ha `{attribute}` eltér ettől: `{target_value}` → egyezés kikényszerítése"
+    },
+    "summary_rule_clamp": {
+      "message": "**Szabály:** ha `{attribute}` {operator} `{threshold}` → korlátozás erre: `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Késleltetés:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Késleltetés:** {delay} s (azonnali)"
+    },
+    "summary_delay_on": {
+      "message": "**Késleltetés bekapcsoláskor:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Késleltetés bekapcsoláskor:** {delay} s (azonnali)"
+    },
+    "summary_delay_off": {
+      "message": "**Késleltetés kikapcsoláskor:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Késleltetés kikapcsoláskor:** {delay} s (azonnali)"
+    },
+    "summary_conditions": {
+      "message": "**Feltételek (mindegyiknek egyeznie kell):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Feltételek:** nincs"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** letiltva"
+    },
+    "summary_loop": {
+      "message": "**Hurokvédelem:** automatikus elnyomás {minutes} percre, ha több mint {rate}/perc"
+    },
+    "summary_loop_off": {
+      "message": "**Hurokvédelem:** letiltva"
+    },
+    "summary_safety": {
+      "message": "**Biztonság:** nyugtázva"
+    },
+    "summary_verify": {
+      "message": "**Ellenőrzés:** újraellenőrzés kényszerítés után; újrapróbálkozás, ha nem teljesült"
+    },
+    "state_hint": {
+      "message": "{entity_id} jelenlegi állapota: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} jelenlegi állapota: (ismeretlen — az entitás nem található)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "A szabály kényszerítési hurkot észlelt",
       "verified": "A szabály ellenőrizte, hogy egy cél elérte a kívánt állapotot",
       "unreachable": "A szabály nem tudta a célt a kívánt állapotba kényszeríteni",
-      "cancelled": "A szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel)",
+      "cancelled": "A szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás offline lett)",
       "suppressed": "A szabályt kézzel elnyomták (szolgáltatás, kártya vagy vészleállítás)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: egy szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel)",
-      "description": "Akkor aktiválódik, amikor egy szabály eredmény nélkül elvet egy megkezdett ellenőrzési ciklust, mert egy külső feltétel megváltozott (a szabályt elnyomták, letiltották, a főkapcsolót kikapcsolták, vagy a feltételei már nem teljesülnek).",
+      "name": "Entity Guard: egy szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás offline lett)",
+      "description": "Akkor aktiválódik, amikor egy szabály eredmény nélkül elvet egy megkezdett ellenőrzési ciklust, mert egy külső feltétel megváltozott (a szabályt elnyomták, letiltották, a főkapcsolót kikapcsolták, a feltételei már nem teljesülnek, vagy a cél vagy a követett forrás offline lett).",
       "fields": {
         "config_entry_id": {
           "name": "Szabály (hagyja üresen bármely szabályhoz)",

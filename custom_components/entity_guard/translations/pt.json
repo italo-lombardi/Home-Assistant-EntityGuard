@@ -174,6 +174,7 @@
       "empty_source_entity": "Escolha uma entidade de origem para o alvo seguir.",
       "source_in_targets": "A entidade de origem não pode também ser um alvo.",
       "attribute_invalid_for_target": "Nenhuma das entidades alvo selecionadas suporta um atributo que o Entity Guard possa definir. Em vez disso, use uma regra no modo de estado.",
+      "follow_target_no_on_off": "Uma regra de estado dinâmico (modo de seguimento) liga e desliga as suas entidades alvo, mas pelo menos uma das entidades alvo selecionadas não pode ser tanto ligada como desligada. Remova-a ou, em vez disso, use uma regra de estado fixo.",
       "stored_attribute_unsupported": "As entidades alvo selecionadas não suportam o atributo da regra ({attribute}). Escolha um dos atributos que elas suportam.",
       "source_attribute_required": "Escolha o atributo de origem a ler, ou defina 'Ler valor de' como Estado.",
       "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escolha \"Estado\" em vez disso."
@@ -328,6 +329,7 @@
       "empty_source_entity": "Escolha uma entidade de origem para o alvo seguir.",
       "source_in_targets": "A entidade de origem não pode também ser um alvo.",
       "attribute_invalid_for_target": "Nenhuma das entidades alvo selecionadas suporta um atributo que o Entity Guard possa definir. Em vez disso, use uma regra no modo de estado.",
+      "follow_target_no_on_off": "Uma regra de estado dinâmico (modo de seguimento) liga e desliga as suas entidades alvo, mas pelo menos uma das entidades alvo selecionadas não pode ser tanto ligada como desligada. Remova-a ou, em vez disso, use uma regra de estado fixo.",
       "stored_attribute_unsupported": "As entidades alvo selecionadas não suportam o atributo da regra ({attribute}). Escolha um dos atributos que elas suportam.",
       "source_attribute_required": "Escolha o atributo de origem a ler, ou defina 'Ler valor de' como Estado.",
       "source_has_no_attributes": "A entidade de origem não tem atributos para ler. Escolha \"Estado\" em vez disso."
@@ -342,6 +344,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Há várias regras do Entity Guard com o nome {rule_id}; use antes o UUID da regra (o estado do respetivo sensor «ID da regra»)."
+    },
+    "summary_name": {
+      "message": "**Nome:** {name}"
+    },
+    "summary_target": {
+      "message": "**Alvo:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Alvos:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regra:** quando o estado é {triggers} → forçar `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regra:** estado dinâmico — segue {source} (espelhado)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regra:** estado dinâmico — segue {source} (invertido)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regra:** atributo dinâmico — `{attribute}` segue {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regra:** quando `{attribute}` difere de `{target_value}` → aplicar correspondência"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regra:** quando `{attribute}` {operator} `{threshold}` → limitar a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Atraso:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Atraso:** {delay}s (imediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Atraso (ligar):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Atraso (ligar):** {delay}s (imediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Atraso (desligar):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Atraso (desligar):** {delay}s (imediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condições (todas têm de coincidir):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condições:** nenhuma"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** desativado"
+    },
+    "summary_loop": {
+      "message": "**Proteção contra ciclos:** supressão automática durante {minutes} min acima de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Proteção contra ciclos:** desativada"
+    },
+    "summary_safety": {
+      "message": "**Segurança:** confirmada"
+    },
+    "summary_verify": {
+      "message": "**Verificar:** voltar a verificar após aplicar; repetir se não atingido"
+    },
+    "state_hint": {
+      "message": "{entity_id} está atualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} está atualmente: (desconhecido — entidade não encontrada)"
     }
   },
   "services": {
@@ -584,7 +661,7 @@
       "loop_detected": "Regra detetou um ciclo de aplicação",
       "verified": "Regra verificou que um alvo atingiu o estado pretendido",
       "unreachable": "Regra não conseguiu que um alvo atingisse o estado pretendido",
-      "cancelled": "Regra abandonou um ciclo de verificação (a condição mudou)",
+      "cancelled": "Regra abandonou um ciclo de verificação (a condição mudou ou o alvo ou a entidade de origem ficou indisponível)",
       "suppressed": "Regra suprimida manualmente (serviço, cartão ou paragem de emergência)"
     }
   },
@@ -640,8 +717,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: uma regra abandonou um ciclo de verificação (uma condição mudou)",
-      "description": "Dispara quando uma regra abandona um ciclo de verificação iniciado sem veredicto porque uma condição externa mudou (a regra foi suprimida, desativada, o interruptor principal foi desligado ou as suas condições já não são cumpridas).",
+      "name": "Entity Guard: uma regra abandonou um ciclo de verificação (uma condição mudou ou o alvo ou a entidade de origem ficou indisponível)",
+      "description": "Dispara quando uma regra abandona um ciclo de verificação iniciado sem veredicto porque uma condição externa mudou (a regra foi suprimida, desativada, o interruptor principal foi desligado, as suas condições já não são cumpridas ou o alvo ou a entidade de origem ficou indisponível).",
       "fields": {
         "config_entry_id": {
           "name": "Regra (deixe vazio para qualquer regra)",
