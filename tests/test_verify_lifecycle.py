@@ -1322,10 +1322,11 @@ async def test_reported_attempts_cleared_by_drop_next_cycle_starts_at_1(
     assert harness.engine._verify_sent == {}
 
 
-async def test_fast_confirm_drop_clears_reported_attempts(harness):
-    """Fast-confirm drop: the device obeys IN-CALL while the rule's flag lapses
-    during the same await → cancelled(flags_unmet) from the enforce tail, and
-    the fresh cycle's reported counter is gone at once."""
+async def test_in_call_drop_clears_reported_attempts(harness):
+    """In-call drop: the rule's flag lapses during the await, THEN the device
+    obeys → the ACK is judged at ACK time (pre-armed cycle) as reached-but-
+    dropped → cancelled(flags_unmet), and the cycle's reported counter is gone
+    at once."""
     hass = harness.hass
     hass.states.async_set(FLAG, "on")
     hass.states.async_set(TARGET, "off")
@@ -1334,8 +1335,8 @@ async def test_fast_confirm_drop_clears_reported_attempts(harness):
 
     async def _obey_and_drop_flag(call: ServiceCall) -> None:
         harness.calls.append(call)
-        hass.states.async_set(TARGET, "off")
         hass.states.async_set(FLAG, "off")
+        hass.states.async_set(TARGET, "off")
 
     hass.services.async_register("light", "turn_off", _obey_and_drop_flag)
     await _set(harness, TARGET, "on")

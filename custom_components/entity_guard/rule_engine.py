@@ -1509,6 +1509,13 @@ class RuleEngine:
         """
         attempts = self._verify_sent.pop(entity_id, 1)
         self._verify_attempts.pop(entity_id, None)
+        _LOGGER.debug(
+            "Verify confirmed: rule=%s target=%s attempts=%d forced=%s",
+            self._config.name,
+            entity_id,
+            attempts,
+            forced,
+        )
         # Confirmed success — the one clean signal automations gate on. verify-on
         # by construction, success-only (reached desired), one pulse per cycle.
         # Arms the recently_enforced_verified sensor too.
@@ -1616,6 +1623,67 @@ class RuleEngine:
     # `_forced_verifications` for the duration of the cycle so the event path (which has
     # no call frame) can read it.
     # ──────────────────────────────────────────────────────────────────────────
+    def _pre_arm_verify(
+        self, entity_id: str, forced: bool, is_corrective: bool
+    ) -> Callable[[], None] | None:
+        """Open the initial enforce's verify cycle BEFORE its service await.
+
+        Registers a timer-less marker in _pending_verifications (plus the cycle's
+        forced bit and sent count) so the event path confirms VERIFIED — or drops
+        it — at ACK time, while the call is still in flight, and the card paints
+        VERIFYING instead of falling back to CONDITIONAL mid-call. The deadline
+        timer is started only at the call's return (_arm_verify in the enforce
+        tail) when nothing resolved the cycle in-call, so no corrective can run
+        while the original command is in flight. Returns the marker (identity
+        token for the tail / _release_pre_arm), or None when no verify applies:
+        a corrective (its cycle already holds its handle), verify off, a non-state
+        mode, a disabled rule / master off, or a cycle already in flight.
+        """
+        if (
+            is_corrective
+            or self._is_unloaded
+            or not self._config.verify_enabled
+            or self._config.mode not in (MODE_FIXED_STATE, MODE_DYNAMIC_STATE)
+            or not self._state.enabled
+            or not self._master_enabled_getter()
+            or entity_id in self._pending_verifications
+        ):
+            return None
+
+        def marker() -> None:
+            """No timer to cancel yet (_cancel_verify calls it harmlessly)."""
+
+        self._verify_attempts.pop(entity_id, None)
+        self._verify_sent[entity_id] = 1  # this enforce's command
+        if forced:
+            self._forced_verifications.add(entity_id)
+        else:
+            self._forced_verifications.discard(entity_id)
+        self._pending_verifications[entity_id] = marker
+        _LOGGER.debug(
+            "Verify pre-armed (in-call): rule=%s target=%s forced=%s",
+            self._config.name,
+            entity_id,
+            forced,
+        )
+        return marker
+
+    def _release_pre_arm(
+        self, entity_id: str, marker: Callable[[], None] | None
+    ) -> None:
+        """Silently drop a still-unresolved pre-arm marker (failed/aborted call).
+
+        No verdict: the command never succeeded, so the cycle never really armed.
+        A cycle already resolved in-call (VERIFIED / cancelled) is not ours any
+        more and is left alone.
+        """
+        if marker is None or self._pending_verifications.get(entity_id) is not marker:
+            return
+        self._pending_verifications.pop(entity_id, None)
+        self._forced_verifications.discard(entity_id)
+        self._verify_attempts.pop(entity_id, None)
+        self._verify_sent.pop(entity_id, None)
+
     def _arm_verify(
         self,
         entity_id: str,
@@ -1634,6 +1702,13 @@ class RuleEngine:
         """
         if started is None:
             started = dt_util.now()
+        _LOGGER.debug(
+            "Verify armed: rule=%s target=%s forced=%s user_id=%s",
+            self._config.name,
+            entity_id,
+            forced,
+            user_id,
+        )
         self._cancel_verify(entity_id)
         if forced:
             self._forced_verifications.add(entity_id)
@@ -1788,6 +1863,13 @@ class RuleEngine:
             # event drops it with cancelled(target_offline), and the corrective's
             # own ACK confirms through the event path (attempts already counted).
             self._pending_verifications[entity_id] = my_cancel
+            _LOGGER.debug(
+                "Verify corrective: rule=%s target=%s attempt=%d forced=%s",
+                self._config.name,
+                entity_id,
+                attempts + 1,
+                is_forced,
+            )
             try:
                 await self._enforce(
                     entity_id,
@@ -2133,6 +2215,17 @@ class RuleEngine:
                 )
             )
             pending_cancel = False
+            # PRE-ARM the verify cycle before the await (initial enforce only;
+            # a corrective's cycle already holds its handle). A timer-less marker in
+            # _pending_verifications lets the event path confirm VERIFIED (or drop)
+            # AT ACK TIME: a slow call (light group waiting on a dead member) must
+            # not defer the verdict to the call's return, nor judge a third-party
+            # move that lands before it. The deadline starts only at the return.
+            pre_arm = self._pre_arm_verify(entity_id, forced, is_corrective)
+            if pre_arm is not None:
+                # Send dispatched: paint VERIFYING (outranks CONDITIONAL) for the
+                # in-call window instead of holding ENFORCING / showing CONDITIONAL.
+                self._apply_idle_status()
             try:
                 # Bound the call: a hung integration would otherwise block here
                 # forever while holding reentrance_lock, freezing the rule without
@@ -2141,19 +2234,26 @@ class RuleEngine:
                 # the lock — our coroutine frame is cleaned up, though a pathological
                 # integration ignoring cancellation may still finish its side effect
                 # in the background (not a leak this wrapper introduces).
-                while True:
-                    try:
-                        await asyncio.shield(call)
-                        break
-                    except asyncio.CancelledError:
-                        if call.cancelled():
-                            # The call itself was cancelled (not us) — real abort.
-                            raise
-                        # Our frame was cancelled by the per-entity replace. Keep
-                        # waiting on the shielded call so the device move + tail
-                        # still complete; record the cancel to re-raise at the end.
-                        pending_cancel = True
-                        continue
+                try:
+                    while True:
+                        try:
+                            await asyncio.shield(call)
+                            break
+                        except asyncio.CancelledError:
+                            if call.cancelled():
+                                # The call itself was cancelled (not us) — real abort.
+                                raise
+                            # Our frame was cancelled by the per-entity replace. Keep
+                            # waiting on the shielded call so the device move + tail
+                            # still complete; record the cancel to re-raise at the end.
+                            pending_cancel = True
+                            continue
+                except BaseException:
+                    # Failed / timed-out / aborted call: drop the pre-arm marker
+                    # silently (no verdict: the cycle never armed) BEFORE the
+                    # handlers below paint status, so no stuck VERIFYING.
+                    self._release_pre_arm(entity_id, pre_arm)
+                    raise
             except TimeoutError:
                 # 3.11+: TimeoutError is an alias of asyncio.TimeoutError. str() of it
                 # is empty, so synthesize a non-empty message for the card/last_error.
@@ -2289,7 +2389,8 @@ class RuleEngine:
                 and self._config.mode in (MODE_FIXED_STATE, MODE_DYNAMIC_STATE)
                 and self._state.enabled
                 and self._master_enabled_getter()
-                and entity_id not in self._pending_verifications
+                and pre_arm is not None
+                and self._pending_verifications.get(entity_id) is pre_arm
             ):
                 # Already-pending guard: a verify in flight owns its deadline timer
                 # and corrective loop. A re-enforce fired by an intermediate event
@@ -2304,16 +2405,18 @@ class RuleEngine:
                 # its attribution is the prior cycle's. Edge-only (single-entity
                 # reached event confirms+pops in ~100ms); carry a cycle-id on the
                 # pending entry if that attribution ever needs to be exact.
-                self._verify_attempts.pop(entity_id, None)
-                self._verify_sent[entity_id] = 1  # this enforce's command
+                # Pre-arm identity: only OUR still-unresolved marker starts the
+                # deadline (measured from the call's return). An in-call ACK that
+                # already resolved the cycle (VERIFIED, or a cancelled drop) popped
+                # it → no deadline, no corrective. Counters were set at pre-arm.
                 self._arm_verify(
                     entity_id, trigger_context_id, forced=forced, user_id=user_id
                 )
-                # Fast-confirm: a responsive target with blocking=True commits its
-                # post-enforce state to hass DURING the shielded await above, so
-                # the ACK state_changed already fired while _pending_verifications
-                # was empty — the event-driven confirm (_handle_state_event)
-                # missed it, and verify would otherwise eat the full
+                # Fast-confirm: the event path confirms an in-call ACK through the
+                # pre-arm marker; this re-read covers a target that reads reached
+                # now without a qualifying event (e.g. state set without a
+                # state_changed the listener judged reached), which would otherwise
+                # eat the full
                 # VERIFY_DELAY_SECONDS blind deadline before re-reading (the
                 # user-visible "why the long delay before validation"). Re-read
                 # live state synchronously now that the verify is armed: if
@@ -3586,6 +3689,13 @@ class RuleEngine:
         EVENT_UNREACHABLE with the abandonment `reason` in place of the failure one.
         `forced` = manual force cycle (see _fire_verified).
         """
+        _LOGGER.debug(
+            "Verify dropped: rule=%s target=%s reason=%s forced=%s",
+            self._config.name,
+            target_entity_id,
+            reason,
+            forced,
+        )
         self._hass.bus.async_fire(
             EVENT_CANCELLED,
             {
