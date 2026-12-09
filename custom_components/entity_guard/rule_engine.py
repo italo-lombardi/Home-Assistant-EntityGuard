@@ -1221,18 +1221,7 @@ class RuleEngine:
             if self._is_unloaded or self._hass.is_stopping:
                 return
             self._apply_idle_status()
-            # F-010: the cooldown lockout dropped any drift that happened inside
-            # it, so re-check the target once now that it has ended. async_evaluate
-            # owns the enabled / master / startup-grace / suppression / conditions
-            # gates. Only for a current target: a cooldown restored for an entity
-            # an options edit removed from the rule must never be commanded.
-            # A pending verify cycle owns the entity: its deadline re-judges it,
-            # and an extra command here would skew the reported attempts.
-            if (
-                _eid in self._config.target_entities
-                and _eid not in self._pending_verifications
-            ):
-                self._schedule_eval_task(_eid, self._hass.states.get(_eid))
+            self._recheck_after_cooldown(_eid)
 
         # HassJob(cancel_on_shutdown): test-harness lingering-timer tolerance; the
         # prod core-shutdown guard is the is_stopping check above. See async_setup.
@@ -1246,6 +1235,22 @@ class RuleEngine:
             ),
         )
         self._cooldown_broadcast_unsubs[entity_id] = unsub
+
+    def _recheck_after_cooldown(self, entity_id: str) -> None:
+        """Re-check one target once its cooldown has ended (F-010).
+
+        The cooldown lockout dropped any drift that happened inside it.
+        async_evaluate owns the enabled / master / startup-grace / suppression /
+        conditions gates. Only for a current target: a cooldown restored for an
+        entity an options edit removed from the rule must never be commanded.
+        A pending verify cycle owns the entity: its deadline re-judges it, and an
+        extra command here would skew the reported attempts.
+        """
+        if (
+            entity_id in self._config.target_entities
+            and entity_id not in self._pending_verifications
+        ):
+            self._schedule_eval_task(entity_id, self._hass.states.get(entity_id))
 
     def _rearm_cooldown_broadcasts(self, now: datetime) -> None:
         """Re-arm expiry timers for every still-live cooldown.
@@ -2779,13 +2784,15 @@ class RuleEngine:
             self._schedule_suppression_timer()
 
     async def async_reset_cooldowns(self) -> None:
-        """Clear all per-entity cooldowns immediately.
+        """Clear all per-entity cooldowns immediately and re-check those targets.
 
         Suppression state is preserved (use async_unsuppress to clear it). The
         EG-4 expiry timer is re-armed so a pending suppression window still
         fires its expiry callback after this reset.
         """
         _LOGGER.info("Resetting cooldowns for rule '%s'", self._config.name)
+        now = dt_util.now()
+        live = [e for e, end in self._state.cooldowns.items() if end > now]
         self._state.cooldowns.clear()
         for cancel in list(self._cooldown_broadcast_unsubs.values()):
             try:
@@ -2823,6 +2830,10 @@ class RuleEngine:
         # sensors reflecting recently_enforced refresh.
         if had_recently_enforced and self._current_status == prev_status:
             self._broadcast_status()
+        # The reset ends every live cooldown early: re-check those targets once,
+        # exactly like a natural expiry (drift inside the lockout was dropped).
+        for entity_id in live:
+            self._recheck_after_cooldown(entity_id)
 
     async def async_suppress(
         self, duration_minutes: float, user_id: str | None = None

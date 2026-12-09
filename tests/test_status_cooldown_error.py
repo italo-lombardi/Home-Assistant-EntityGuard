@@ -48,6 +48,7 @@ ENABLED = "switch.r_enabled"
 MASTER = "switch.entity_guard_hub_master_enabled"
 FORCE = "button.r_test_enforce"
 CLEAR_HISTORY = "button.r_clear_history_counters"
+RESET = "button.r_reset_cooldowns"
 MAX_PER_MIN = "number.r_max_enforcements_per_minute"
 GRACE = STARTUP_GRACE_PERIOD_SECONDS + 1
 DEBOUNCE = 300
@@ -382,6 +383,68 @@ async def test_expiry_recheck_skips_removed_target(hass: HomeAssistant, freezer)
     await _tick(hass, freezer, GRACE)
     assert "light.other" in _engine(hass, rule)._state.cooldowns
     await _tick(hass, freezer, DEBOUNCE)
+    assert light.count("light.other") == 1
+
+
+# P-011: Reset cooldowns ends the lockout early → same guarded re-check as expiry.
+
+
+async def test_reset_cooldowns_rechecks_drifted_target_once(
+    hass: HomeAssistant, freezer
+):
+    light = FakeLight(hass)
+    await _set(hass, "light.test", "off")
+    await _setup(hass, freezer)
+    await _enforce_then_comply(hass, freezer, light)
+    await _tick(hass, freezer, 10)
+    await _set(hass, "light.test", "on")  # drift inside the lockout
+    assert light.count() == 1
+
+    await _press(hass, RESET)
+    assert light.count() == 2  # re-enforced once, not waiting for expiry
+    await _set(hass, "light.test", "off")  # device complies this time
+    await _tick(hass, freezer, DEBOUNCE + 1)
+    assert light.count() == 2  # the old expiry timer was cancelled: no extra call
+
+
+async def test_reset_cooldowns_compliant_target_no_call(hass: HomeAssistant, freezer):
+    light = FakeLight(hass)
+    await _set(hass, "light.test", "off")
+    await _setup(hass, freezer)
+    await _enforce_then_comply(hass, freezer, light)
+    await _press(hass, RESET)
+    assert light.count() == 1
+
+
+@pytest.mark.parametrize("gate", ["disabled", "master_off", "suppressed"])
+async def test_reset_cooldowns_recheck_guarded(hass: HomeAssistant, freezer, gate):
+    light = FakeLight(hass)
+    await _set(hass, "light.test", "off")
+    await _setup(hass, freezer)
+    await _enforce_then_comply(hass, freezer, light)
+    await _set(hass, "light.test", "on")  # drift inside the lockout
+    if gate == "disabled":
+        await _switch(hass, ENABLED, False)
+    elif gate == "master_off":
+        await _switch(hass, MASTER, False)
+    else:
+        await _suppress(hass, 30)
+    await _press(hass, RESET)
+    assert light.count() == 1
+
+
+async def test_reset_cooldowns_skips_removed_target(hass: HomeAssistant, freezer):
+    light = FakeLight(hass)
+    await _set(hass, "light.test", "off")
+    await _set(hass, "light.other", "off")
+    rule = await _setup(hass, freezer, target_entities=["light.test", "light.other"])
+    await _set(hass, "light.other", "on")  # enforced, device ignores it
+    hass.config_entries.async_update_entry(
+        rule, options={"target_entities": ["light.test"]}
+    )
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, GRACE)
+    await _press(hass, RESET)
     assert light.count("light.other") == 1
 
 
