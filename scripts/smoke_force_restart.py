@@ -41,8 +41,9 @@ eg_smoke_fixtures.yaml — switch.eg_smoke_slow (turn_on holds the blocking call
      the first): panic_stop → the queued second enforce re-checks the gates
      and is dropped.
 panic_stop is GLOBAL (every rule is disabled + suppressed 60 min, master off).
-Each panic leg snapshots every Entity Guard rule's enabled switch and
-suppression first and restores both (and the master) in `finally`.
+Each panic leg first seeds a throwaway rule suppressed 120 min, snapshots every
+Entity Guard rule's enabled switch and suppression, and restores both (and the
+master) in `finally`; the seed must come back at ~120 min, not panic's 60.
 
 Reuses smoke_follow.py + smoke_verify_enforce.py helpers.
 Requires the restart-semantics fix deployed to serene_booth.
@@ -157,10 +158,9 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
     # max), so a rule that was already suppressed must be re-suppressed for its
     # remaining time. A loop-protection suppression can't be restored as such:
     # re-suppressing makes it a manual one (same end time, reason lost).
-    now_ts = datetime.now(UTC)
     for r in snap["rules"]:
         until = _until(r)
-        left = (until - now_ts).total_seconds() if until else 0
+        left = (until - datetime.now(UTC)).total_seconds() if until else 0
         try:
             if left > 0:
                 sf.api(
@@ -180,7 +180,7 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
                     {"rule_id": r["rule_id"]},
                 )
         except Exception as e:
-            print(f"  [WARN] suppression restore failed for {r['name']}: {e}")
+            sf.check(f"restore: {r['name']} suppression call", False, str(e))
     time.sleep(1)
     now = {r["rule_id"]: r for r in _list_rules(token)}
     for r in snap["rules"]:
@@ -191,7 +191,7 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
             f"enabled={cur.get('enabled')}",
         )
         until = _until(r)
-        if until is None or until <= now_ts:
+        if until is None or until <= datetime.now(UTC):
             sf.check(
                 f"restore: {r['name']} not left suppressed",
                 cur.get("suppressed_until") is None,
@@ -207,9 +207,43 @@ def _restore(token: str, snap: dict, master_was: str | None) -> None:
             )
 
 
+def _seed_suppressed(token: str, leg: str) -> str:
+    """Throwaway rule suppressed 120 min, so every panic leg has a pre-suppressed
+    rule whose window _restore must bring back (~120, not panic's 60). Returns
+    its entry_id. Suppressed right after create, before startup grace ends, so it
+    never enforces on the light."""
+    name = f"EG Smoke Panic PreSup {leg} {int(time.time())}"
+    entry = _flow(
+        token,
+        {"rule_name": name, "target_entities": [TARGETS[1]], "mode": "fixed_state"},
+        {
+            "state": {
+                "trigger_states": ["off"],
+                "target_state": "on",
+                "delay_seconds": 0,
+            }
+        },
+    )
+    for _ in range(20):
+        rule = next((r for r in _list_rules(token) if r["name"] == name), None)
+        if rule:
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError(f"seed rule {name} never appeared in list_rules")
+    sf.api(
+        token,
+        "POST",
+        "/api/services/entity_guard/suppress",
+        {"rule_id": rule["rule_id"], "duration_minutes": 120},
+    )
+    return entry
+
+
 def _panic_case(token: str, leg: str, forced: bool) -> bool:
     """One panic_stop-mid-fan-out case. Returns True when green."""
     ok = True
+    seed = _seed_suppressed(token, leg)
     snap = _rules(token)
     master_was = sf.get_state(token, MASTER).get("state")
     rule_name = f"EG Smoke Panic {leg} {int(time.time())}"
@@ -297,11 +331,12 @@ def _panic_case(token: str, leg: str, forced: bool) -> bool:
             ok = ok and cond
     finally:
         _restore(token, snap, master_was)
-        try:
-            sf.api(token, "DELETE", f"/api/config/config_entries/entry/{entry}")
-            sf.CREATED.remove(entry)
-        except Exception as e:
-            print(f"  [WARN] delete failed for {entry}: {e}")
+        for eid in (entry, seed):
+            try:
+                sf.api(token, "DELETE", f"/api/config/config_entries/entry/{eid}")
+                sf.CREATED.remove(eid)
+            except Exception as e:
+                print(f"  [WARN] delete failed for {eid}: {e}")
         _boolean(token, SLOW_B, False)
         _boolean(token, SECOND_B, False)
     return ok
@@ -378,6 +413,8 @@ def main() -> int:
                 ok = _panic_case(token, leg, forced) and ok
         finally:
             sf.api(token, "DELETE", f"/api/states/{FLAG}")
+    # _restore's checks feed sf.FAILS only, not `ok`: fold them in.
+    ok = ok and not sf.FAILS
     print("RESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
