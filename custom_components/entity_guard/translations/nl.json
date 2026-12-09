@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Meerdere Entity Guard-regels heten {rule_id}; gebruik in plaats daarvan de UUID van de regel (de status van de bijbehorende Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Naam:** {name}"
+    },
+    "summary_target": {
+      "message": "**Doel:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Doelen:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** wanneer status {triggers} is → dwing `{target_state}` af"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamische status — volgt {source} (spiegelen)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamische status — volgt {source} (omkeren)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisch attribuut — `{attribute}` volgt {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** wanneer `{attribute}` afwijkt van `{target_value}` → overeenkomst afdwingen"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** wanneer `{attribute}` {operator} `{threshold}` → begrenzen tot `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Vertraging:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Vertraging:** {delay}s (direct)"
+    },
+    "summary_delay_on": {
+      "message": "**Vertraging (aan):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Vertraging (aan):** {delay}s (direct)"
+    },
+    "summary_delay_off": {
+      "message": "**Vertraging (uit):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Vertraging (uit):** {delay}s (direct)"
+    },
+    "summary_conditions": {
+      "message": "**Voorwaarden (alle moeten overeenkomen):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Voorwaarden:** geen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** uitgeschakeld"
+    },
+    "summary_loop": {
+      "message": "**Lusbeveiliging:** automatisch onderdrukt voor {minutes} min boven {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Lusbeveiliging:** uitgeschakeld"
+    },
+    "summary_safety": {
+      "message": "**Veiligheid:** bevestigd"
+    },
+    "summary_verify": {
+      "message": "**Controleren:** opnieuw controleren na afdwingen; opnieuw proberen als niet bereikt"
+    },
+    "state_hint": {
+      "message": "{entity_id} is momenteel: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} is momenteel: (onbekend — entiteit niet gevonden)"
     }
   },
   "services": {

@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Hi ha diverses regles d'Entity Guard anomenades {rule_id}; feu servir l'UUID de la regla (l'estat del seu sensor «ID de la regla»)."
+    },
+    "summary_name": {
+      "message": "**Nom:** {name}"
+    },
+    "summary_target": {
+      "message": "**Entitat objectiu:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Entitats objectiu:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regla:** quan l'estat és {triggers} → força `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regla:** estat dinàmic — segueix {source} (reflectit)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regla:** estat dinàmic — segueix {source} (invertit)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regla:** atribut dinàmic — `{attribute}` segueix {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regla:** quan `{attribute}` difereix de `{target_value}` → aplica la coincidència"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regla:** quan `{attribute}` {operator} `{threshold}` → limita a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Retard:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Retard:** {delay} s (immediat)"
+    },
+    "summary_delay_on": {
+      "message": "**Retard en encendre:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Retard en encendre:** {delay} s (immediat)"
+    },
+    "summary_delay_off": {
+      "message": "**Retard en apagar:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Retard en apagar:** {delay} s (immediat)"
+    },
+    "summary_conditions": {
+      "message": "**Condicions (han de coincidir totes):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condicions:** cap"
+    },
+    "summary_debounce": {
+      "message": "**Antirebot:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Antirebot:** desactivat"
+    },
+    "summary_loop": {
+      "message": "**Protecció contra bucles:** supressió automàtica durant {minutes} min per sobre de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protecció contra bucles:** desactivada"
+    },
+    "summary_safety": {
+      "message": "**Seguretat:** reconeguda"
+    },
+    "summary_verify": {
+      "message": "**Verificació:** torna a comprovar després d'aplicar; reintenta si no s'ha assolit"
+    },
+    "state_hint": {
+      "message": "{entity_id} ara és: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} ara és: (desconegut — entitat no trobada)"
     }
   },
   "services": {

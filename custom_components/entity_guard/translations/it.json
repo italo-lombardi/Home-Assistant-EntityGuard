@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Esistono più regole Entity Guard denominate {rule_id}; usa invece l'UUID della regola (lo stato del suo sensore «ID regola»)."
+    },
+    "summary_name": {
+      "message": "**Nome:** {name}"
+    },
+    "summary_target": {
+      "message": "**Destinazione:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Destinazioni:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regola:** quando lo stato è {triggers} → forza `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regola:** stato dinamico — segue {source} (rispecchia)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regola:** stato dinamico — segue {source} (inverti)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regola:** attributo dinamico — `{attribute}` segue {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regola:** quando `{attribute}` differisce da `{target_value}` → applica la corrispondenza"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regola:** quando `{attribute}` {operator} `{threshold}` → limita a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Ritardo:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Ritardo:** {delay} s (immediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Ritardo all'attivazione:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Ritardo all'attivazione:** {delay} s (immediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Ritardo alla disattivazione:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Ritardo alla disattivazione:** {delay} s (immediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condizioni (devono corrispondere tutte):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condizioni:** nessuna"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** disabilitato"
+    },
+    "summary_loop": {
+      "message": "**Protezione anti-loop:** auto-soppressione per {minutes} min sopra {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protezione anti-loop:** disabilitata"
+    },
+    "summary_safety": {
+      "message": "**Sicurezza:** confermata"
+    },
+    "summary_verify": {
+      "message": "**Verifica:** ricontrolla dopo l'applicazione; riprova se non raggiunto"
+    },
+    "state_hint": {
+      "message": "{entity_id} è attualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} è attualmente: (sconosciuto — entità non trovata)"
     }
   },
   "services": {

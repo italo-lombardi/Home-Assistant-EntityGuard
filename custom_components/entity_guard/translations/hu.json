@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Több Entity Guard szabály is a(z) {rule_id} nevet viseli; használja helyette a szabály UUID-ját (a hozzá tartozó Szabály azonosító érzékelő állapotát)."
+    },
+    "summary_name": {
+      "message": "**Név:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cél:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Célok:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Szabály:** ha az állapot {triggers} → kényszerítés: `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Szabály:** dinamikus állapot — követi: {source} (tükrözés)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Szabály:** dinamikus állapot — követi: {source} (invertálás)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Szabály:** dinamikus attribútum — `{attribute}` követi: {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Szabály:** ha `{attribute}` eltér ettől: `{target_value}` → egyezés kikényszerítése"
+    },
+    "summary_rule_clamp": {
+      "message": "**Szabály:** ha `{attribute}` {operator} `{threshold}` → korlátozás erre: `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Késleltetés:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Késleltetés:** {delay} s (azonnali)"
+    },
+    "summary_delay_on": {
+      "message": "**Késleltetés bekapcsoláskor:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Késleltetés bekapcsoláskor:** {delay} s (azonnali)"
+    },
+    "summary_delay_off": {
+      "message": "**Késleltetés kikapcsoláskor:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Késleltetés kikapcsoláskor:** {delay} s (azonnali)"
+    },
+    "summary_conditions": {
+      "message": "**Feltételek (mindegyiknek egyeznie kell):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Feltételek:** nincs"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** letiltva"
+    },
+    "summary_loop": {
+      "message": "**Hurokvédelem:** automatikus elnyomás {minutes} percre, ha több mint {rate}/perc"
+    },
+    "summary_loop_off": {
+      "message": "**Hurokvédelem:** letiltva"
+    },
+    "summary_safety": {
+      "message": "**Biztonság:** nyugtázva"
+    },
+    "summary_verify": {
+      "message": "**Ellenőrzés:** újraellenőrzés kényszerítés után; újrapróbálkozás, ha nem teljesült"
+    },
+    "state_hint": {
+      "message": "{entity_id} jelenlegi állapota: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} jelenlegi állapota: (ismeretlen — az entitás nem található)"
     }
   },
   "services": {

@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Istnieje wiele reguł Entity Guard o nazwie {rule_id}; użyj zamiast tego UUID reguły (stanu jej czujnika „Identyfikator reguły”)."
+    },
+    "summary_name": {
+      "message": "**Nazwa:** {name}"
+    },
+    "summary_target": {
+      "message": "**Cel:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Cele:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Reguła:** gdy stan to {triggers} → wymuś `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Reguła:** dynamiczny stan — podąża za encją: {source} (odzwierciedlanie)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Reguła:** dynamiczny stan — podąża za encją: {source} (odwracanie)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Reguła:** dynamiczny atrybut — `{attribute}` podąża za encją: {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Reguła:** gdy `{attribute}` różni się od `{target_value}` → wymuś zgodność"
+    },
+    "summary_rule_clamp": {
+      "message": "**Reguła:** gdy `{attribute}` {operator} `{threshold}` → ogranicz do `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Opóźnienie:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Opóźnienie:** {delay}s (natychmiast)"
+    },
+    "summary_delay_on": {
+      "message": "**Opóźnienie (włączanie):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Opóźnienie (włączanie):** {delay}s (natychmiast)"
+    },
+    "summary_delay_off": {
+      "message": "**Opóźnienie (wyłączanie):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Opóźnienie (wyłączanie):** {delay}s (natychmiast)"
+    },
+    "summary_conditions": {
+      "message": "**Warunki (wszystkie muszą być spełnione):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Warunki:** brak"
+    },
+    "summary_debounce": {
+      "message": "**Debouncing:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debouncing:** wyłączony"
+    },
+    "summary_loop": {
+      "message": "**Ochrona przed pętlami:** automatyczne wstrzymanie na {minutes} min powyżej {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Ochrona przed pętlami:** wyłączona"
+    },
+    "summary_safety": {
+      "message": "**Bezpieczeństwo:** potwierdzone"
+    },
+    "summary_verify": {
+      "message": "**Sprawdzanie:** ponowne sprawdzenie po wymuszeniu; ponowienie, jeśli cel nie został osiągnięty"
+    },
+    "state_hint": {
+      "message": "{entity_id} ma obecnie stan: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} ma obecnie stan: (nieznany — nie znaleziono encji)"
     }
   },
   "services": {

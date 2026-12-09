@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Hay varias reglas de Entity Guard con el nombre {rule_id}; use en su lugar el UUID de la regla (el estado de su sensor «ID de regla»)."
+    },
+    "summary_name": {
+      "message": "**Nombre:** {name}"
+    },
+    "summary_target": {
+      "message": "**Objetivo:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Objetivos:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regla:** cuando el estado es {triggers} → forzar `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regla:** estado dinámico — sigue a {source} (replicado)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regla:** estado dinámico — sigue a {source} (invertido)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regla:** atributo dinámico — `{attribute}` sigue a {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regla:** cuando `{attribute}` difiere de `{target_value}` → forzar coincidencia"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regla:** cuando `{attribute}` {operator} `{threshold}` → limitar a `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Retardo:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Retardo:** {delay}s (inmediato)"
+    },
+    "summary_delay_on": {
+      "message": "**Retardo (al encender):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Retardo (al encender):** {delay}s (inmediato)"
+    },
+    "summary_delay_off": {
+      "message": "**Retardo (al apagar):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Retardo (al apagar):** {delay}s (inmediato)"
+    },
+    "summary_conditions": {
+      "message": "**Condiciones (deben cumplirse todas):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Condiciones:** ninguna"
+    },
+    "summary_debounce": {
+      "message": "**Antirrebote:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Antirrebote:** desactivado"
+    },
+    "summary_loop": {
+      "message": "**Protección contra bucles:** suprimir automáticamente durante {minutes} min por encima de {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Protección contra bucles:** desactivada"
+    },
+    "summary_safety": {
+      "message": "**Seguridad:** reconocida"
+    },
+    "summary_verify": {
+      "message": "**Verificación:** volver a comprobar tras actuar; reintentar si no se alcanza"
+    },
+    "state_hint": {
+      "message": "{entity_id} está actualmente: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} está actualmente: (desconocido — entidad no encontrada)"
     }
   },
   "services": {

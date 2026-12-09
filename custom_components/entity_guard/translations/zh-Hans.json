@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "存在多个名为 {rule_id} 的 Entity Guard 规则；请改用该规则的 UUID（即其“规则 ID”传感器的状态）。"
+    },
+    "summary_name": {
+      "message": "**名称：** {name}"
+    },
+    "summary_target": {
+      "message": "**目标：** {target}"
+    },
+    "summary_targets": {
+      "message": "**目标：**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**规则：** 当状态为 {triggers} → 强制 `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**规则：** 动态状态 — 跟随 {source}（镜像）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**规则：** 动态状态 — 跟随 {source}（反转）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**规则：** 动态属性 — `{attribute}` 跟随 {source}"
+    },
+    "summary_rule_color": {
+      "message": "**规则：** 当 `{attribute}` 与 `{target_value}` 不同 → 强制执行匹配"
+    },
+    "summary_rule_clamp": {
+      "message": "**规则：** 当 `{attribute}` {operator} `{threshold}` → 限制为 `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**延迟：** {delay} 秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**延迟：** {delay} 秒（立即）"
+    },
+    "summary_delay_on": {
+      "message": "**延迟（开启）：** {delay} 秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**延迟（开启）：** {delay} 秒（立即）"
+    },
+    "summary_delay_off": {
+      "message": "**延迟（关闭）：** {delay} 秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**延迟（关闭）：** {delay} 秒（立即）"
+    },
+    "summary_conditions": {
+      "message": "**条件（须全部满足）：**"
+    },
+    "summary_conditions_none": {
+      "message": "**条件：** 无"
+    },
+    "summary_debounce": {
+      "message": "**防抖：** {seconds} 秒"
+    },
+    "summary_debounce_off": {
+      "message": "**防抖：** 已禁用"
+    },
+    "summary_loop": {
+      "message": "**循环保护：** 每分钟超过 {rate} 次时自动抑制 {minutes} 分钟"
+    },
+    "summary_loop_off": {
+      "message": "**循环保护：** 已禁用"
+    },
+    "summary_safety": {
+      "message": "**安全：** 已确认"
+    },
+    "summary_verify": {
+      "message": "**验证：** 强制执行后重新检查；未达到则重试"
+    },
+    "state_hint": {
+      "message": "{entity_id} 当前为：{state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} 当前为：（未知 — 未找到实体）"
     }
   },
   "services": {

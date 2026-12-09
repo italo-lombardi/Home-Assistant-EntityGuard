@@ -29,7 +29,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import selector, translation
 
 from .const import (
     ATTR_BRIGHTNESS,
@@ -108,18 +108,36 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-# ponytail: _current_state_hint and _build_summary still build English text into
-# {current_state}/{summary} (F-068, accepted). HA has no per-user translation
-# lookup in flow handlers; the upgrade path is one translated description per
-# summary line, with only raw values as placeholders.
-def _current_state_hint(hass: Any, entity_id: str | None) -> str:
-    """Return 'entity_id is currently: <state>' or empty when no entity given."""
+# F-068: the summary / current-state lines are translated per line. Each line is
+# an `exceptions.<key>.message` template in strings.json (the one category HA
+# lets an integration fill with free-form text) whose {placeholders} are raw
+# values only. HA gives a flow handler no per-user language, so the lines follow
+# the SYSTEM language (hass.config.language), English where a key is missing; the
+# step's own static text follows the user's profile language. ponytail: a user
+# whose profile language differs from the system's sees the system language here.
+_TEXT_PREFIX = f"component.{DOMAIN}.exceptions."
+
+
+async def _flow_texts(hass: Any) -> dict[str, str]:
+    """Return the flow-line templates for the system language (en fallback)."""
+    return await translation.async_get_translations(
+        hass, hass.config.language, "exceptions", [DOMAIN]
+    )
+
+
+def _t(texts: dict[str, str], key: str, **placeholders: Any) -> str:
+    """Format the line template `key` with raw values."""
+    return texts[f"{_TEXT_PREFIX}{key}.message"].format(**placeholders)
+
+
+def _current_state_hint(hass: Any, entity_id: str | None, texts: dict[str, str]) -> str:
+    """Return the 'entity_id is currently: <state>' line, or empty without an entity."""
     if not entity_id or hass is None:
         return ""
     state = hass.states.get(entity_id)
     if state is None:
-        return f"{entity_id} is currently: (unknown — entity not found)"
-    return f"{entity_id} is currently: {state.state}"
+        return _t(texts, "state_hint_missing", entity_id=entity_id)
+    return _t(texts, "state_hint", entity_id=entity_id, state=state.state)
 
 
 def _rule_name_taken(
@@ -141,11 +159,14 @@ def _rule_name_taken(
     return False
 
 
-def _build_summary(data: dict[str, Any], hass: Any = None) -> str:
+def _build_summary(
+    data: dict[str, Any], texts: dict[str, str], hass: Any = None
+) -> str:
     """Build the markdown preview shown before saving.
 
-    ``hass`` is optional; when supplied, target entity ids are decorated with
-    their friendly names from the state machine.
+    ``texts`` are the translated line templates (_flow_texts). ``hass`` is
+    optional; when supplied, target entity ids are decorated with their friendly
+    names from the state machine.
     """
 
     def _label(entity_id: str) -> str:
@@ -158,96 +179,124 @@ def _build_summary(data: dict[str, Any], hass: Any = None) -> str:
         return f"`{entity_id}`"
 
     lines: list[str] = []
-    lines.append(f"**Name:** {data.get(CONF_RULE_NAME, '')}")
+    lines.append(_t(texts, "summary_name", name=data.get(CONF_RULE_NAME, "")))
 
     targets = data.get(CONF_TARGET_ENTITIES, [])
     if len(targets) == 1:
-        lines.append(f"**Target:** {_label(targets[0])}")
+        lines.append(_t(texts, "summary_target", target=_label(targets[0])))
     else:
-        lines.append("**Targets:**")
+        lines.append(_t(texts, "summary_targets"))
         lines.extend(f"  - {_label(t)}" for t in targets)
 
     mode = data.get(CONF_MODE)
     if mode == MODE_FIXED_STATE:
         triggers = ", ".join(f"`{t}`" for t in data.get(CONF_TRIGGER_STATES, []))
-        target_state = data.get(CONF_TARGET_STATE, "")
-        lines.append(f"**Rule:** when state is {triggers} → force `{target_state}`")
+        lines.append(
+            _t(
+                texts,
+                "summary_rule_fixed_state",
+                triggers=triggers,
+                target_state=data.get(CONF_TARGET_STATE, ""),
+            )
+        )
     elif mode == MODE_DYNAMIC_STATE:
-        direction = "invert" if data.get(CONF_FOLLOW_INVERT) else "mirror"
         source = _label(data.get(CONF_SOURCE_ENTITY, ""))
         if data.get(CONF_SOURCE_VALUE_FROM) == SOURCE_VALUE_FROM_ATTRIBUTE:
-            src = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
-        else:
-            src = source
-        lines.append(f"**Rule:** dynamic state — follows {src} ({direction})")
+            source = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
+        key = (
+            "summary_rule_follow_invert"
+            if data.get(CONF_FOLLOW_INVERT)
+            else "summary_rule_follow_mirror"
+        )
+        lines.append(_t(texts, key, source=source))
     elif mode == MODE_DYNAMIC_ATTRIBUTE:
-        target_attr = data.get(CONF_ATTRIBUTE, "")
         source = _label(data.get(CONF_SOURCE_ENTITY, ""))
         if data.get(CONF_SOURCE_VALUE_FROM) == SOURCE_VALUE_FROM_ATTRIBUTE:
-            src_val = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
+            source = f"{source}.{data.get(CONF_SOURCE_ATTRIBUTE, '')}"
         else:
-            src_val = f"{source}.state"
-        lines.append(f"**Rule:** dynamic attribute — `{target_attr}` follows {src_val}")
+            source = f"{source}.state"
+        lines.append(
+            _t(
+                texts,
+                "summary_rule_follow_attribute",
+                attribute=data.get(CONF_ATTRIBUTE, ""),
+                source=source,
+            )
+        )
     elif mode == MODE_FIXED_ATTRIBUTE:
         attribute = data.get(CONF_ATTRIBUTE)
         if _is_color_attribute(attribute):
             lines.append(
-                f"**Rule:** when `{attribute}` differs from "
-                f"`{data.get(CONF_TARGET_VALUE)}` → enforce match"
+                _t(
+                    texts,
+                    "summary_rule_color",
+                    attribute=attribute,
+                    target_value=data.get(CONF_TARGET_VALUE),
+                )
             )
         else:
             lines.append(
-                f"**Rule:** when `{attribute}` "
-                f"{data.get(CONF_OPERATOR)} `{data.get(CONF_THRESHOLD)}` "
-                f"→ clamp to `{data.get(CONF_TARGET_VALUE)}`"
+                _t(
+                    texts,
+                    "summary_rule_clamp",
+                    attribute=attribute,
+                    operator=data.get(CONF_OPERATOR),
+                    threshold=data.get(CONF_THRESHOLD),
+                    target_value=data.get(CONF_TARGET_VALUE),
+                )
             )
+
+    def _delay_line(key: str, seconds: Any) -> str:
+        return _t(texts, key + ("_immediate" if seconds == 0 else ""), delay=seconds)
 
     if mode == MODE_DYNAMIC_STATE:
         # Per-direction delays. Fall back to the shared delay when a direction is
         # unset (mirrors RuleConfig.effective_delay).
         shared = data.get(CONF_DELAY_SECONDS, 0)
-        delay_on = data.get(CONF_DELAY_ON_SECONDS, shared)
-        delay_off = data.get(CONF_DELAY_OFF_SECONDS, shared)
         lines.append(
-            f"**Delay (on):** {delay_on}s" + (" (immediate)" if delay_on == 0 else "")
+            _delay_line("summary_delay_on", data.get(CONF_DELAY_ON_SECONDS, shared))
         )
         lines.append(
-            f"**Delay (off):** {delay_off}s"
-            + (" (immediate)" if delay_off == 0 else "")
+            _delay_line("summary_delay_off", data.get(CONF_DELAY_OFF_SECONDS, shared))
         )
     else:
-        delay = data.get(CONF_DELAY_SECONDS, 0)
-        lines.append(f"**Delay:** {delay}s" + (" (immediate)" if delay == 0 else ""))
+        lines.append(_delay_line("summary_delay", data.get(CONF_DELAY_SECONDS, 0)))
 
     flags = data.get(CONF_FLAGS, [])
     if flags:
-        lines.append("**Conditions (all must match):**")
+        lines.append(_t(texts, "summary_conditions"))
         lines.extend(
             f"  - {_label(f[CONF_FLAG_ENTITY])} = `{f[CONF_FLAG_MATCH_STATE]}`"
             for f in flags
         )
     else:
-        lines.append("**Conditions:** none")
+        lines.append(_t(texts, "summary_conditions_none"))
 
     if data.get(CONF_DEBOUNCE_ENABLED):
-        lines.append(f"**Debounce:** {data.get(CONF_DEBOUNCE_SECONDS)}s")
+        lines.append(
+            _t(texts, "summary_debounce", seconds=data.get(CONF_DEBOUNCE_SECONDS))
+        )
     else:
-        lines.append("**Debounce:** disabled")
+        lines.append(_t(texts, "summary_debounce_off"))
 
     rate = data.get(CONF_MAX_ENFORCEMENTS_PER_MINUTE)
     if rate and rate > 0:
         lines.append(
-            f"**Loop protection:** auto-suppress for "
-            f"{DEFAULT_LOOP_SUPPRESS_MINUTES} min above {rate}/min"
+            _t(
+                texts,
+                "summary_loop",
+                minutes=DEFAULT_LOOP_SUPPRESS_MINUTES,
+                rate=rate,
+            )
         )
     else:
-        lines.append("**Loop protection:** disabled")
+        lines.append(_t(texts, "summary_loop_off"))
 
     if data.get(CONF_SAFETY_ACKNOWLEDGED):
-        lines.append("**Safety:** acknowledged")
+        lines.append(_t(texts, "summary_safety"))
 
     if data.get(CONF_VERIFY_ENABLED):
-        lines.append("**Verify:** re-check after enforcing; retry if not reached")
+        lines.append(_t(texts, "summary_verify"))
 
     return "\n\n".join(lines)
 
@@ -1377,13 +1426,14 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Optional("add_another", default=False): selector.BooleanSelector(),
             }
         )
+        texts = await _flow_texts(self.hass)
         description_placeholders = {
             "count": str(len(self._flags)),
             "summary": ", ".join(
                 f"{f[CONF_FLAG_ENTITY]}={f[CONF_FLAG_MATCH_STATE]}" for f in self._flags
             )
             or "—",
-            "current_state": _current_state_hint(self.hass, last_entity),
+            "current_state": _current_state_hint(self.hass, last_entity, texts),
         }
         return self.async_show_form(
             step_id="flags",
@@ -1533,7 +1583,9 @@ class EntityGuardConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="preview",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "summary": _build_summary(self._rule_data, self.hass)
+                "summary": _build_summary(
+                    self._rule_data, await _flow_texts(self.hass), self.hass
+                )
             },
         )
 
@@ -1607,7 +1659,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
                 "edit_advanced",
             ],
             description_placeholders={
-                "summary": _build_summary(self._working, self.hass)
+                "summary": _build_summary(
+                    self._working, await _flow_texts(self.hass), self.hass
+                )
             },
         )
 
@@ -2197,7 +2251,9 @@ class EntityGuardOptionsFlow(OptionsFlow):
             errors=errors,
             description_placeholders={
                 "summary": summary,
-                "current_state": _current_state_hint(self.hass, last_entity),
+                "current_state": _current_state_hint(
+                    self.hass, last_entity, await _flow_texts(self.hass)
+                ),
             },
         )
 

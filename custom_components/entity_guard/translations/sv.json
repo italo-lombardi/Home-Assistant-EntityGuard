@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Flera Entity Guard-regler heter {rule_id}; använd regelns UUID i stället (tillståndet för dess Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Namn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Mål:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Mål:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** när tillståndet är {triggers} → framtvinga `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamiskt tillstånd — följer {source} (spegla)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamiskt tillstånd — följer {source} (invertera)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamiskt attribut — `{attribute}` följer {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** när `{attribute}` skiljer sig från `{target_value}` → framtvinga matchning"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** när `{attribute}` {operator} `{threshold}` → begränsa till `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Fördröjning:** {delay}s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Fördröjning:** {delay}s (omedelbart)"
+    },
+    "summary_delay_on": {
+      "message": "**Fördröjning (vid påslagning):** {delay}s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Fördröjning (vid påslagning):** {delay}s (omedelbart)"
+    },
+    "summary_delay_off": {
+      "message": "**Fördröjning (vid avstängning):** {delay}s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Fördröjning (vid avstängning):** {delay}s (omedelbart)"
+    },
+    "summary_conditions": {
+      "message": "**Villkor (alla måste uppfyllas):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Villkor:** inga"
+    },
+    "summary_debounce": {
+      "message": "**Avstudsning:** {seconds}s"
+    },
+    "summary_debounce_off": {
+      "message": "**Avstudsning:** inaktiverad"
+    },
+    "summary_loop": {
+      "message": "**Loopskydd:** automatisk undertryckning i {minutes} min över {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Loopskydd:** inaktiverat"
+    },
+    "summary_safety": {
+      "message": "**Säkerhet:** bekräftad"
+    },
+    "summary_verify": {
+      "message": "**Verifiering:** kontrollera igen efter tillämpning; försök igen om målet inte nåtts"
+    },
+    "state_hint": {
+      "message": "{entity_id} är för närvarande: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} är för närvarande: (okänd — entiteten hittades inte)"
     }
   },
   "services": {

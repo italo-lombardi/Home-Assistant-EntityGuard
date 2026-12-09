@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Несколько правил Entity Guard носят имя {rule_id}; используйте вместо этого UUID правила (состояние его датчика «ID правила»)."
+    },
+    "summary_name": {
+      "message": "**Название:** {name}"
+    },
+    "summary_target": {
+      "message": "**Цель:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Цели:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Правило:** когда состояние: {triggers} → принудительно `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Правило:** динамическое состояние — следует за {source} (отражение)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Правило:** динамическое состояние — следует за {source} (инверсия)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Правило:** динамический атрибут — `{attribute}` следует за {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Правило:** когда `{attribute}` отличается от `{target_value}` → принудительно привести в соответствие"
+    },
+    "summary_rule_clamp": {
+      "message": "**Правило:** когда `{attribute}` {operator} `{threshold}` → ограничить до `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Задержка:** {delay} с"
+    },
+    "summary_delay_immediate": {
+      "message": "**Задержка:** {delay} с (немедленно)"
+    },
+    "summary_delay_on": {
+      "message": "**Задержка (при включении):** {delay} с"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Задержка (при включении):** {delay} с (немедленно)"
+    },
+    "summary_delay_off": {
+      "message": "**Задержка (при выключении):** {delay} с"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Задержка (при выключении):** {delay} с (немедленно)"
+    },
+    "summary_conditions": {
+      "message": "**Условия (должны выполняться все):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Условия:** нет"
+    },
+    "summary_debounce": {
+      "message": "**Подавление дребезга:** {seconds} с"
+    },
+    "summary_debounce_off": {
+      "message": "**Подавление дребезга:** отключено"
+    },
+    "summary_loop": {
+      "message": "**Защита от зацикливания:** автоподавление на {minutes} мин при превышении {rate}/мин"
+    },
+    "summary_loop_off": {
+      "message": "**Защита от зацикливания:** отключена"
+    },
+    "summary_safety": {
+      "message": "**Безопасность:** подтверждена"
+    },
+    "summary_verify": {
+      "message": "**Проверка:** повторная проверка после применения; повтор, если цель не достигнута"
+    },
+    "state_hint": {
+      "message": "{entity_id} сейчас: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} сейчас: (неизвестно — сущность не найдена)"
     }
   },
   "services": {

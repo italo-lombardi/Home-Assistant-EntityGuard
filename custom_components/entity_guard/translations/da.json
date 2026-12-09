@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Der findes flere Entity Guard-regler med navnet {rule_id}; brug reglens UUID i stedet (tilstanden for dens Regel-ID-sensor)."
+    },
+    "summary_name": {
+      "message": "**Navn:** {name}"
+    },
+    "summary_target": {
+      "message": "**Målentitet:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Målentiteter:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** når tilstanden er {triggers} → tving til `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (spejlet)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamisk tilstand — følger {source} (inverteret)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisk attribut — `{attribute}` følger {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** når `{attribute}` afviger fra `{target_value}` → håndhæv match"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** når `{attribute}` {operator} `{threshold}` → begræns til `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**Forsinkelse:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Forsinkelse:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_delay_on": {
+      "message": "**Forsinkelse ved tænding:** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Forsinkelse ved tænding:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_delay_off": {
+      "message": "**Forsinkelse ved slukning:** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Forsinkelse ved slukning:** {delay} s (øjeblikkeligt)"
+    },
+    "summary_conditions": {
+      "message": "**Betingelser (alle skal matche):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Betingelser:** ingen"
+    },
+    "summary_debounce": {
+      "message": "**Debounce:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Debounce:** deaktiveret"
+    },
+    "summary_loop": {
+      "message": "**Løkkebeskyttelse:** automatisk undertrykkelse i {minutes} min over {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Løkkebeskyttelse:** deaktiveret"
+    },
+    "summary_safety": {
+      "message": "**Sikkerhed:** anerkendt"
+    },
+    "summary_verify": {
+      "message": "**Verificering:** tjek igen efter håndhævelse; prøv igen, hvis det ikke er nået"
+    },
+    "state_hint": {
+      "message": "{entity_id} er i øjeblikket: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} er i øjeblikket: (ukendt — entitet ikke fundet)"
     }
   },
   "services": {

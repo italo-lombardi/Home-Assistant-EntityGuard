@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "有多個 Entity Guard 規則都名為 {rule_id}；請改用該規則的 UUID（即其「規則 ID」感測器的狀態）。"
+    },
+    "summary_name": {
+      "message": "**名稱：** {name}"
+    },
+    "summary_target": {
+      "message": "**目標：** {target}"
+    },
+    "summary_targets": {
+      "message": "**目標：**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**規則：** 當狀態為 {triggers} → 強制 `{target_state}`"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**規則：** 動態狀態 — 跟隨 {source}（鏡像）"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**規則：** 動態狀態 — 跟隨 {source}（反向）"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**規則：** 動態屬性 — `{attribute}` 跟隨 {source}"
+    },
+    "summary_rule_color": {
+      "message": "**規則：** 當 `{attribute}` 與 `{target_value}` 不同 → 強制執行比對"
+    },
+    "summary_rule_clamp": {
+      "message": "**規則：** 當 `{attribute}` {operator} `{threshold}` → 限制為 `{target_value}`"
+    },
+    "summary_delay": {
+      "message": "**延遲：** {delay} 秒"
+    },
+    "summary_delay_immediate": {
+      "message": "**延遲：** {delay} 秒（立即）"
+    },
+    "summary_delay_on": {
+      "message": "**延遲（開啟）：** {delay} 秒"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**延遲（開啟）：** {delay} 秒（立即）"
+    },
+    "summary_delay_off": {
+      "message": "**延遲（關閉）：** {delay} 秒"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**延遲（關閉）：** {delay} 秒（立即）"
+    },
+    "summary_conditions": {
+      "message": "**條件（須全部符合）：**"
+    },
+    "summary_conditions_none": {
+      "message": "**條件：** 無"
+    },
+    "summary_debounce": {
+      "message": "**去抖動：** {seconds} 秒"
+    },
+    "summary_debounce_off": {
+      "message": "**去抖動：** 已停用"
+    },
+    "summary_loop": {
+      "message": "**迴圈保護：** 每分鐘超過 {rate} 次時自動抑制 {minutes} 分鐘"
+    },
+    "summary_loop_off": {
+      "message": "**迴圈保護：** 已停用"
+    },
+    "summary_safety": {
+      "message": "**安全：** 已確認"
+    },
+    "summary_verify": {
+      "message": "**驗證：** 強制執行後重新檢查；未達成則重試"
+    },
+    "state_hint": {
+      "message": "{entity_id} 目前為：{state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} 目前為：（未知 — 找不到實體）"
     }
   },
   "services": {

@@ -342,6 +342,81 @@
     },
     "rule_name_ambiguous": {
       "message": "Mehrere Entity Guard-Regeln tragen den Namen {rule_id}; verwenden Sie stattdessen die UUID der Regel (den Zustand ihres Sensors „Regel-ID“)."
+    },
+    "summary_name": {
+      "message": "**Name:** {name}"
+    },
+    "summary_target": {
+      "message": "**Ziel:** {target}"
+    },
+    "summary_targets": {
+      "message": "**Ziele:**"
+    },
+    "summary_rule_fixed_state": {
+      "message": "**Regel:** wenn Status {triggers} ist → `{target_state}` erzwingen"
+    },
+    "summary_rule_follow_mirror": {
+      "message": "**Regel:** dynamischer Status — folgt {source} (gespiegelt)"
+    },
+    "summary_rule_follow_invert": {
+      "message": "**Regel:** dynamischer Status — folgt {source} (invertiert)"
+    },
+    "summary_rule_follow_attribute": {
+      "message": "**Regel:** dynamisches Attribut — `{attribute}` folgt {source}"
+    },
+    "summary_rule_color": {
+      "message": "**Regel:** wenn `{attribute}` von `{target_value}` abweicht → Angleichung erzwingen"
+    },
+    "summary_rule_clamp": {
+      "message": "**Regel:** wenn `{attribute}` {operator} `{threshold}` → auf `{target_value}` begrenzen"
+    },
+    "summary_delay": {
+      "message": "**Verzögerung:** {delay} s"
+    },
+    "summary_delay_immediate": {
+      "message": "**Verzögerung:** {delay} s (sofort)"
+    },
+    "summary_delay_on": {
+      "message": "**Verzögerung (beim Einschalten):** {delay} s"
+    },
+    "summary_delay_on_immediate": {
+      "message": "**Verzögerung (beim Einschalten):** {delay} s (sofort)"
+    },
+    "summary_delay_off": {
+      "message": "**Verzögerung (beim Ausschalten):** {delay} s"
+    },
+    "summary_delay_off_immediate": {
+      "message": "**Verzögerung (beim Ausschalten):** {delay} s (sofort)"
+    },
+    "summary_conditions": {
+      "message": "**Bedingungen (alle müssen zutreffen):**"
+    },
+    "summary_conditions_none": {
+      "message": "**Bedingungen:** keine"
+    },
+    "summary_debounce": {
+      "message": "**Entprellung:** {seconds} s"
+    },
+    "summary_debounce_off": {
+      "message": "**Entprellung:** deaktiviert"
+    },
+    "summary_loop": {
+      "message": "**Schleifenschutz:** automatisch unterdrücken für {minutes} min bei mehr als {rate}/min"
+    },
+    "summary_loop_off": {
+      "message": "**Schleifenschutz:** deaktiviert"
+    },
+    "summary_safety": {
+      "message": "**Sicherheit:** bestätigt"
+    },
+    "summary_verify": {
+      "message": "**Überprüfung:** nach dem Durchsetzen erneut prüfen; wiederholen, falls nicht erreicht"
+    },
+    "state_hint": {
+      "message": "{entity_id} hat derzeit den Status: {state}"
+    },
+    "state_hint_missing": {
+      "message": "{entity_id} hat derzeit den Status: (unbekannt — Entität nicht gefunden)"
     }
   },
   "services": {
