@@ -370,3 +370,50 @@ def test_lt_cancelled_texts_use_canonical_terms() -> None:
     ):
         assert "šaltinio esybė" in lt[key], key
         assert "sekamas" not in lt[key], key
+
+
+# "Offline" (the target / follow source is unavailable) and "unreachable" (a target
+# never reached its state after retries) are different signals. A cancelled text
+# that reused the locale's unreachable word read as the wrong event.
+_UNREACHABLE_KEYS = (
+    "entity.binary_sensor.recently_enforced_unreachable.name",
+    "triggers.unreachable.name",
+    "device_automation.trigger_type.unreachable",
+)
+_OFFLINE_KEYS = (
+    "triggers.cancelled.name",
+    "triggers.cancelled.description",
+    "device_automation.trigger_type.cancelled",
+)
+# Vocabulary every trigger text shares (rule, target, "Entity Guard", ...).
+_NEUTRAL_KEYS = (
+    "triggers.enforced.name",
+    "triggers.skipped.name",
+    "triggers.loop_detected.name",
+    "triggers.suppressed.name",
+    "triggers.verified.name",
+    "device_automation.trigger_type.enforced",
+    "device_automation.trigger_type.skipped",
+    "device_automation.trigger_type.loop_detected",
+    "device_automation.trigger_type.verified",
+    "device_automation.trigger_type.suppressed",
+)
+
+
+def _stems(texts: list[str]) -> set[str]:
+    return {
+        word[:6]
+        for text in texts
+        for word in re.findall(r"[^\W\d_]+", text.casefold())
+        if len(word) >= 6
+    }
+
+
+@pytest.mark.parametrize("name", _locale_files())
+def test_offline_wording_shares_no_stem_with_unreachable(name: str) -> None:
+    locale = _load(name)
+    shared = (
+        _stems([locale[k] for k in _OFFLINE_KEYS])
+        & _stems([locale[k] for k in _UNREACHABLE_KEYS])
+    ) - _stems([locale[k] for k in _NEUTRAL_KEYS])
+    assert not shared, f"{name}: offline text reuses an unreachable word: {shared}"

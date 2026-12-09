@@ -659,7 +659,7 @@
       "loop_detected": "A szabály kényszerítési hurkot észlelt",
       "verified": "A szabály ellenőrizte, hogy egy cél elérte a kívánt állapotot",
       "unreachable": "A szabály nem tudta a célt a kívánt állapotba kényszeríteni",
-      "cancelled": "A szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás nem elérhető)",
+      "cancelled": "A szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás offline lett)",
       "suppressed": "A szabályt kézzel elnyomták (szolgáltatás, kártya vagy vészleállítás)"
     }
   },
@@ -715,8 +715,8 @@
       }
     },
     "cancelled": {
-      "name": "Entity Guard: egy szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás nem elérhető)",
-      "description": "Akkor aktiválódik, amikor egy szabály eredmény nélkül elvet egy megkezdett ellenőrzési ciklust, mert egy külső feltétel megváltozott (a szabályt elnyomták, letiltották, a főkapcsolót kikapcsolták, a feltételei már nem teljesülnek, vagy a cél vagy a követett forrás nem volt elérhető).",
+      "name": "Entity Guard: egy szabály elvetett egy ellenőrzési ciklust (megváltozott egy feltétel, vagy a cél vagy a forrás offline lett)",
+      "description": "Akkor aktiválódik, amikor egy szabály eredmény nélkül elvet egy megkezdett ellenőrzési ciklust, mert egy külső feltétel megváltozott (a szabályt elnyomták, letiltották, a főkapcsolót kikapcsolták, a feltételei már nem teljesülnek, vagy a cél vagy a követett forrás offline lett).",
       "fields": {
         "config_entry_id": {
           "name": "Szabály (hagyja üresen bármely szabályhoz)",
