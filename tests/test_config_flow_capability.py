@@ -434,3 +434,73 @@ async def test_cover_stopped_not_offered(hass: HomeAssistant):
     res = await _rule_step(hass, ["cover.garage"], MODE_FIXED_STATE)
     assert "stopped" not in _options(res, CONF_TARGET_STATE)
     assert "stopped" not in _options(res, CONF_TRIGGER_STATES)
+
+
+# ------------------------------------------------- default target state (S12 follow-up)
+
+
+def _default(res: Any, key: str) -> Any:
+    """The default the form pre-fills for `key` (what the UI submits untouched)."""
+    return next(k for k in res["data_schema"].schema if k == key).default()
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "state", "attrs", "want"),
+    [
+        # `off` dropped by the capability filter → first reachable state, not `off`
+        (
+            "climate.tstat",
+            "heat",
+            {SF: ClimateEntityFeature.TARGET_TEMPERATURE},
+            "heat",
+        ),
+        ("water_heater.boiler", "eco", {SF: 0}, None),
+        # `off` offered → unchanged default
+        ("climate.tstat", "heat", {SF: ClimateEntityFeature.TURN_OFF}, "off"),
+        ("water_heater.boiler", "eco", {SF: WaterHeaterEntityFeature.ON_OFF}, "off"),
+        ("light.lamp", "on", {}, "off"),
+    ],
+)
+async def test_create_default_target_state_is_always_offered(
+    hass: HomeAssistant, entity_id: str, state: str, attrs: dict, want: str | None
+):
+    hass.states.async_set(entity_id, state, attrs)
+    res = await _rule_step(hass, [entity_id], MODE_FIXED_STATE)
+    options = _options(res, CONF_TARGET_STATE)
+    default = _default(res, CONF_TARGET_STATE)
+    assert default in options
+    # Submitting the form untouched must not save an unreachable target.
+    submitted = res["data_schema"]({CONF_TRIGGER_STATES: ["cool"]})
+    assert submitted[CONF_TARGET_STATE] == default
+    assert default == want if want is not None else default != "off"
+
+
+async def test_edit_default_target_state_without_saved_value(hass: HomeAssistant):
+    hass.states.async_set("climate.tstat", "heat", {SF: 0})
+    e = _entry(
+        hass,
+        **{
+            CONF_TARGET_ENTITIES: ["climate.tstat"],
+            CONF_MODE: MODE_FIXED_STATE,
+            CONF_TRIGGER_STATES: ["cool"],
+        },
+    )
+    res = await _open(hass, e, "edit_mode")
+    assert "off" not in _options(res, CONF_TARGET_STATE)
+    assert _default(res, CONF_TARGET_STATE) in _options(res, CONF_TARGET_STATE)
+
+
+async def test_edit_keeps_saved_target_state_even_if_not_offered(hass: HomeAssistant):
+    """User config is intent: a saved `off` stays the default, filter or not."""
+    hass.states.async_set("climate.tstat", "heat", {SF: 0})
+    e = _entry(
+        hass,
+        **{
+            CONF_TARGET_ENTITIES: ["climate.tstat"],
+            CONF_MODE: MODE_FIXED_STATE,
+            CONF_TRIGGER_STATES: ["cool"],
+            CONF_TARGET_STATE: "off",
+        },
+    )
+    res = await _open(hass, e, "edit_mode")
+    assert _default(res, CONF_TARGET_STATE) == "off"
