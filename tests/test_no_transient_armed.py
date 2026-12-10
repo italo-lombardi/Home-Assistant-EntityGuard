@@ -7,10 +7,12 @@ the target eval task set PENDING right after.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
 from custom_components.entity_guard.const import (
     MODE_DYNAMIC_STATE,
@@ -20,8 +22,12 @@ from custom_components.entity_guard.const import (
     SOURCE_VALUE_FROM_STATE,
     STATUS_ARMED,
     STATUS_CONDITIONAL,
+    STATUS_DISABLED,
     STATUS_ENFORCING,
+    STATUS_MASTER_DISABLED,
     STATUS_PENDING,
+    STATUS_STARTING,
+    STATUS_SUPPRESSED,
 )
 from custom_components.entity_guard.models import Flag, RuleConfig
 from custom_components.entity_guard.rule_engine import RuleEngine, signal_for_rule
@@ -234,3 +240,117 @@ async def test_mixed_source_sweep_compliant_sibling_first_goes_straight_to_pendi
 
     assert status == STATUS_PENDING
     assert STATUS_ARMED not in seen, seen
+
+
+# ---------------------------------------------------------------------------
+# Re-arm sweeps: grace end, re-enable, master on, unsuppress, suppression
+# expiry. Prod 2026-12-10 (beta4): starting → armed → pending 0.68 ms apart at
+# grace end.
+# ---------------------------------------------------------------------------
+
+
+async def _rearm_statuses(hass, engine, rearm) -> tuple[str, list[str]]:
+    seen: list[str] = []
+
+    @callback
+    def _capture(*_args: object) -> None:
+        seen.append(engine.current_status())
+
+    unsub = async_dispatcher_connect(
+        hass, signal_for_rule(engine._config.unique_id), _capture
+    )
+    try:
+        result = rearm()
+        if result is not None:
+            await result
+        await hass.async_block_till_done()
+        status = engine.current_status()
+    finally:
+        unsub()
+        await engine.async_unload()
+    return status, seen
+
+
+def _rearm_engine(hass, targets=(TARGET,)) -> RuleEngine:
+    engine = _engine(hass, _config(target_entities=list(targets), flags=[]))
+    hass.states.async_set(TARGET, "on")  # drifted
+    hass.states.async_set(OTHER, "off")  # compliant
+    return engine
+
+
+async def test_grace_end_goes_straight_to_pending(hass: HomeAssistant):
+    engine = _rearm_engine(hass, targets=(OTHER, TARGET))
+    engine._startup_complete = False
+    engine._current_status = STATUS_STARTING
+
+    status, seen = await _rearm_statuses(
+        hass, engine, lambda: engine._handle_startup_grace_done(MagicMock())
+    )
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_reenable_goes_straight_to_pending(hass: HomeAssistant):
+    engine = _rearm_engine(hass)
+    engine.set_enabled(False)
+    assert engine.current_status() == STATUS_DISABLED
+
+    status, seen = await _rearm_statuses(hass, engine, lambda: engine.set_enabled(True))
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_master_on_goes_straight_to_pending(hass: HomeAssistant):
+    master = {"on": False}
+    engine = _rearm_engine(hass)
+    engine._master_enabled_getter = lambda: master["on"]
+    engine._handle_master_changed()
+    assert engine.current_status() == STATUS_MASTER_DISABLED
+    master["on"] = True
+
+    status, seen = await _rearm_statuses(hass, engine, engine._handle_master_changed)
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_unsuppress_goes_straight_to_pending(hass: HomeAssistant):
+    engine = _rearm_engine(hass)
+    await engine.async_suppress(10)
+    assert engine.current_status() == STATUS_SUPPRESSED
+
+    status, seen = await _rearm_statuses(hass, engine, engine.async_unsuppress)
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_suppression_expiry_goes_straight_to_pending(hass: HomeAssistant):
+    engine = _rearm_engine(hass)
+    await engine.async_suppress(10)
+    assert engine.current_status() == STATUS_SUPPRESSED
+    engine._suppression_timer_unsub()  # fire the expiry by hand below
+    engine._state.suppressed_until = dt_util.now() - timedelta(seconds=1)
+
+    status, seen = await _rearm_statuses(
+        hass, engine, lambda: engine._handle_suppression_expired(MagicMock())
+    )
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_grace_end_with_nothing_to_enforce_still_arms(hass: HomeAssistant):
+    """Control: no enforce coming, the grace-end derive must still run."""
+    engine = _rearm_engine(hass, targets=(OTHER,))
+    engine._startup_complete = False
+    engine._current_status = STATUS_STARTING
+
+    status, seen = await _rearm_statuses(
+        hass, engine, lambda: engine._handle_startup_grace_done(MagicMock())
+    )
+
+    assert status == STATUS_ARMED
+    assert seen[0] == STATUS_ARMED
