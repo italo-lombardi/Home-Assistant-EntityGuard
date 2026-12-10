@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.6.0] — YYYY-MM-DD
+## [0.6.0] — 2026-12-10
 
 ### Changed — behaviour on upgrade
 
@@ -30,7 +30,8 @@ Read these before upgrading: each one can change what an existing rule does the 
 
 ### Fixed
 
-- **A slow command no longer causes a second send, and verify always follows enforced.** When a service call took seconds to return (e.g. a light group waiting on slow cloud or Bluetooth members), the verify cycle only opened after the return: a target that obeyed during the call was missed, the card showed `enforcing` → `conditional` → `verifying`, and a later change (an automation re-lighting the lamp) was treated as a failed enforce and corrected, on a Test enforce even with the rule's conditions unmet. The status now stays `enforcing` for the whole call; at the return `enforced` fires first, then the cycle is judged at once, and a target that obeyed during the call is `verified` with no corrective.
+- **A slow command no longer causes a second send; verify always follows enforced.** The status stays `enforcing` for the whole call (e.g. a light group waiting on slow cloud or Bluetooth members). When it returns, `enforced` fires, then the verdict; a target that obeyed during the call is `verified` with no corrective.
+- **A Test enforce on a suppressed rule, or during startup grace, now reads `verifying`.** The card showed `suppressed` or `starting` while Entity Guard was still checking and retrying. Status priority: `master_disabled` > `disabled` > `enforcing` > `pending` > `verifying` > `starting` > `error` > `suppressed` > `conditional` > `cooldown` > `armed`; a sticky `error` outranks `enforcing`, `pending` and `verifying`. If that cycle runs out of retries, the self-heal waits for the suppression or grace to end instead of showing a phantom `pending` or sending during grace.
 - **Turning the hub master switch off mid-verify now reports `cancelled` (`master_off`).** The cycle used to be dropped silently, so automations waiting for a verify verdict hung and `recently_enforced_cancelled` never pulsed. `panic_stop` is unchanged (it still reports `disabled`).
 - **An offline target or follow source no longer reads as `verified`.** A force on an `unavailable` target, a target dropping offline during the verify window, or a follow source going offline used to confirm `verified` (or cancel silently). The cycle now ends as `entity_guard_enforced_cancelled` with reason `target_offline` or `source_offline`, and no corrective is sent. This applies to forced and automatic cycles alike.
 - **Disabling the rule or turning the master off during a verify retry now reports `cancelled`** (`disabled` / `master_off`). Before, the retry ended silently.
