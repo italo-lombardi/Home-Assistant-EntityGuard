@@ -18,6 +18,7 @@ from custom_components.entity_guard.const import (
     SOURCE_VALUE_FROM_STATE,
     STATUS_ARMED,
     STATUS_CONDITIONAL,
+    STATUS_ENFORCING,
     STATUS_PENDING,
 )
 from custom_components.entity_guard.models import Flag, RuleConfig
@@ -163,3 +164,16 @@ async def test_dynamic_source_change_goes_straight_to_pending(hass: HomeAssistan
 
     assert status == STATUS_PENDING
     assert STATUS_ARMED not in seen, seen
+
+
+async def test_flag_met_with_no_delay_goes_straight_to_enforcing(hass: HomeAssistant):
+    """Delay 0: the eval task enforces at once; prod saw armed → enforcing."""
+    hass.services.async_register("light", "turn_off", lambda call: None)
+    engine = _engine(hass, _config(delay_seconds=0))
+    hass.states.async_set(TARGET, "on")
+    await _prime_conditional(hass, engine)
+
+    _status, seen = await _statuses_after(hass, engine, FLAG, "on")
+
+    assert STATUS_ENFORCING in seen, seen
+    assert STATUS_ARMED not in seen[: seen.index(STATUS_ENFORCING)], seen
