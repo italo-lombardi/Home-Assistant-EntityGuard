@@ -708,17 +708,17 @@ class RuleEngine:
         if not self._flags_match():
             prev_status = self._current_status
             # Literal (not derived): unmet conditions cancel the pending below, so
-            # a derive would read the about-to-be-cancelled PENDING. Sticky ERROR
-            # (F-011 / P-009), then a command in flight (ENFORCING), then a pending
-            # verify (VERIFYING) outrank CONDITIONAL — same order as
+            # a derive would read the about-to-be-cancelled PENDING. A command in
+            # flight (ENFORCING), then a pending verify (VERIFYING), then a sticky
+            # ERROR (F-011 / P-009) outrank CONDITIONAL — same order as
             # _derive_idle_status: a manual force bypasses the conditions, so a
             # target event mid-cycle must not repaint "waiting on conditions".
-            if self._in_error():
-                self._set_status(STATUS_ERROR)
-            elif self._in_flight:
+            if self._in_flight:
                 self._set_status(STATUS_ENFORCING)
             elif self._pending_verifications:
                 self._set_status(STATUS_VERIFYING)
+            elif self._in_error():
+                self._set_status(STATUS_ERROR)
             else:
                 self._set_status(STATUS_CONDITIONAL)
             # A flag entity OR a dynamic-mode source changed but overall status
@@ -1448,6 +1448,19 @@ class RuleEngine:
         self._verify_sent.pop(entity_id, None)
         if had_pending and not self._is_unloaded:
             self._fire_cancelled(entity_id, reason, was_forced)
+
+    def _drop_automatic_verifies(self, reason: str) -> None:
+        """Drop every open AUTOMATIC verify cycle now, with cancelled(reason).
+
+        Suppression starts no automatic action and cancels the pending ones, so an
+        automatic verify must not outlive it either: dropping at suppress time keeps
+        the card on `suppressed` (VERIFYING outranks it) instead of `verifying` until
+        the deadline. A forced cycle bypasses suppression and keeps running; an
+        in-call cycle is judged at the call's return (_drop_verify skips it).
+        """
+        for eid in self._config.target_entities:
+            if eid not in self._forced_verifications:
+                self._drop_verify(eid, reason)
 
     def _record_in_call(self, entity_id: str, new_state: Any) -> None:
         """Note a target event while its initial command is in flight.
@@ -2631,6 +2644,8 @@ class RuleEngine:
             title="Entity Guard loop detected",
             notification_id=f"{DOMAIN}_loop_{self._config.unique_id}",
         )
+        # After EVENT_LOOP_DETECTED so the cancelled verdict follows its cause.
+        self._drop_automatic_verifies("suppressed")
         # Derive (SUPPRESSED, or a sticky ERROR that outranks it — same as a
         # manual async_suppress) instead of a literal SUPPRESSED (F-011 / P-009).
         # broadcast_on_dedupe: a rule staying ERROR still needs the new
@@ -3044,16 +3059,12 @@ class RuleEngine:
                 "forced": False,
             },
         )
-        if not self._in_error():
-            self._apply_idle_status()
-        else:
-            # Sticky-ERROR rule: _apply_idle_status is gated off above (status
-            # genuinely stays ERROR), so the only repaint of the suppressed_until +
-            # suppression_reason mutation (:2322-2323) never fires and those sensors
-            # read stale. EVENT_SUPPRESSED is a bus fire, not a dispatcher send, so
-            # sensors don't see it. Force one dispatch — _set_status would dedupe
-            # (status is still ERROR), same as the recently_enforced arms.
-            self._broadcast_status()
+        # After EVENT_SUPPRESSED so the cancelled verdict follows its cause.
+        self._drop_automatic_verifies("suppressed")
+        # broadcast_on_dedupe: a rule staying ERROR (or VERIFYING, forced) still
+        # needs the new suppressed_until / reason pushed to its sensors;
+        # EVENT_SUPPRESSED is a bus fire the sensors don't see.
+        self._apply_idle_status(broadcast_on_dedupe=True)
 
     async def async_unsuppress(self) -> None:
         """Clear any active suppression."""
@@ -3381,8 +3392,9 @@ class RuleEngine:
           8. Active suppression -> SUPPRESSED.
           9. Conditional flags unmet -> CONDITIONAL.
           10. Otherwise -> derive ARMED / COOLDOWN.
-        A sticky ERROR outranks 3-5. Automatic actions (4-5) never coexist with
-        6 or 8 (grace starts none; suppression cancels them), so ranking them
+        A sticky ERROR outranks 4 only. Automatic actions (4-5) never coexist
+        with 6 or 8 (grace starts none; suppression cancels pending enforcements
+        and drops open automatic verifies at once), so ranking them
         above only changes a forced (Test enforce) cycle, which bypasses grace
         and suppression and must show what it is doing.
         """
@@ -3392,9 +3404,9 @@ class RuleEngine:
             return STATUS_DISABLED
         if self._in_flight:
             # Initial command in flight: ENFORCING for the whole call (nothing
-            # verify-related shows before EVENT_ENFORCED); only a sticky ERROR
-            # outranks it. Above STARTING/SUPPRESSED: a force bypasses both.
-            return STATUS_ERROR if self._in_error() else STATUS_ENFORCING
+            # verify-related shows before EVENT_ENFORCED), even over a sticky
+            # ERROR. Above STARTING/SUPPRESSED: a force bypasses both.
+            return STATUS_ENFORCING
         # In-flight action outranks CONDITIONAL: a pending enforce or an armed
         # verify re-read means we ALREADY decided to act (a trigger matched) and
         # are mid-cycle. The flags were evaluated at trigger time; a flag that
@@ -3402,14 +3414,15 @@ class RuleEngine:
         # action as CONDITIONAL. Without this, a flag-gated rule shows
         # ENFORCING -> CONDITIONAL the instant the target reaches desired, hiding
         # the outstanding verify (which only surfaced later, backwards, when the
-        # deadline fired a corrective re-enforce). DISABLED/MASTER and a sticky
-        # ERROR still outrank. STARTING/SUPPRESSED rank below: grace starts no
+        # deadline fired a corrective re-enforce). DISABLED/MASTER still
+        # outrank; a sticky ERROR outranks PENDING (nothing is being done yet)
+        # but not VERIFYING (EG is checking). STARTING/SUPPRESSED rank below: grace starts no
         # automatic action and suppression cancels them, so only a forced cycle
         # (which bypasses both) reaches here while they hold.
         if self._pending_enforcements:
             return STATUS_ERROR if self._in_error() else STATUS_PENDING
         if self._pending_verifications:
-            return STATUS_ERROR if self._in_error() else STATUS_VERIFYING
+            return STATUS_VERIFYING
         if not self._startup_complete:
             return STATUS_STARTING
         if self._in_error():

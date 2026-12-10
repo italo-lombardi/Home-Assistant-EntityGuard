@@ -806,12 +806,12 @@ async def test_button_press_without_user_reports_null(harness):
 # ---------------------------------------------------------------------------
 
 
-async def _park_in_corrective(harness):
+async def _park_in_corrective(harness, **rule):
     """Deaf target, automatic enforce, deadline → corrective whose service call
     parks mid-await. Returns the release Event."""
     hass = harness.hass
     hass.states.async_set(TARGET, "off")
-    await harness.setup()
+    await harness.setup(**rule)
     await harness.end_grace()
     entered, release = _gated_turn_off(harness, TARGET)
 
@@ -933,9 +933,10 @@ async def test_corrective_reached_without_target_event_confirms_in_tick(harness)
 
 
 async def test_suppress_during_corrective_cancels_in_tick(harness):
-    """In-tick re-read goes through _verify_drop_reason first: an automatic
-    cycle suppressed during the corrective await drops as cancelled(suppressed)
-    right after the await (no re-arm, no further corrective)."""
+    """An automatic cycle suppressed during the corrective await drops as
+    cancelled(suppressed) at the suppress itself (owner decision 2026-12-10);
+    the corrective's return finds the cycle gone (no re-arm, no further
+    corrective, no second cancelled)."""
     hass = harness.hass
     release = await _park_in_corrective(harness)
 
@@ -949,6 +950,28 @@ async def test_suppress_during_corrective_cancels_in_tick(harness):
     await harness.settle()
 
     assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["suppressed"]
+    assert TARGET not in harness.engine._pending_verifications
+    assert TARGET not in harness.engine._verify_sent  # post-corrective drop pops it
+    await harness.advance(VERIFY_DELAY_SECONDS * 3)
+    assert len(harness.calls) == 2
+    assert len(harness.events[EVENT_CANCELLED]) == 1
+
+
+async def test_flags_unmet_during_corrective_cancels_in_tick(harness):
+    """In-tick re-read goes through _verify_drop_reason first: an automatic
+    cycle whose conditions go unmet during the corrective await drops as
+    cancelled(flags_unmet) right after the await (no re-arm, no further
+    corrective)."""
+    hass = harness.hass
+    hass.states.async_set(FLAG, "on")
+    release = await _park_in_corrective(harness, **FLAG_RULE)
+
+    hass.states.async_set(FLAG, "off")
+    assert harness.events[EVENT_CANCELLED] == []
+    release.set()
+    await harness.settle()
+
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["flags_unmet"]
     assert TARGET not in harness.engine._pending_verifications
     assert TARGET not in harness.engine._verify_sent  # post-corrective drop pops it
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
@@ -1107,11 +1130,11 @@ async def _follow_cycle_pending(harness, **rule) -> None:
 
 
 async def _q1_suppressed_and_source_offline(harness) -> None:
-    # Source events never reach the drop paths → resolved at the deadline.
+    # The suppress itself drops the automatic cycle; the later source blip
+    # must not add a second cancelled.
     await _follow_cycle_pending(harness)
     await _suppress(harness)
     await _set(harness, SOURCE, "unavailable")
-    assert harness.events[EVENT_CANCELLED] == []
     await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
 
@@ -1365,14 +1388,18 @@ async def test_in_call_drop_clears_reported_attempts(harness, lapse_first):
 
 async def test_force_during_auto_verify_on_suppressed_rule_judges_device(harness):
     """Auto cycle pending, rule suppressed, user presses Test enforce (deaf
-    target) → the deadline judges the FORCED cycle: a forced corrective, no
-    cancelled(suppressed, forced=false)."""
+    target) → the suppress drops the automatic cycle at once (one
+    cancelled(suppressed, forced=false)); the deadline then judges the FORCED
+    cycle: a forced corrective, no second cancelled."""
     await _auto_cycle_pending(harness)
     await _suppress(harness)
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        ("suppressed", False)
+    ]
     await harness.press_test_enforce()
     await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
-    assert harness.events[EVENT_CANCELLED] == []
+    assert len(harness.events[EVENT_CANCELLED]) == 1
     assert [e["forced"] for e in harness.events[EVENT_ENFORCED]] == [
         False,  # automatic enforce
         True,  # the press
