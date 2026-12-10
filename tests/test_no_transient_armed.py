@@ -354,3 +354,58 @@ async def test_grace_end_with_nothing_to_enforce_still_arms(hass: HomeAssistant)
 
     assert status == STATUS_ARMED
     assert seen[0] == STATUS_ARMED
+
+
+async def _with_lock_held(hass, engine, action) -> str:
+    """Run action while reentrance_lock is held (a verify corrective mid-call)."""
+    lock = engine._state.reentrance_lock
+    await lock.acquire()
+    try:
+        result = action()
+        if result is not None:
+            await result
+        status = engine.current_status()
+    finally:
+        lock.release()
+    await hass.async_block_till_done()
+    await engine.async_unload()
+    return status
+
+
+def _delay0_engine(hass, **overrides) -> RuleEngine:
+    hass.services.async_register("light", "turn_off", lambda call: None)
+    engine = _engine(hass, _config(delay_seconds=0, **overrides))
+    hass.states.async_set(TARGET, "on")
+    return engine
+
+
+async def test_reenable_while_lock_held_derives_at_once(hass: HomeAssistant):
+    """A parked delay-0 enforce must not leave DISABLED on an enabled rule."""
+    engine = _delay0_engine(hass, flags=[])
+    engine.set_enabled(False)
+
+    status = await _with_lock_held(hass, engine, lambda: engine.set_enabled(True))
+
+    assert status == STATUS_ARMED
+
+
+async def test_unsuppress_while_lock_held_derives_at_once(hass: HomeAssistant):
+    engine = _delay0_engine(hass, flags=[])
+    await engine.async_suppress(10)
+
+    status = await _with_lock_held(hass, engine, engine.async_unsuppress)
+
+    assert status == STATUS_ARMED
+
+
+async def test_flag_met_while_lock_held_derives_at_once(hass: HomeAssistant):
+    """Same for the flag sweep: no stale CONDITIONAL while the enforce parks."""
+    engine = _delay0_engine(hass)
+    await _prime_conditional(hass, engine)
+    hass.states.async_set(FLAG, "on")
+
+    status = await _with_lock_held(
+        hass, engine, lambda: engine.async_evaluate(FLAG, hass.states.get(FLAG))
+    )
+
+    assert status == STATUS_ARMED

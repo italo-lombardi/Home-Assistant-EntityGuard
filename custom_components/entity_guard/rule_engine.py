@@ -553,6 +553,10 @@ class RuleEngine:
         a suppressed rule, unmet conditions or a running cooldown repaint their
         own status, so the caller must derive it.
         """
+        if self._state.reentrance_lock.locked():
+            # A held lock (e.g. a verify corrective mid-call) parks a delay-0
+            # enforce on acquire, so its ENFORCING would come up to 30 s late.
+            return False
         now = dt_util.now()
         if self._state.suppressed_until and self._state.suppressed_until > now:
             return False
@@ -1250,7 +1254,9 @@ class RuleEngine:
         instead. Otherwise derive, and broadcast if the status did not move.
         """
         prev_status = self._current_status
-        if not will_enforce:
+        # Held lock: a delay-0 enforce parks on acquire, so derive now
+        # (see _sweep_will_enforce).
+        if not will_enforce or self._state.reentrance_lock.locked():
             self._set_status(self._derive_idle_status(now))
         if prev_status == self._current_status:
             self._broadcast_status()
