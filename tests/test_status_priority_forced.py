@@ -366,3 +366,31 @@ async def test_open_verify_outranks_sticky_error_on_condition_repaint(harness):
 
     assert A in harness.engine._pending_verifications
     assert _status(harness) == "verifying"
+
+
+async def test_disable_while_call_in_flight_still_cancels_pending_countdown(harness):
+    """`enforcing` now shows over `disabled`, but switching the rule off must
+    still cancel a pending countdown on another target (keyed on the rule
+    being off, not on the derived status)."""
+    hass = harness.hass
+    hass.states.async_set(A, "off")
+    hass.states.async_set(B, "off")
+    await harness.setup(target_entities=[A, B], delay_seconds=30)
+    await harness.end_grace()
+    hass.states.async_set(B, "on")  # → 30 s countdown on B
+    await harness.settle()
+    assert B in harness.engine._pending_enforcements
+    hass.states.async_set(A, "on")
+    entered, release = _vl._gated_turn_off(harness, A)
+    press = hass.async_create_task(_press(harness))  # force: A first, parks
+    await asyncio.wait_for(entered.wait(), 5)
+
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": harness.rule_switch}, blocking=True
+    )
+    assert _status(harness) == "enforcing"
+    assert not harness.engine._pending_enforcements
+
+    release.set()
+    await press
+    await harness.settle()

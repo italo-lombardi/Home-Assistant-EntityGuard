@@ -1555,10 +1555,10 @@ async def test_async_test_enforce_no_intermediate_broadcast_when_disabled(
     """Bug 1: per-entity _apply_idle_status restores DISABLED between entities.
 
     The enforce tail derives its post-status through _derive_idle_status, which
-    honours the disabled flag, so a disabled test-enforce paints DISABLED (not a
-    transient ARMED), and no ENFORCING is painted on an inactive rule (F-017 /
-    B-5 option a: status stays DISABLED throughout). Expected broadcast
-    sequence for 2 targets: [DISABLED, DISABLED, DISABLED, DISABLED] (the tail
+    honours the disabled flag, so a disabled test-enforce paints DISABLED after
+    each send (not a transient ARMED). Each send itself shows ENFORCING (owner
+    decision 2026-12-10: the card shows what EG is doing). Expected sequence for
+    2 targets, verify off: [ENFORCING, DISABLED, DISABLED] per target (the tail
     DISABLED + the per-entity _apply_idle_status restore). The single-post-loop
     call (old bug) would produce a trailing ARMED/DISABLED mismatch.
     """
@@ -1589,10 +1589,9 @@ async def test_async_test_enforce_no_intermediate_broadcast_when_disabled(
     await engine.async_test_enforce()
 
     assert engine.current_status() == STATUS_DISABLED
-    # Per entity: DISABLED (tail derives the disabled status) → DISABLED
-    # (per-entity _apply_idle_status restore). No ENFORCING on an inactive rule,
-    # and the disabled flag means the tail never paints a transient ARMED.
-    assert all_broadcasts == [STATUS_DISABLED] * 4, (
+    # Per entity: ENFORCING (the send) → DISABLED (tail derive) → DISABLED
+    # (per-entity restore); the disabled flag means no transient ARMED.
+    assert all_broadcasts == [STATUS_ENFORCING, STATUS_DISABLED, STATUS_DISABLED] * 2, (
         f"unexpected broadcast sequence: {all_broadcasts}"
     )
 
