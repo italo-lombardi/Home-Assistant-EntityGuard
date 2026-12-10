@@ -3219,8 +3219,10 @@ class RuleEngine:
         if enabled and self._master_enabled_getter():
             # The rule is active again: an open verdict-only cycle (Test enforce
             # while off) becomes a normal forced cycle, with correctives and
-            # self-heal, before the sweep below re-checks the targets.
+            # self-heal, before the sweep below re-checks the targets. A recorded
+            # in-call off transition is void too: the tail judges live state.
             self._verdict_only.clear()
+            self._in_call_drop.clear()
         self._apply_idle_status()
         if enabled and self._master_enabled_getter():
             # Disable cancelled the expiry timers but kept _state.cooldowns, so
@@ -3256,6 +3258,7 @@ class RuleEngine:
             # Rule active again: open verdict-only cycles become normal forced
             # cycles (same as set_enabled re-enable).
             self._verdict_only.clear()
+            self._in_call_drop.clear()
         self._apply_idle_status()
         if self._master_enabled_getter() and self._state.enabled:
             # Master off cancelled the expiry timers but kept _state.cooldowns;

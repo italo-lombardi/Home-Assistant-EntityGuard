@@ -820,6 +820,34 @@ async def test_off_transition_in_call_cancels_verdict_only(
     assert harness.engine._in_call_drop == {}
 
 
+async def test_off_then_on_in_call_judges_live_state(harness):
+    """Rule disabled, verdict-only press obeys in-call; master flapped off and
+    back on, then the rule enabled, all while the command is in flight: at the
+    return everything is active again, so the cycle is judged on live state
+    (verified), same as a forced cycle on an enabled rule."""
+    hass = harness.hass
+    await _off_rule_violating(harness, "rule")
+    entered, release = _obey_parked(harness)
+    press = hass.async_create_task(harness.press_test_enforce())
+    await asyncio.wait_for(entered.wait(), 5)
+
+    for svc, eid in (
+        ("turn_off", harness.master_switch),
+        ("turn_on", harness.master_switch),
+        ("turn_on", harness.rule_switch),
+    ):
+        await hass.services.async_call("switch", svc, {"entity_id": eid}, blocking=True)
+    release.set()
+    await press
+    await harness.settle()
+
+    assert harness.events[EVENT_CANCELLED] == []
+    assert [(v["forced"], v["attempts"]) for v in harness.events[EVENT_VERIFIED]] == [
+        (True, 1)
+    ]
+    assert harness.engine._in_call_drop == {}
+
+
 @pytest.mark.parametrize("off", ["rule", "master"])
 async def test_reactivating_rule_mid_verdict_only_cycle_runs_full_cycle(harness, off):
     """Rule (or master) switched back ON while a verdict-only cycle is open: it
