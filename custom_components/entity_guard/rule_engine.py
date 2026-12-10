@@ -748,22 +748,29 @@ class RuleEngine:
 
         # Flag entity change: flags just became satisfied — sweep all targets.
         if entity_id in flag_entity_ids:
-            prev_status = self._current_status
-            self._set_status(self._derive_idle_status(now))
-            # Same stale-attr guard as the CONDITIONAL path above: if the overall
-            # status didn't move (e.g. already ARMED, non-critical flag flipped),
-            # the flag row on the card would otherwise show stale values.
-            if prev_status == self._current_status:
-                self._broadcast_status()
+            sweep: list[tuple[str, Any, bool]] = []
+            will_enforce = False
             for target in self._config.target_entities:
                 if target == entity_id:
-                    continue  # handled below as a target if also a target entity
+                    # Handled below as a target if also a target entity.
+                    will_enforce |= self._trigger_decision(target, new_state)[0]
+                    continue
                 # A missing target decides (False, None): nothing scheduled.
                 current = self._hass.states.get(target)
                 # Skips (light_off / target_off / light_unavailable) fire on
                 # every sweep, same as the source / re-enable / grace-end sweeps.
-                if any(self._trigger_decision(target, current)):
-                    self._schedule_eval_task(target, current, trigger_context_id)
+                triggered, skip = self._trigger_decision(target, current)
+                if triggered or skip is not None:
+                    sweep.append((target, current, triggered))
+                    will_enforce |= triggered
+            self._repaint_before_sweep(now, will_enforce)
+            # Enforcing targets first: eval tasks start eagerly in list order, and
+            # a skip target's derive would write ARMED before PENDING exists.
+            # ponytail: a flag that is also a target is judged after the sibling
+            # tasks (sync fall-through), so a skip sibling can still flash ARMED.
+            sweep.sort(key=lambda item: not item[2])
+            for target, current, _triggered in sweep:
+                self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
                 return
@@ -772,16 +779,17 @@ class RuleEngine:
         # is never itself enforced (config flow forbids source in targets; the
         # dynamic trigger decision guards defensively). Mirrors the flag-change sweep.
         if self._is_dynamic and entity_id == self._config.source_entity:
-            prev_status = self._current_status
-            self._set_status(self._derive_idle_status(now))
             # A source change moves follow_desired_on (exposed on the status sensor
-            # for the card). If the overall status didn't move, _set_status dedupes
-            # the broadcast and the stale desired value would stick — force a refresh,
-            # same guard as the flag-change sweep above.
-            if prev_status == self._current_status:
-                self._broadcast_status()
-            for target in self._config.target_entities:
-                current = self._hass.states.get(target)
+            # for the card); _repaint_before_sweep keeps it fresh.
+            decided = [
+                (t, cur, self._trigger_decision(t, cur)[0])
+                for t in self._config.target_entities
+                for cur in (self._hass.states.get(t),)
+            ]
+            self._repaint_before_sweep(now, any(trig for _t, _c, trig in decided))
+            # Enforcing targets first, same reason as the flag sweep above.
+            decided.sort(key=lambda item: not item[2])
+            for target, current, _triggered in decided:
                 self._schedule_eval_task(target, current, trigger_context_id)
             return
 
@@ -1200,6 +1208,22 @@ class RuleEngine:
         if any(end > now for end in self._state.cooldowns.values()):
             return STATUS_COOLDOWN
         return STATUS_ARMED
+
+    def _repaint_before_sweep(self, now: datetime, will_enforce: bool) -> None:
+        """Refresh the status sensor before a flag or source sweep.
+
+        A flag or a dynamic source changed, so the card-visible attrs
+        (flags[].current, follow_desired_on) must be rebroadcast. When the sweep
+        will enforce a target, its eval task sets PENDING / ENFORCING itself:
+        deriving here would write a transient ARMED ~1 ms before it (a phantom
+        logbook/recorder row). Broadcast the attrs under the current status
+        instead. Otherwise derive, and broadcast if the status did not move.
+        """
+        prev_status = self._current_status
+        if not will_enforce:
+            self._set_status(self._derive_idle_status(now))
+        if prev_status == self._current_status:
+            self._broadcast_status()
 
     def _set_or_force_broadcast(self, new_status: str) -> None:
         """Set status or force a broadcast when status is already new_status.
