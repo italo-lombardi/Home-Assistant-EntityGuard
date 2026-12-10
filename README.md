@@ -254,7 +254,7 @@ Entity IDs below are the ones Home Assistant creates for an English-language ins
 | Entity | Description |
 |--------|-------------|
 | `binary_sensor.<rule>_armed` | ON while the status is `armed` (enabled, master on, conditions met, nothing in flight) |
-| `binary_sensor.<rule>_active` | ON while a service call is in flight (status `enforcing`). Stays off during a Test enforce on a disabled or master-off rule |
+| `binary_sensor.<rule>_active` | ON while a service call is in flight (status `enforcing`). |
 | `binary_sensor.<rule>_in_cooldown` | ON while the status is `cooldown` |
 | `binary_sensor.<rule>_pending` | ON while the status is `pending` (a delayed enforcement is counting down) |
 | `binary_sensor.<rule>_recently_enforced` | ON for 30 s after any enforcement; pulses off→on on repeated enforce. Attributes: `rule_name`, `target_entities`, `target_entity_names`, `target`, `delay_seconds` (follow rules: `target` is the live desired value — `on`/`off` for Dynamic state, the source value for Dynamic attribute — and, for Dynamic state, `delay_seconds` is the turn-on/turn-off delay for that direction; Dynamic attribute has one delay) |
@@ -294,22 +294,21 @@ The three verify-only binary sensors exist only while verify is on. Turning veri
 
 ## Status state machine
 
-`sensor.<rule>_status` reports one of eleven values. While the rule is idle, the highest-priority match wins:
+`sensor.<rule>_status` reports one of eleven values. The highest-priority match wins:
 
-1. `master_disabled` -- hub master switch is OFF (overrides every per-rule state below)
-2. `disabled` -- per-rule `enabled=OFF`
-3. `error` -- 3+ consecutive failed enforcement service calls (the call raised, e.g. an unreachable device, or hung past the 30 s timeout). Sticky: it stays through skips, condition changes, cooldown, delays and suppression, and it survives switching the rule or the master off and on and a restart (while off, `disabled` / `master_disabled` shows instead). A target fixed by hand does not clear it. It clears after one successful Entity Guard enforcement, or via `clear_history`. See [Behavior reference §10](BEHAVIOR_REFERENCE.md#10-debounce-cooldown-and-sticky-error).
-4. `suppressed` -- suppression active (suppress service, card button, `panic_stop`, or loop protection)
-5. `pending` -- delayed enforcement armed, waiting on the delay
-6. `verifying` -- verify on: a command was sent and the rule is waiting to confirm the target reached the desired state
-7. `conditional` -- one or more conditions do not match
-8. `cooldown` -- post-enforcement debounce cooldown active
-9. `armed` -- conditions match, watching
+1. `enforcing` -- a service call is in flight
+2. `master_disabled` -- hub master switch is OFF
+3. `disabled` -- per-rule `enabled=OFF`
+4. `pending` -- delayed enforcement armed, waiting on the delay
+5. `verifying` -- verify on: a command was sent and the rule is waiting to confirm the target reached the desired state
+6. `starting` -- inside the startup grace window after Home Assistant starts or the rule reloads (a rule that is switched off shows `disabled` / `master_disabled` instead)
+7. `error` -- 3+ consecutive failed enforcement service calls (the call raised, e.g. an unreachable device, or hung past the 30 s timeout). Sticky: it stays through skips, condition changes, cooldown, delays and suppression, and it survives switching the rule or the master off and on and a restart (while off, `disabled` / `master_disabled` shows instead). A target fixed by hand does not clear it. It clears after one successful Entity Guard enforcement, or via `clear_history`. See [Behavior reference §10](BEHAVIOR_REFERENCE.md#10-debounce-cooldown-and-sticky-error).
+8. `suppressed` -- suppression active (suppress service, card button, `panic_stop`, or loop protection)
+9. `conditional` -- one or more conditions do not match
+10. `cooldown` -- post-enforcement debounce cooldown active
+11. `armed` -- conditions match, watching
 
-Two transient values sit outside that order:
-
-- `enforcing` -- a service call is in flight
-- `starting` -- inside the startup grace window after Home Assistant starts or the rule reloads (a rule that is switched off shows `disabled` / `master_disabled` instead)
+A sticky `error` outranks `pending`. A Test enforce's verify on a disabled / master-off rule shows `verifying` over `disabled` / `master_disabled`. A suppression cancels pending enforcements and ends open automatic verifies, so `pending` / `verifying` show on a suppressed or starting rule only for a Test enforce, which bypasses both.
 
 ### Status sensor attributes
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from itertools import groupby
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -443,8 +444,8 @@ async def test_group_target_with_dead_member_still_verifies_on_group_state(harne
 async def test_forced_cycle_correctives_carry_forced_true_self_heal_false(harness):
     """Test enforce on a deaf target (inside startup grace, so no automatic
     enforce interferes): the user's enforce and every corrective of that cycle
-    report forced:true; once the cycle exhausts, the self-heal re-entry is an
-    ENGINE enforce and reports forced:false."""
+    report forced:true; once the cycle exhausts, no self-heal is armed inside
+    the grace, and the grace-end re-check is an ENGINE enforce: forced:false."""
     hass = harness.hass
     hass.states.async_set(TARGET, "on")
     await harness.setup()
@@ -454,10 +455,15 @@ async def test_forced_cycle_correctives_carry_forced_true_self_heal_false(harnes
         await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
     forced_flags = [e["forced"] for e in harness.events[EVENT_ENFORCED]]
-    # [user force, corrective 1, corrective 2, self-heal re-entry]
-    assert forced_flags == [True, True, True, False]
+    # [user force, corrective 1, corrective 2]; no self-heal inside the dormant
+    # grace (it is not armed there) ...
+    assert forced_flags == [True, True, True]
     unreachable = harness.events[EVENT_UNREACHABLE]
     assert [u["forced"] for u in unreachable] == [True]
+    # ... the grace-end re-check is the automatic follow-up: forced:false.
+    await harness.end_grace()
+    forced_flags = [e["forced"] for e in harness.events[EVENT_ENFORCED]]
+    assert forced_flags == [True, True, True, False]
 
 
 async def test_forced_cycle_corrective_skip_carries_forced_true(harness):
@@ -655,51 +661,246 @@ def _commanded(harness) -> list[str]:
     return out
 
 
-async def test_force_on_disabled_rule_sends_command_status_stays_disabled(harness):
-    """Option (a): a force on a disabled rule still commands the target (enforced
-    forced:true) and the status sensor never leaves `disabled`; no verify arms."""
+async def _off_rule_violating(harness, off: str) -> None:
+    """Deaf target, grace over, then the rule (or the hub master) switched off
+    and the target drifts: nothing automatic is sent."""
     hass = harness.hass
     hass.states.async_set(TARGET, "off")  # compliant → no automatic enforce
     await harness.setup()
     await harness.end_grace()
-    await hass.services.async_call(
-        "switch", "turn_off", {"entity_id": harness.rule_switch}, blocking=True
-    )
-    await harness.settle()
-    hass.states.async_set(TARGET, "on")  # violating, but the rule is disabled
+    if off == "rule":
+        await hass.services.async_call(
+            "switch", "turn_off", {"entity_id": harness.rule_switch}, blocking=True
+        )
+        await harness.settle()
+    else:
+        await harness.master(False)
+    hass.states.async_set(TARGET, "on")  # violating, but the rule is off
     await harness.settle()
     assert harness.calls == []
+
+
+@pytest.mark.parametrize(
+    ("off", "idle"), [("rule", "disabled"), ("master", "master_disabled")]
+)
+async def test_force_on_off_rule_verdict_only_unreachable(harness, off, idle):
+    """Owner decision 2026-12-10: a Test enforce on a disabled / master-off rule
+    with verify on shows enforcing → verifying → the rule's off status, and
+    judges the device ONCE: no corrective, no self-heal; a silent device ends
+    unreachable (attempts 1)."""
+    await _off_rule_violating(harness, off)
     seen = _status_recorder(harness)
 
     await harness.press_test_enforce()
 
     assert len(harness.calls) == 1
     assert [e["forced"] for e in harness.events[EVENT_ENFORCED]] == [True]
-    assert set(seen) <= {"disabled"}, seen
-    assert harness.engine.current_status() == "disabled"
+    assert harness.engine.current_status() == "verifying"
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+    assert [
+        (u["forced"], u["attempts"]) for u in harness.events[EVENT_UNREACHABLE]
+    ] == [(True, 1)]
+    assert harness.events[EVENT_CANCELLED] == []
+    assert [k for k, _ in groupby(seen)] == ["enforcing", "verifying", idle], seen
+    await harness.advance(120)
+    assert len(harness.calls) == 1, "no corrective / self-heal on an off rule"
+    assert harness.engine.current_status() == idle
+    assert harness.engine._verdict_only == set()
+
+
+@pytest.mark.parametrize(
+    ("off", "idle"), [("rule", "disabled"), ("master", "master_disabled")]
+)
+async def test_force_on_off_rule_verdict_only_verified(harness, off, idle):
+    """The device obeys: verified (attempts 1), then the rule's off status."""
+    await _off_rule_violating(harness, off)
+    harness.comply = True
+
+    await harness.press_test_enforce()
+
+    assert [(v["forced"], v["attempts"]) for v in harness.events[EVENT_VERIFIED]] == [
+        (True, 1)
+    ]
+    assert harness.engine.current_status() == idle
+    await harness.advance(VERIFY_DELAY_SECONDS * 3)
+    assert len(harness.calls) == 1
+    assert harness.events[EVENT_UNREACHABLE] == []
+    assert harness.engine._verdict_only == set()
+
+
+async def test_force_on_off_rule_verify_off_sends_once(harness):
+    """Verify off: enforcing for the send, then disabled; no verify cycle."""
+    hass = harness.hass
+    hass.states.async_set(TARGET, "off")
+    await harness.setup(verify_enabled=False)
+    await harness.end_grace()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": harness.rule_switch}, blocking=True
+    )
+    hass.states.async_set(TARGET, "on")
+    await harness.settle()
+    seen = _status_recorder(harness)
+
+    await harness.press_test_enforce()
+
+    assert len(harness.calls) == 1
+    assert [k for k, _ in groupby(seen)] == ["enforcing", "disabled"], seen
     assert TARGET not in harness.engine._pending_verifications
 
 
-async def test_force_on_master_off_rule_sends_command_status_stays_master_disabled(
-    harness,
+async def test_master_off_during_verdict_only_cycle_cancels(harness):
+    """Rule disabled, Test enforce opens a verdict-only cycle; switching the
+    hub master off DURING it still stops it: cancelled(master_off)."""
+    await _off_rule_violating(harness, "rule")
+    await harness.press_test_enforce()
+    assert harness.engine.current_status() == "verifying"
+
+    await harness.master(False)
+
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        ("master_off", True)
+    ]
+    assert harness.engine.current_status() == "master_disabled"
+    await harness.advance(VERIFY_DELAY_SECONDS * 3)
+    assert len(harness.calls) == 1
+    assert harness.events[EVENT_UNREACHABLE] == []
+    assert harness.engine._verdict_only == set()
+
+
+def _obey_parked(harness) -> tuple[asyncio.Event, asyncio.Event]:
+    """light.turn_off that obeys at once (in-call ACK) then parks on release."""
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def _turn_off(call: ServiceCall) -> None:
+        harness.calls.append(call)
+        harness.hass.states.async_set(TARGET, "off")
+        entered.set()
+        await release.wait()
+
+    harness.hass.services.async_register("light", "turn_off", _turn_off)
+    return entered, release
+
+
+@pytest.mark.parametrize(
+    ("off", "transition", "reason"),
+    [("rule", "master", "master_off"), ("master", "rule", "disabled")],
+)
+async def test_off_transition_in_call_cancels_verdict_only(
+    harness, off, transition, reason
 ):
-    """Same as above with the hub master OFF: commanded, status master_disabled."""
+    """Verdict-only cycle whose device obeys in-call; the OTHER off switch is
+    turned off while the command is still in flight → cancelled(reason) at the
+    return, not verified (the transition is recorded for the tail)."""
+    hass = harness.hass
+    await _off_rule_violating(harness, off)
+    if off == "master":
+        # Rule switch must be ON for the "disable during call" transition.
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": harness.rule_switch}, blocking=True
+        )
+        await harness.settle()
+    entered, release = _obey_parked(harness)
+    press = hass.async_create_task(harness.press_test_enforce())
+    await asyncio.wait_for(entered.wait(), 5)
+
+    # Direct call, no settle: settle would wait on the parked command.
+    switch = harness.master_switch if transition == "master" else harness.rule_switch
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": switch}, blocking=True
+    )
+    release.set()
+    await press
+    await harness.settle()
+
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        (reason, True)
+    ]
+    assert harness.events[EVENT_VERIFIED] == []
+    assert harness.engine._verdict_only == set()
+    assert harness.engine._in_call_drop == {}
+
+
+async def test_off_then_on_in_call_judges_live_state(harness):
+    """Rule disabled, verdict-only press obeys in-call; master flapped off and
+    back on, then the rule enabled, all while the command is in flight: at the
+    return everything is active again, so the cycle is judged on live state
+    (verified), same as a forced cycle on an enabled rule."""
+    hass = harness.hass
+    await _off_rule_violating(harness, "rule")
+    entered, release = _obey_parked(harness)
+    press = hass.async_create_task(harness.press_test_enforce())
+    await asyncio.wait_for(entered.wait(), 5)
+
+    for svc, eid in (
+        ("turn_off", harness.master_switch),
+        ("turn_on", harness.master_switch),
+        ("turn_on", harness.rule_switch),
+    ):
+        await hass.services.async_call("switch", svc, {"entity_id": eid}, blocking=True)
+    release.set()
+    await press
+    await harness.settle()
+
+    assert harness.events[EVENT_CANCELLED] == []
+    assert [(v["forced"], v["attempts"]) for v in harness.events[EVENT_VERIFIED]] == [
+        (True, 1)
+    ]
+    assert harness.engine._in_call_drop == {}
+
+
+@pytest.mark.parametrize("off", ["rule", "master"])
+async def test_reactivating_rule_mid_verdict_only_cycle_runs_full_cycle(harness, off):
+    """Rule (or master) switched back ON while a verdict-only cycle is open: it
+    becomes a normal forced cycle — the deadline sends a corrective instead of
+    ending unreachable at attempts 1."""
+    hass = harness.hass
+    await _off_rule_violating(harness, off)
+    await harness.press_test_enforce()
+    assert harness.engine.current_status() == "verifying"
+
+    if off == "rule":
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": harness.rule_switch}, blocking=True
+        )
+        await harness.settle()
+    else:
+        await harness.master(True)
+    assert harness.engine._verdict_only == set()
+    sent = len(harness.calls)
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+
+    assert harness.events[EVENT_UNREACHABLE] == []
+    assert len(harness.calls) == sent + 1  # a corrective, not a verdict
+    assert harness.engine.current_status() == "verifying"
+
+
+async def test_enabled_force_then_disable_mid_call_still_cancels(harness):
+    """A force started on an ENABLED rule is not verdict-only: disabling the
+    rule while its command is in flight ends it cancelled(disabled) at the
+    return, as before."""
     hass = harness.hass
     hass.states.async_set(TARGET, "off")
     await harness.setup()
     await harness.end_grace()
-    await harness.master(False)
     hass.states.async_set(TARGET, "on")
     await harness.settle()
-    assert harness.calls == []
-    seen = _status_recorder(harness)
+    harness.calls.clear()
+    harness.events[EVENT_CANCELLED].clear()
+    entered, release = _gated_turn_off(harness, TARGET)
+    press = hass.async_create_task(harness.press_test_enforce())
+    await asyncio.wait_for(entered.wait(), 5)
 
-    await harness.press_test_enforce()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": harness.rule_switch}, blocking=True
+    )
+    release.set()
+    await press
+    await harness.settle()
 
-    assert len(harness.calls) == 1
-    assert [e["forced"] for e in harness.events[EVENT_ENFORCED]] == [True]
-    assert set(seen) <= {"master_disabled"}, seen
-    assert harness.engine.current_status() == "master_disabled"
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        ("disabled", True)
+    ]
+    assert harness.engine.current_status() == "disabled"
 
 
 async def _force_three_and_park(harness):
@@ -801,12 +1002,12 @@ async def test_button_press_without_user_reports_null(harness):
 # ---------------------------------------------------------------------------
 
 
-async def _park_in_corrective(harness):
+async def _park_in_corrective(harness, **rule):
     """Deaf target, automatic enforce, deadline → corrective whose service call
     parks mid-await. Returns the release Event."""
     hass = harness.hass
     hass.states.async_set(TARGET, "off")
-    await harness.setup()
+    await harness.setup(**rule)
     await harness.end_grace()
     entered, release = _gated_turn_off(harness, TARGET)
 
@@ -928,9 +1129,10 @@ async def test_corrective_reached_without_target_event_confirms_in_tick(harness)
 
 
 async def test_suppress_during_corrective_cancels_in_tick(harness):
-    """In-tick re-read goes through _verify_drop_reason first: an automatic
-    cycle suppressed during the corrective await drops as cancelled(suppressed)
-    right after the await (no re-arm, no further corrective)."""
+    """An automatic cycle suppressed during the corrective await drops as
+    cancelled(suppressed) at the suppress itself (owner decision 2026-12-10);
+    the corrective's return finds the cycle gone (no re-arm, no further
+    corrective, no second cancelled)."""
     hass = harness.hass
     release = await _park_in_corrective(harness)
 
@@ -944,6 +1146,28 @@ async def test_suppress_during_corrective_cancels_in_tick(harness):
     await harness.settle()
 
     assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["suppressed"]
+    assert TARGET not in harness.engine._pending_verifications
+    assert TARGET not in harness.engine._verify_sent  # post-corrective drop pops it
+    await harness.advance(VERIFY_DELAY_SECONDS * 3)
+    assert len(harness.calls) == 2
+    assert len(harness.events[EVENT_CANCELLED]) == 1
+
+
+async def test_flags_unmet_during_corrective_cancels_in_tick(harness):
+    """In-tick re-read goes through _verify_drop_reason first: an automatic
+    cycle whose conditions go unmet during the corrective await drops as
+    cancelled(flags_unmet) right after the await (no re-arm, no further
+    corrective)."""
+    hass = harness.hass
+    hass.states.async_set(FLAG, "on")
+    release = await _park_in_corrective(harness, **FLAG_RULE)
+
+    hass.states.async_set(FLAG, "off")
+    assert harness.events[EVENT_CANCELLED] == []
+    release.set()
+    await harness.settle()
+
+    assert [c["reason"] for c in harness.events[EVENT_CANCELLED]] == ["flags_unmet"]
     assert TARGET not in harness.engine._pending_verifications
     assert TARGET not in harness.engine._verify_sent  # post-corrective drop pops it
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
@@ -1102,11 +1326,11 @@ async def _follow_cycle_pending(harness, **rule) -> None:
 
 
 async def _q1_suppressed_and_source_offline(harness) -> None:
-    # Source events never reach the drop paths → resolved at the deadline.
+    # The suppress itself drops the automatic cycle; the later source blip
+    # must not add a second cancelled.
     await _follow_cycle_pending(harness)
     await _suppress(harness)
     await _set(harness, SOURCE, "unavailable")
-    assert harness.events[EVENT_CANCELLED] == []
     await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
 
@@ -1360,14 +1584,18 @@ async def test_in_call_drop_clears_reported_attempts(harness, lapse_first):
 
 async def test_force_during_auto_verify_on_suppressed_rule_judges_device(harness):
     """Auto cycle pending, rule suppressed, user presses Test enforce (deaf
-    target) → the deadline judges the FORCED cycle: a forced corrective, no
-    cancelled(suppressed, forced=false)."""
+    target) → the suppress drops the automatic cycle at once (one
+    cancelled(suppressed, forced=false)); the deadline then judges the FORCED
+    cycle: a forced corrective, no second cancelled."""
     await _auto_cycle_pending(harness)
     await _suppress(harness)
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        ("suppressed", False)
+    ]
     await harness.press_test_enforce()
     await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
-    assert harness.events[EVENT_CANCELLED] == []
+    assert len(harness.events[EVENT_CANCELLED]) == 1
     assert [e["forced"] for e in harness.events[EVENT_ENFORCED]] == [
         False,  # automatic enforce
         True,  # the press
@@ -1532,7 +1760,8 @@ def _press_as(hass, button: str, user_id: str):
 async def test_forced_cycle_correctives_carry_presser_user_id(harness, hass_admin_user):
     """User U presses Test enforce on a deaf bulb: the press and every corrective
     of that forced cycle report user_id U, and last_triggered_by stays U after the
-    correctives. The self-heal re-entry after exhaustion is an engine enforce →
+    correctives. After exhaustion the automatic follow-up (the grace-end
+    re-check; no self-heal is armed inside the grace) is an engine enforce →
     null."""
     from custom_components.entity_guard.const import VERIFY_MAX_ATTEMPTS
 
@@ -1553,8 +1782,10 @@ async def test_forced_cycle_correctives_carry_presser_user_id(harness, hass_admi
     status_eid = harness.entity("sensor", "status", harness.rule_entry.entry_id)
     assert hass.states.get(status_eid).attributes["last_triggered_by"] == user
 
-    await harness.advance(VERIFY_DELAY_SECONDS + 1)  # exhaust → self-heal re-entry
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)  # exhaust (no self-heal in grace)
     assert [u["forced"] for u in harness.events[EVENT_UNREACHABLE]] == [True]
+    assert enforced[VERIFY_MAX_ATTEMPTS + 1 :] == []
+    await harness.end_grace()  # the grace-end re-check: an engine enforce → null
     assert [
         (e["forced"], e["user_id"]) for e in enforced[VERIFY_MAX_ATTEMPTS + 1 :]
     ] == [(False, None)]

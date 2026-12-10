@@ -126,6 +126,7 @@ def main() -> int:
     force_verified(token)
     sf.check("any-rule trigger fired its automation", sink_turned_on(token))
     delete_automation(token, aid_any)
+    autos.remove(aid_any)  # deleted early; the final loop must not re-delete
 
     # --- (2) PER-RULE: scoped to rule A fires for A, not for B -----------------
     reset_sink(token)

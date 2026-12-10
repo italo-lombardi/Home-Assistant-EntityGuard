@@ -171,6 +171,10 @@ def main() -> int:
     finally:
         if mapped_entry:
             sf.api(token, "DELETE", f"/api/config/config_entries/entry/{mapped_entry}")
+            if (
+                mapped_entry in sf.CREATED
+            ):  # deleted here; sf.cleanup must not re-delete
+                sf.CREATED.remove(mapped_entry)
 
     print(f"Creating fixed_state rule '{rule_name}' (unmapped-domain target)…")
     # automation's live state is on/off; trigger on both so the rule evaluates
