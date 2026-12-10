@@ -443,8 +443,8 @@ async def test_group_target_with_dead_member_still_verifies_on_group_state(harne
 async def test_forced_cycle_correctives_carry_forced_true_self_heal_false(harness):
     """Test enforce on a deaf target (inside startup grace, so no automatic
     enforce interferes): the user's enforce and every corrective of that cycle
-    report forced:true; once the cycle exhausts, the self-heal re-entry is an
-    ENGINE enforce and reports forced:false."""
+    report forced:true; once the cycle exhausts, no self-heal is armed inside
+    the grace, and the grace-end re-check is an ENGINE enforce: forced:false."""
     hass = harness.hass
     hass.states.async_set(TARGET, "on")
     await harness.setup()
@@ -454,10 +454,15 @@ async def test_forced_cycle_correctives_carry_forced_true_self_heal_false(harnes
         await harness.advance(VERIFY_DELAY_SECONDS + 1)
 
     forced_flags = [e["forced"] for e in harness.events[EVENT_ENFORCED]]
-    # [user force, corrective 1, corrective 2, self-heal re-entry]
-    assert forced_flags == [True, True, True, False]
+    # [user force, corrective 1, corrective 2]; no self-heal inside the dormant
+    # grace (it is not armed there) ...
+    assert forced_flags == [True, True, True]
     unreachable = harness.events[EVENT_UNREACHABLE]
     assert [u["forced"] for u in unreachable] == [True]
+    # ... the grace-end re-check is the automatic follow-up: forced:false.
+    await harness.end_grace()
+    forced_flags = [e["forced"] for e in harness.events[EVENT_ENFORCED]]
+    assert forced_flags == [True, True, True, False]
 
 
 async def test_forced_cycle_corrective_skip_carries_forced_true(harness):
@@ -1532,7 +1537,8 @@ def _press_as(hass, button: str, user_id: str):
 async def test_forced_cycle_correctives_carry_presser_user_id(harness, hass_admin_user):
     """User U presses Test enforce on a deaf bulb: the press and every corrective
     of that forced cycle report user_id U, and last_triggered_by stays U after the
-    correctives. The self-heal re-entry after exhaustion is an engine enforce →
+    correctives. After exhaustion the automatic follow-up (the grace-end
+    re-check; no self-heal is armed inside the grace) is an engine enforce →
     null."""
     from custom_components.entity_guard.const import VERIFY_MAX_ATTEMPTS
 
@@ -1553,8 +1559,10 @@ async def test_forced_cycle_correctives_carry_presser_user_id(harness, hass_admi
     status_eid = harness.entity("sensor", "status", harness.rule_entry.entry_id)
     assert hass.states.get(status_eid).attributes["last_triggered_by"] == user
 
-    await harness.advance(VERIFY_DELAY_SECONDS + 1)  # exhaust → self-heal re-entry
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)  # exhaust (no self-heal in grace)
     assert [u["forced"] for u in harness.events[EVENT_UNREACHABLE]] == [True]
+    assert enforced[VERIFY_MAX_ATTEMPTS + 1 :] == []
+    await harness.end_grace()  # the grace-end re-check: an engine enforce → null
     assert [
         (e["forced"], e["user_id"]) for e in enforced[VERIFY_MAX_ATTEMPTS + 1 :]
     ] == [(False, None)]

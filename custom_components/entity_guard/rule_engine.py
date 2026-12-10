@@ -1901,6 +1901,17 @@ class RuleEngine:
                     )
                     self._apply_idle_status()
                     return
+                # A forced cycle bypasses suppression and startup grace; its
+                # automatic self-heal does not. Arming one here would only show a
+                # phantom `pending` (its timer drops silently while suppressed) or
+                # act inside the dormant grace. The suppression-end and grace-end
+                # re-checks judge the target instead.
+                if not self._startup_complete or (
+                    self._state.suppressed_until
+                    and self._state.suppressed_until > dt_util.now()
+                ):
+                    self._apply_idle_status()
+                    return
                 # Re-enter the enforcing cycle: schedule a COUNTED non-corrective
                 # enforce after the rule's delay for the CURRENT desired direction
                 # (per-direction delay on follow rules, like every other enforce).
@@ -3362,13 +3373,18 @@ class RuleEngine:
         Priority (highest first):
           1. Master switch off -> MASTER_DISABLED.
           2. Per-rule disabled -> DISABLED.
-          2b. Initial command in flight -> ENFORCING (sticky ERROR outranks).
-          3. Inside startup grace -> STARTING (grace end repaints).
-          4. STATUS_ERROR sticky -> ERROR (only when rule is active).
-          5. Active suppression -> SUPPRESSED.
-          6. Action in flight (PENDING/VERIFYING) -> that action.
-          7. Conditional flags unmet -> CONDITIONAL.
-          8. Otherwise -> derive ARMED / COOLDOWN.
+          3. Initial command in flight -> ENFORCING.
+          4. Pending enforcement countdown -> PENDING.
+          5. Verify cycle open -> VERIFYING.
+          6. Inside startup grace -> STARTING (grace end repaints).
+          7. STATUS_ERROR sticky -> ERROR (only when rule is active).
+          8. Active suppression -> SUPPRESSED.
+          9. Conditional flags unmet -> CONDITIONAL.
+          10. Otherwise -> derive ARMED / COOLDOWN.
+        A sticky ERROR outranks 3-5. Automatic actions (4-5) never coexist with
+        6 or 8 (grace starts none; suppression cancels them), so ranking them
+        above only changes a forced (Test enforce) cycle, which bypasses grace
+        and suppression and must show what it is doing.
         """
         if not self._master_enabled_getter():
             return STATUS_MASTER_DISABLED
@@ -3379,6 +3395,21 @@ class RuleEngine:
             # verify-related shows before EVENT_ENFORCED); only a sticky ERROR
             # outranks it. Above STARTING/SUPPRESSED: a force bypasses both.
             return STATUS_ERROR if self._in_error() else STATUS_ENFORCING
+        # In-flight action outranks CONDITIONAL: a pending enforce or an armed
+        # verify re-read means we ALREADY decided to act (a trigger matched) and
+        # are mid-cycle. The flags were evaluated at trigger time; a flag that
+        # flips back during the enforce/verify window must not mask the live
+        # action as CONDITIONAL. Without this, a flag-gated rule shows
+        # ENFORCING -> CONDITIONAL the instant the target reaches desired, hiding
+        # the outstanding verify (which only surfaced later, backwards, when the
+        # deadline fired a corrective re-enforce). DISABLED/MASTER and a sticky
+        # ERROR still outrank. STARTING/SUPPRESSED rank below: grace starts no
+        # automatic action and suppression cancels them, so only a forced cycle
+        # (which bypasses both) reaches here while they hold.
+        if self._pending_enforcements:
+            return STATUS_ERROR if self._in_error() else STATUS_PENDING
+        if self._pending_verifications:
+            return STATUS_ERROR if self._in_error() else STATUS_VERIFYING
         if not self._startup_complete:
             return STATUS_STARTING
         if self._in_error():
@@ -3387,20 +3418,6 @@ class RuleEngine:
             now = dt_util.now()
         if self._state.suppressed_until and self._state.suppressed_until > now:
             return STATUS_SUPPRESSED
-        # In-flight action outranks CONDITIONAL: a pending enforce or an armed
-        # verify re-read means we ALREADY decided to act (a trigger matched) and
-        # are mid-cycle. The flags were evaluated at trigger time; a flag that
-        # flips back during the enforce/verify window must not mask the live
-        # action as CONDITIONAL. Without this, a flag-gated rule shows
-        # ENFORCING -> CONDITIONAL the instant the target reaches desired, hiding
-        # the outstanding verify (which only surfaced later, backwards, when the
-        # deadline fired a corrective re-enforce). DISABLED/MASTER/ERROR/
-        # SUPPRESSED still outrank — those are "must not act" gates, not stale
-        # flag state.
-        if self._pending_enforcements:
-            return STATUS_PENDING
-        if self._pending_verifications:
-            return STATUS_VERIFYING
         if not self._flags_match():
             return STATUS_CONDITIONAL
         return self._derive_armed_or_cooldown(now)
