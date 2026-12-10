@@ -155,6 +155,10 @@ class RuleEngine:
         # cycle but with no corrective and no self-heal (the rule is off), and
         # the rule's own off state is not a drop reason. Set/cleared at pre-arm.
         self._verdict_only: set[str] = set()
+        # Off-transition seen while a verdict-only cycle's command was in flight
+        # (first wins): its own off state is no drop reason, so the tail would
+        # otherwise miss the transition. Judged at the call's return.
+        self._in_call_drop: dict[str, str] = {}
         # Initial (non-corrective) commands in flight: ranks ENFORCING in
         # _derive_idle_status for the whole call (BEHAVIOR: nothing verify-related
         # shows before EVENT_ENFORCED). Added/discarded around the await.
@@ -353,6 +357,8 @@ class RuleEngine:
         self._verify_attempts.clear()
         self._verify_sent.clear()
         self._forced_verifications.clear()
+        self._verdict_only.clear()
+        self._in_call_drop.clear()
         self._in_call.clear()
         self._in_flight.clear()
         self._consecutive_exhaustions.clear()
@@ -1444,7 +1450,11 @@ class RuleEngine:
         if entity_id in self._in_call:
             # Command still in flight: not judged mid-call. The enforce tail
             # re-reads the drop reason (disabled / master_off / offline) on live
-            # state after EVENT_ENFORCED; a failed call discards the cycle.
+            # state after EVENT_ENFORCED; a failed call discards the cycle. A
+            # verdict-only cycle ignores the rule's off state, so record the
+            # transition for the tail instead.
+            if entity_id in self._verdict_only:
+                self._in_call_drop.setdefault(entity_id, reason)
             return
         had_pending = entity_id in self._pending_verifications
         was_forced = entity_id in self._forced_verifications
@@ -1591,6 +1601,7 @@ class RuleEngine:
         N correctives) -> N+1. Read from the reported counter, NOT the give-up
         counter, which a keep-alive event resets mid-cycle (F-008).
         """
+        self._verdict_only.discard(entity_id)
         attempts = self._verify_sent.pop(entity_id, 1)
         self._verify_attempts.pop(entity_id, None)
         _LOGGER.debug(
@@ -1773,8 +1784,10 @@ class RuleEngine:
         more and is left alone.
         """
         self._in_call.pop(entity_id, None)
+        self._in_call_drop.pop(entity_id, None)
         if marker is None or self._pending_verifications.get(entity_id) is not marker:
             return
+        self._verdict_only.discard(entity_id)
         self._pending_verifications.pop(entity_id, None)
         self._forced_verifications.discard(entity_id)
         self._verify_attempts.pop(entity_id, None)
@@ -2522,9 +2535,10 @@ class RuleEngine:
             # then skips the arm). Unresolved → the arm below (deadline from now).
             if pre_arm is not None:
                 reached_in_call = self._in_call.pop(entity_id, False)
+                in_call_drop = self._in_call_drop.pop(entity_id, None)
                 if self._pending_verifications.get(entity_id) is pre_arm:
                     in_forced = entity_id in self._forced_verifications
-                    reason = self._verify_drop_reason(entity_id)
+                    reason = in_call_drop or self._verify_drop_reason(entity_id)
                     if reason is not None:
                         # ("unloaded" cannot occur: unload clears the map, so the
                         # identity check above failed.)
@@ -3202,6 +3216,11 @@ class RuleEngine:
         else:
             self._schedule_suppression_timer()
         self._persist()
+        if enabled and self._master_enabled_getter():
+            # The rule is active again: an open verdict-only cycle (Test enforce
+            # while off) becomes a normal forced cycle, with correctives and
+            # self-heal, before the sweep below re-checks the targets.
+            self._verdict_only.clear()
         self._apply_idle_status()
         if enabled and self._master_enabled_getter():
             # Disable cancelled the expiry timers but kept _state.cooldowns, so
@@ -3233,6 +3252,10 @@ class RuleEngine:
                 # master-off before this pops pending. Idempotent when none armed.
                 self._drop_verify(eid, "master_off")
                 self._consecutive_exhaustions.pop(eid, None)
+        elif self._state.enabled:
+            # Rule active again: open verdict-only cycles become normal forced
+            # cycles (same as set_enabled re-enable).
+            self._verdict_only.clear()
         self._apply_idle_status()
         if self._master_enabled_getter() and self._state.enabled:
             # Master off cancelled the expiry timers but kept _state.cooldowns;
@@ -3830,6 +3853,7 @@ class RuleEngine:
         EVENT_UNREACHABLE with the abandonment `reason` in place of the failure one.
         `forced` = manual force cycle (see _fire_verified).
         """
+        self._verdict_only.discard(target_entity_id)
         _LOGGER.debug(
             "Verify dropped: rule=%s target=%s reason=%s forced=%s",
             self._config.name,

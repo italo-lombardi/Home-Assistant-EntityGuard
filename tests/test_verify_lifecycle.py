@@ -705,6 +705,7 @@ async def test_force_on_off_rule_verdict_only_unreachable(harness, off, idle):
     await harness.advance(120)
     assert len(harness.calls) == 1, "no corrective / self-heal on an off rule"
     assert harness.engine.current_status() == idle
+    assert harness.engine._verdict_only == set()
 
 
 @pytest.mark.parametrize(
@@ -724,6 +725,7 @@ async def test_force_on_off_rule_verdict_only_verified(harness, off, idle):
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
     assert len(harness.calls) == 1
     assert harness.events[EVENT_UNREACHABLE] == []
+    assert harness.engine._verdict_only == set()
 
 
 async def test_force_on_off_rule_verify_off_sends_once(harness):
@@ -762,6 +764,86 @@ async def test_master_off_during_verdict_only_cycle_cancels(harness):
     await harness.advance(VERIFY_DELAY_SECONDS * 3)
     assert len(harness.calls) == 1
     assert harness.events[EVENT_UNREACHABLE] == []
+    assert harness.engine._verdict_only == set()
+
+
+def _obey_parked(harness) -> tuple[asyncio.Event, asyncio.Event]:
+    """light.turn_off that obeys at once (in-call ACK) then parks on release."""
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def _turn_off(call: ServiceCall) -> None:
+        harness.calls.append(call)
+        harness.hass.states.async_set(TARGET, "off")
+        entered.set()
+        await release.wait()
+
+    harness.hass.services.async_register("light", "turn_off", _turn_off)
+    return entered, release
+
+
+@pytest.mark.parametrize(
+    ("off", "transition", "reason"),
+    [("rule", "master", "master_off"), ("master", "rule", "disabled")],
+)
+async def test_off_transition_in_call_cancels_verdict_only(
+    harness, off, transition, reason
+):
+    """Verdict-only cycle whose device obeys in-call; the OTHER off switch is
+    turned off while the command is still in flight → cancelled(reason) at the
+    return, not verified (the transition is recorded for the tail)."""
+    hass = harness.hass
+    await _off_rule_violating(harness, off)
+    if off == "master":
+        # Rule switch must be ON for the "disable during call" transition.
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": harness.rule_switch}, blocking=True
+        )
+        await harness.settle()
+    entered, release = _obey_parked(harness)
+    press = hass.async_create_task(harness.press_test_enforce())
+    await asyncio.wait_for(entered.wait(), 5)
+
+    # Direct call, no settle: settle would wait on the parked command.
+    switch = harness.master_switch if transition == "master" else harness.rule_switch
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": switch}, blocking=True
+    )
+    release.set()
+    await press
+    await harness.settle()
+
+    assert [(c["reason"], c["forced"]) for c in harness.events[EVENT_CANCELLED]] == [
+        (reason, True)
+    ]
+    assert harness.events[EVENT_VERIFIED] == []
+    assert harness.engine._verdict_only == set()
+    assert harness.engine._in_call_drop == {}
+
+
+@pytest.mark.parametrize("off", ["rule", "master"])
+async def test_reactivating_rule_mid_verdict_only_cycle_runs_full_cycle(harness, off):
+    """Rule (or master) switched back ON while a verdict-only cycle is open: it
+    becomes a normal forced cycle — the deadline sends a corrective instead of
+    ending unreachable at attempts 1."""
+    hass = harness.hass
+    await _off_rule_violating(harness, off)
+    await harness.press_test_enforce()
+    assert harness.engine.current_status() == "verifying"
+
+    if off == "rule":
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": harness.rule_switch}, blocking=True
+        )
+        await harness.settle()
+    else:
+        await harness.master(True)
+    assert harness.engine._verdict_only == set()
+    sent = len(harness.calls)
+    await harness.advance(VERIFY_DELAY_SECONDS + 1)
+
+    assert harness.events[EVENT_UNREACHABLE] == []
+    assert len(harness.calls) == sent + 1  # a corrective, not a verdict
+    assert harness.engine.current_status() == "verifying"
 
 
 async def test_enabled_force_then_disable_mid_call_still_cancels(harness):
