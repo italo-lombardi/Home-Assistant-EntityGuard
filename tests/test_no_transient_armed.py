@@ -1,0 +1,165 @@
+"""A flag or source sweep that leads to an enforce must not write a transient ARMED.
+
+Prod 2026-12-10: every conditional→pending flip wrote "armed" ~1 ms before
+"pending" (two logbook/recorder rows). The flag sweep derived ARMED first, and
+the target eval task set PENDING right after.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+from custom_components.entity_guard.const import (
+    MODE_DYNAMIC_STATE,
+    MODE_FIXED_STATE,
+    SOURCE_VALUE_FROM_STATE,
+    STATUS_ARMED,
+    STATUS_CONDITIONAL,
+    STATUS_PENDING,
+)
+from custom_components.entity_guard.models import Flag, RuleConfig
+from custom_components.entity_guard.rule_engine import RuleEngine, signal_for_rule
+from custom_components.entity_guard.storage import EntityGuardStore
+
+FLAG = "input_boolean.away"
+TARGET = "light.office"
+OTHER = "light.hall"
+
+
+def _config(**overrides) -> RuleConfig:
+    defaults = {
+        "name": "Rule",
+        "unique_id": "armed-uid",
+        "target_entities": [TARGET],
+        "mode": MODE_FIXED_STATE,
+        "trigger_states": ["on"],
+        "target_state": "off",
+        "delay_seconds": 120,
+        "attribute": None,
+        "operator": None,
+        "threshold": None,
+        "target_value": None,
+        "flags": [Flag(entity=FLAG, match_state="on")],
+        "debounce_enabled": False,
+        "debounce_seconds": 60,
+        "max_enforcements_per_minute": 10,
+        "safety_acknowledged": False,
+    }
+    defaults.update(overrides)
+    return RuleConfig(**defaults)
+
+
+def _engine(hass, config) -> RuleEngine:
+    store = MagicMock(spec=EntityGuardStore)
+    store.get_rule_state.return_value = {}
+    store.runtime_to_blob = EntityGuardStore.runtime_to_blob
+    store.blob_to_runtime = EntityGuardStore.blob_to_runtime
+    engine = RuleEngine(hass, config, store, lambda: True)
+    engine._startup_complete = True
+    return engine
+
+
+async def _statuses_after(hass, engine, entity_id, value) -> tuple[str, list[str]]:
+    """Drive entity_id to value through async_evaluate; return broadcast statuses."""
+    seen: list[str] = []
+
+    @callback
+    def _capture(*_args: object) -> None:
+        seen.append(engine.current_status())
+
+    unsub = async_dispatcher_connect(
+        hass, signal_for_rule(engine._config.unique_id), _capture
+    )
+    try:
+        hass.states.async_set(entity_id, value)
+        await engine.async_evaluate(entity_id, hass.states.get(entity_id))
+        await hass.async_block_till_done()
+        status = engine.current_status()
+    finally:
+        unsub()
+        await engine.async_unload()
+    return status, seen
+
+
+async def _prime_conditional(hass, engine) -> None:
+    hass.states.async_set(FLAG, "off")
+    await engine.async_evaluate(FLAG, hass.states.get(FLAG))
+    assert engine.current_status() == STATUS_CONDITIONAL
+
+
+async def test_flag_met_with_drifted_target_goes_straight_to_pending(
+    hass: HomeAssistant,
+):
+    engine = _engine(hass, _config())
+    hass.states.async_set(TARGET, "on")
+    await _prime_conditional(hass, engine)
+
+    status, seen = await _statuses_after(hass, engine, FLAG, "on")
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+    assert seen[0] == STATUS_CONDITIONAL  # flag rows refreshed under old status
+
+
+async def test_flag_met_with_compliant_target_still_arms(hass: HomeAssistant):
+    """No enforce coming: the sweep itself must derive ARMED (unchanged path)."""
+    engine = _engine(hass, _config(target_entities=[TARGET, OTHER]))
+    hass.states.async_set(TARGET, "off")
+    hass.states.async_set(OTHER, "off")
+    await _prime_conditional(hass, engine)
+
+    status, seen = await _statuses_after(hass, engine, FLAG, "on")
+
+    assert status == STATUS_ARMED
+    assert seen == [STATUS_ARMED]
+
+
+async def test_flag_that_is_also_a_target_goes_straight_to_pending(
+    hass: HomeAssistant,
+):
+    """Flag ∩ target: the fall-through eval sets PENDING, the sweep must not ARM."""
+    engine = _engine(
+        hass,
+        _config(
+            target_entities=[TARGET],
+            flags=[Flag(entity=TARGET, match_state="on")],
+        ),
+    )
+    hass.states.async_set(TARGET, "off")
+    await engine.async_evaluate(TARGET, hass.states.get(TARGET))
+    assert engine.current_status() == STATUS_CONDITIONAL
+
+    status, seen = await _statuses_after(hass, engine, TARGET, "on")
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_dynamic_source_change_goes_straight_to_pending(hass: HomeAssistant):
+    source = "binary_sensor.motion"
+    engine = _engine(
+        hass,
+        _config(
+            mode=MODE_DYNAMIC_STATE,
+            trigger_states=[],
+            flags=[],
+            source_entity=source,
+            follow_invert=False,
+            source_value_from=SOURCE_VALUE_FROM_STATE,
+            source_attribute=None,
+        ),
+    )
+    hass.states.async_set(TARGET, "off")
+    hass.states.async_set(source, "off")
+    await engine.async_evaluate(source, hass.states.get(source))
+    await hass.async_block_till_done()
+    assert engine.current_status() == STATUS_ARMED
+    engine._current_status = STATUS_CONDITIONAL  # any non-ARMED prior status
+
+    status, seen = await _statuses_after(hass, engine, source, "on")
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
