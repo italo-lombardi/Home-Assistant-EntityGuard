@@ -748,7 +748,7 @@ class RuleEngine:
 
         # Flag entity change: flags just became satisfied — sweep all targets.
         if entity_id in flag_entity_ids:
-            sweep: list[tuple[str, Any]] = []
+            sweep: list[tuple[str, Any, bool]] = []
             will_enforce = False
             for target in self._config.target_entities:
                 if target == entity_id:
@@ -761,10 +761,15 @@ class RuleEngine:
                 # every sweep, same as the source / re-enable / grace-end sweeps.
                 triggered, skip = self._trigger_decision(target, current)
                 if triggered or skip is not None:
-                    sweep.append((target, current))
+                    sweep.append((target, current, triggered))
                     will_enforce |= triggered
             self._repaint_before_sweep(now, will_enforce)
-            for target, current in sweep:
+            # Enforcing targets first: eval tasks start eagerly in list order, and
+            # a skip target's derive would write ARMED before PENDING exists.
+            # ponytail: a flag that is also a target is judged after the sibling
+            # tasks (sync fall-through), so a skip sibling can still flash ARMED.
+            sweep.sort(key=lambda item: not item[2])
+            for target, current, _triggered in sweep:
                 self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
@@ -776,15 +781,15 @@ class RuleEngine:
         if self._is_dynamic and entity_id == self._config.source_entity:
             # A source change moves follow_desired_on (exposed on the status sensor
             # for the card); _repaint_before_sweep keeps it fresh.
-            self._repaint_before_sweep(
-                now,
-                any(
-                    self._trigger_decision(t, self._hass.states.get(t))[0]
-                    for t in self._config.target_entities
-                ),
-            )
-            for target in self._config.target_entities:
-                current = self._hass.states.get(target)
+            decided = [
+                (t, cur, self._trigger_decision(t, cur)[0])
+                for t in self._config.target_entities
+                for cur in (self._hass.states.get(t),)
+            ]
+            self._repaint_before_sweep(now, any(trig for _t, _c, trig in decided))
+            # Enforcing targets first, same reason as the flag sweep above.
+            decided.sort(key=lambda item: not item[2])
+            for target, current, _triggered in decided:
                 self._schedule_eval_task(target, current, trigger_context_id)
             return
 

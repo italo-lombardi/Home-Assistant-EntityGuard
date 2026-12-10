@@ -14,7 +14,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.entity_guard.const import (
     MODE_DYNAMIC_STATE,
+    MODE_FIXED_ATTRIBUTE,
     MODE_FIXED_STATE,
+    OPERATOR_GT,
     SOURCE_VALUE_FROM_STATE,
     STATUS_ARMED,
     STATUS_CONDITIONAL,
@@ -177,3 +179,58 @@ async def test_flag_met_with_no_delay_goes_straight_to_enforcing(hass: HomeAssis
 
     assert STATUS_ENFORCING in seen, seen
     assert STATUS_ARMED not in seen[: seen.index(STATUS_ENFORCING)], seen
+
+
+async def test_mixed_flag_sweep_skip_sibling_first_goes_straight_to_pending(
+    hass: HomeAssistant,
+):
+    """A skip target listed first must not derive ARMED before PENDING exists
+    (eval tasks start eagerly in list order)."""
+    engine = _engine(
+        hass,
+        _config(
+            target_entities=[OTHER, TARGET],
+            mode=MODE_FIXED_ATTRIBUTE,
+            attribute="brightness",
+            operator=OPERATOR_GT,
+            threshold=100.0,
+            target_value=50.0,
+            trigger_states=[],
+        ),
+    )
+    hass.states.async_set(OTHER, "off")  # light_off skip
+    hass.states.async_set(TARGET, "on", {"brightness": 200})  # drifted
+    await _prime_conditional(hass, engine)
+
+    status, seen = await _statuses_after(hass, engine, FLAG, "on")
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
+
+
+async def test_mixed_source_sweep_compliant_sibling_first_goes_straight_to_pending(
+    hass: HomeAssistant,
+):
+    source = "binary_sensor.motion"
+    engine = _engine(
+        hass,
+        _config(
+            target_entities=[OTHER, TARGET],
+            mode=MODE_DYNAMIC_STATE,
+            trigger_states=[],
+            flags=[],
+            source_entity=source,
+            follow_invert=False,
+            source_value_from=SOURCE_VALUE_FROM_STATE,
+            source_attribute=None,
+        ),
+    )
+    hass.states.async_set(OTHER, "on")  # already follows source=on
+    hass.states.async_set(TARGET, "off")  # drifted
+    hass.states.async_set(source, "off")
+    engine._current_status = STATUS_CONDITIONAL  # any non-ARMED prior status
+
+    status, seen = await _statuses_after(hass, engine, source, "on")
+
+    assert status == STATUS_PENDING
+    assert STATUS_ARMED not in seen, seen
