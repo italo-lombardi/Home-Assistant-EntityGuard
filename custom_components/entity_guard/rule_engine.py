@@ -1424,23 +1424,14 @@ class RuleEngine:
                     self._pending_enforcement_due.pop(entity_id, None)
                     self._set_or_force_broadcast(self._derive_idle_status(_now))
                 return
-            try:
-                await self._enforce(entity_id, trigger_context_id=trigger_context_id)
-            finally:
-                if self._pending_enforcements.get(entity_id) is my_cancel:
-                    self._pending_enforcements.pop(entity_id, None)
-                    self._pending_enforcement_due.pop(entity_id, None)
-                    # _enforce already called _set_status(post_status), but the
-                    # entity was still in _pending_enforcements at that point so
-                    # _derive_armed_or_cooldown returned PENDING and the set was a
-                    # no-op. Re-DERIVE now that the dict is clean — a bare re-emit
-                    # would replay the stale PENDING and the card freezes there
-                    # (clear-suppression stuck-PENDING bug). broadcast_on_dedupe so
-                    # a still-pending SIBLING (derived status stays PENDING) still
-                    # force-broadcasts — else this entity's popped past-due row
-                    # lingers on the card until an unrelated broadcast. Matches the
-                    # sibling branches above (_set_or_force_broadcast).
-                    self._apply_idle_status(_now, broadcast_on_dedupe=True)
+            # The countdown is over: drop it BEFORE the send, so _enforce's own
+            # post-send status derive no longer reads PENDING (prod 2026-12-11:
+            # enforcing → pending → verifying 0.7 ms apart). The handle's timer
+            # has already fired; a drift during the send arms a fresh countdown.
+            if self._pending_enforcements.get(entity_id) is my_cancel:
+                self._pending_enforcements.pop(entity_id, None)
+                self._pending_enforcement_due.pop(entity_id, None)
+            await self._enforce(entity_id, trigger_context_id=trigger_context_id)
 
         @callback
         def _fire_cb(now: datetime) -> None:

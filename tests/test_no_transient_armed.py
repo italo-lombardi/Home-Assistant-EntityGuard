@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.entity_guard.const import (
     MODE_DYNAMIC_STATE,
@@ -28,6 +29,7 @@ from custom_components.entity_guard.const import (
     STATUS_PENDING,
     STATUS_STARTING,
     STATUS_SUPPRESSED,
+    STATUS_VERIFYING,
 )
 from custom_components.entity_guard.models import Flag, RuleConfig
 from custom_components.entity_guard.rule_engine import RuleEngine, signal_for_rule
@@ -409,3 +411,81 @@ async def test_flag_met_while_lock_held_derives_at_once(hass: HomeAssistant):
     )
 
     assert status == STATUS_ARMED
+
+
+# ---------------------------------------------------------------------------
+# Delayed enforce: no stale PENDING between ENFORCING and the post-send status.
+# Prod 2026-12-11 (beta4): enforcing → pending → verifying 0.7 ms apart.
+# ---------------------------------------------------------------------------
+
+
+async def _fire_delayed(hass, engine, targets_on) -> list[str]:
+    """Arm countdowns for targets_on, fire TARGET's, return broadcast statuses."""
+    hass.services.async_register("light", "turn_off", lambda call: None)
+    for t in targets_on:
+        hass.states.async_set(t, "on")
+        await engine.async_evaluate(t, hass.states.get(t))
+    assert engine.current_status() == STATUS_PENDING
+    seen: list[str] = []
+
+    @callback
+    def _capture(*_args: object) -> None:
+        seen.append(engine.current_status())
+
+    unsub = async_dispatcher_connect(
+        hass, signal_for_rule(engine._config.unique_id), _capture
+    )
+    try:
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=121))
+        await hass.async_block_till_done()
+    finally:
+        unsub()
+    return seen
+
+
+async def test_delayed_enforce_goes_enforcing_to_verifying(hass: HomeAssistant):
+    engine = _engine(hass, _config(flags=[], verify_enabled=True))
+
+    seen = await _fire_delayed(hass, engine, [TARGET])
+    await engine.async_unload()
+
+    assert STATUS_ENFORCING in seen, seen
+    after = seen[seen.index(STATUS_ENFORCING) :]
+    assert STATUS_PENDING not in after, seen
+    assert STATUS_VERIFYING in after, seen
+
+
+async def test_delayed_enforce_without_verify_goes_enforcing_to_armed(
+    hass: HomeAssistant,
+):
+    engine = _engine(hass, _config(flags=[]))
+
+    seen = await _fire_delayed(hass, engine, [TARGET])
+    await engine.async_unload()
+
+    after = seen[seen.index(STATUS_ENFORCING) :]
+    assert STATUS_PENDING not in after, seen
+    assert engine.current_status() == STATUS_ARMED
+    assert engine.pending_enforcement_due() == {}
+
+
+async def test_delayed_enforce_keeps_sibling_countdown(hass: HomeAssistant, freezer):
+    """A sibling still counting down keeps the rule PENDING after the send."""
+    hass.services.async_register("light", "turn_off", lambda call: None)
+    engine = _engine(hass, _config(flags=[], target_entities=[TARGET, OTHER]))
+    hass.states.async_set(OTHER, "off")
+    hass.states.async_set(TARGET, "on")
+    await engine.async_evaluate(TARGET, hass.states.get(TARGET))
+    freezer.tick(timedelta(seconds=60))
+    hass.states.async_set(OTHER, "on")  # OTHER's countdown starts 60 s later
+    await engine.async_evaluate(OTHER, hass.states.get(OTHER))
+
+    freezer.tick(timedelta(seconds=61))  # TARGET due, OTHER not yet
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    status = engine.current_status()
+    due = engine.pending_enforcement_due()
+    await engine.async_unload()
+
+    assert status == STATUS_PENDING
+    assert list(due) == [OTHER]
