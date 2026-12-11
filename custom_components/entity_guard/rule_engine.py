@@ -130,6 +130,14 @@ class RuleEngine:
         self._state: RuleRuntimeState = RuleRuntimeState()
         self._unsub_callbacks: list[Callable[[], None]] = []
         self._pending_enforcements: dict[str, Callable[[], None]] = {}
+        # Targets whose countdown fired and that wait on reentrance_lock behind a
+        # sibling's call: about to send, so the rule shows ENFORCING meanwhile.
+        # ponytail: keyed by entity, so a second _enforce of the SAME target (a
+        # verify corrective) taking the lock first clears it and the flash can
+        # return; and a suppress landing mid-wait shows ENFORCING until the
+        # gate re-check paints SUPPRESSED. Both rare and short; a per-call token
+        # would close them.
+        self._fire_waiting: set[str] = set()
         self._pending_enforcement_due: dict[str, datetime] = {}
         self._pending_eval_tasks: dict[str, asyncio.Task] = {}
         # Verify-after-enforce (opt-in, state modes). Per-target one-shot verify
@@ -546,11 +554,62 @@ class RuleEngine:
                 )
             )
 
-    def _sweep_targets(self) -> None:
-        """Schedule an eval task for every target entity (re-arm sweep)."""
-        for entity_id in self._config.target_entities:
-            current = self._hass.states.get(entity_id)
-            self._schedule_eval_task(entity_id, current)
+    def _sweep_will_enforce(self) -> bool:
+        """Return True if a sweep would enforce at least one target now.
+
+        Mirrors the async_evaluate gates a triggered target still has to pass:
+        a suppressed rule, unmet conditions or a running cooldown repaint their
+        own status, so the caller must derive it.
+        """
+        if self._state.reentrance_lock.locked():
+            # A held lock (e.g. a verify corrective mid-call) parks a delay-0
+            # enforce on acquire, so its ENFORCING would come up to 30 s late.
+            return False
+        now = dt_util.now()
+        if self._state.suppressed_until and self._state.suppressed_until > now:
+            return False
+        if not self._flags_match():
+            return False
+        return any(
+            self._target_will_enforce(t, self._hass.states.get(t), now)
+            for t in self._config.target_entities
+        )
+
+    def _target_will_enforce(self, target: str, current: Any, now: datetime) -> bool:
+        """Return True if an eval of target would start an enforce now.
+
+        Triggered and not held by its debounce cooldown (whose eval derives
+        COOLDOWN instead). Sweeps schedule these targets first.
+        """
+        return self._trigger_decision(target, current)[0] and not (
+            self._config.debounce_enabled and self._in_cooldown(target, now)
+        )
+
+    def _sweep_targets(self, trigger_context_id: str | None = None) -> None:
+        """Schedule an eval task for every target entity (re-arm sweep).
+
+        Enforcing targets go first: eval tasks start eagerly in list order, and
+        a compliant or skipped target's derive would write ARMED before the
+        enforcing target's PENDING / ENFORCING exists.
+        """
+        now = dt_util.now()
+        decided = [
+            (t, cur, self._target_will_enforce(t, cur, now))
+            for t in self._config.target_entities
+            for cur in (self._hass.states.get(t),)
+        ]
+        decided.sort(key=lambda item: not item[2])
+        for target, current, _enforces in decided:
+            self._schedule_eval_task(target, current, trigger_context_id)
+
+    def _apply_idle_status_before_sweep(self, will_sweep: bool) -> None:
+        """Derive the idle status unless the sweep that follows will enforce.
+
+        An enforcing sweep's eval task sets PENDING / ENFORCING itself, so
+        deriving first would write a transient ARMED ~1 ms before it.
+        """
+        if not (will_sweep and self._sweep_will_enforce()):
+            self._apply_idle_status()
 
     @callback
     def _handle_midnight(self, _now: datetime) -> None:
@@ -581,10 +640,11 @@ class RuleEngine:
         self._startup_complete = True
 
         # Set status synchronously before sweep tasks run so the UI is never stuck
-        # on STATUS_STARTING after grace.
-        self._apply_idle_status()
+        # on STATUS_STARTING after grace (an enforcing sweep sets it itself).
+        active = self._state.enabled and self._master_enabled_getter()
+        self._apply_idle_status_before_sweep(active)
 
-        if not self._state.enabled or not self._master_enabled_getter():
+        if not active:
             return
         # G-201: cooldown ends restored from the store (restart / entry reload)
         # have no in-memory expiry timer yet — arm them so COOLDOWN ends on time
@@ -753,7 +813,7 @@ class RuleEngine:
             for target in self._config.target_entities:
                 if target == entity_id:
                     # Handled below as a target if also a target entity.
-                    will_enforce |= self._trigger_decision(target, new_state)[0]
+                    will_enforce |= self._target_will_enforce(target, new_state, now)
                     continue
                 # A missing target decides (False, None): nothing scheduled.
                 current = self._hass.states.get(target)
@@ -761,15 +821,16 @@ class RuleEngine:
                 # every sweep, same as the source / re-enable / grace-end sweeps.
                 triggered, skip = self._trigger_decision(target, current)
                 if triggered or skip is not None:
-                    sweep.append((target, current, triggered))
-                    will_enforce |= triggered
+                    enforces = self._target_will_enforce(target, current, now)
+                    sweep.append((target, current, enforces))
+                    will_enforce |= enforces
             self._repaint_before_sweep(now, will_enforce)
             # Enforcing targets first: eval tasks start eagerly in list order, and
             # a skip target's derive would write ARMED before PENDING exists.
             # ponytail: a flag that is also a target is judged after the sibling
             # tasks (sync fall-through), so a skip sibling can still flash ARMED.
             sweep.sort(key=lambda item: not item[2])
-            for target, current, _triggered in sweep:
+            for target, current, _enforces in sweep:
                 self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
@@ -781,16 +842,8 @@ class RuleEngine:
         if self._is_dynamic and entity_id == self._config.source_entity:
             # A source change moves follow_desired_on (exposed on the status sensor
             # for the card); _repaint_before_sweep keeps it fresh.
-            decided = [
-                (t, cur, self._trigger_decision(t, cur)[0])
-                for t in self._config.target_entities
-                for cur in (self._hass.states.get(t),)
-            ]
-            self._repaint_before_sweep(now, any(trig for _t, _c, trig in decided))
-            # Enforcing targets first, same reason as the flag sweep above.
-            decided.sort(key=lambda item: not item[2])
-            for target, current, _triggered in decided:
-                self._schedule_eval_task(target, current, trigger_context_id)
+            self._repaint_before_sweep(now, self._sweep_will_enforce())
+            self._sweep_targets(trigger_context_id)
             return
 
         triggered, skip_reason = self._trigger_decision(entity_id, new_state)
@@ -1220,7 +1273,9 @@ class RuleEngine:
         instead. Otherwise derive, and broadcast if the status did not move.
         """
         prev_status = self._current_status
-        if not will_enforce:
+        # Held lock: a delay-0 enforce parks on acquire, so derive now
+        # (see _sweep_will_enforce).
+        if not will_enforce or self._state.reentrance_lock.locked():
             self._set_status(self._derive_idle_status(now))
         if prev_status == self._current_status:
             self._broadcast_status()
@@ -1388,23 +1443,21 @@ class RuleEngine:
                     self._pending_enforcement_due.pop(entity_id, None)
                     self._set_or_force_broadcast(self._derive_idle_status(_now))
                 return
+            # The countdown is over: drop it BEFORE the send, so _enforce's own
+            # post-send status derive no longer reads PENDING (prod 2026-12-11:
+            # enforcing → pending → verifying 0.7 ms apart). The handle's timer
+            # has already fired; a drift during the send arms a fresh countdown.
+            if self._pending_enforcements.get(entity_id) is my_cancel:
+                self._pending_enforcements.pop(entity_id, None)
+                self._pending_enforcement_due.pop(entity_id, None)
+            self._fire_waiting.add(entity_id)
+            # Paint ENFORCING now and drop this entity's past-due row from the
+            # card, even if the send waits on a sibling's call.
+            self._apply_idle_status(broadcast_on_dedupe=True)
             try:
                 await self._enforce(entity_id, trigger_context_id=trigger_context_id)
             finally:
-                if self._pending_enforcements.get(entity_id) is my_cancel:
-                    self._pending_enforcements.pop(entity_id, None)
-                    self._pending_enforcement_due.pop(entity_id, None)
-                    # _enforce already called _set_status(post_status), but the
-                    # entity was still in _pending_enforcements at that point so
-                    # _derive_armed_or_cooldown returned PENDING and the set was a
-                    # no-op. Re-DERIVE now that the dict is clean — a bare re-emit
-                    # would replay the stale PENDING and the card freezes there
-                    # (clear-suppression stuck-PENDING bug). broadcast_on_dedupe so
-                    # a still-pending SIBLING (derived status stays PENDING) still
-                    # force-broadcasts — else this entity's popped past-due row
-                    # lingers on the card until an unrelated broadcast. Matches the
-                    # sibling branches above (_set_or_force_broadcast).
-                    self._apply_idle_status(_now, broadcast_on_dedupe=True)
+                self._fire_waiting.discard(entity_id)
 
         @callback
         def _fire_cb(now: datetime) -> None:
@@ -2134,6 +2187,8 @@ class RuleEngine:
         now = dt_util.now()
 
         async with self._state.reentrance_lock:
+            # No longer waiting: from here this call paints its own status.
+            self._fire_waiting.discard(entity_id)
             # Re-check the gates now that we hold the lock: callers checked them
             # BEFORE queueing here, and the lock can be held up to
             # ENFORCE_TIMEOUT_SECONDS by a sibling target's call, during which a
@@ -3146,15 +3201,16 @@ class RuleEngine:
         """Clear any active suppression."""
         _LOGGER.info("Unsuppressing rule '%s'", self._config.name)
         self._clear_suppression_state()
-        self._apply_idle_status()
         # Re-arm on manual clear too (same inactive→active transition as expiry):
         # a still-non-compliant target that emits no new event would otherwise go
         # unguarded until its next state change.
-        if (
+        sweep = (
             self._state.enabled
             and self._startup_complete
             and self._master_enabled_getter()
-        ):
+        )
+        self._apply_idle_status_before_sweep(sweep)
+        if sweep:
             self._sweep_targets()
 
     async def async_clear_history(self) -> None:
@@ -3247,14 +3303,15 @@ class RuleEngine:
             # in-call off transition is void too: the tail judges live state.
             self._verdict_only.clear()
             self._in_call_drop.clear()
-        self._apply_idle_status()
+        sweep = enabled and self._startup_complete and self._master_enabled_getter()
+        self._apply_idle_status_before_sweep(sweep)
         if enabled and self._master_enabled_getter():
             # Disable cancelled the expiry timers but kept _state.cooldowns, so
             # re-arm them here or the rule stays stuck COOLDOWN past the real end.
             # Not gated on status == COOLDOWN (F-035): SUPPRESSED / CONDITIONAL can
             # mask a live cooldown now and expose it later with no timer.
             self._rearm_cooldown_broadcasts(dt_util.now())
-        if enabled and self._startup_complete and self._master_enabled_getter():
+        if sweep:
             self._sweep_targets()
 
     @callback
@@ -3283,17 +3340,18 @@ class RuleEngine:
             # cycles (same as set_enabled re-enable).
             self._verdict_only.clear()
             self._in_call_drop.clear()
-        self._apply_idle_status()
+        sweep = (
+            self._master_enabled_getter()
+            and self._state.enabled
+            and self._startup_complete
+        )
+        self._apply_idle_status_before_sweep(sweep)
         if self._master_enabled_getter() and self._state.enabled:
             # Master off cancelled the expiry timers but kept _state.cooldowns;
             # same stuck-COOLDOWN gap as per-rule re-enable (set_enabled). Re-arm,
             # not gated on the current status (F-035).
             self._rearm_cooldown_broadcasts(dt_util.now())
-        if (
-            self._master_enabled_getter()
-            and self._state.enabled
-            and self._startup_complete
-        ):
+        if sweep:
             self._sweep_targets()
 
     def current_status(self) -> str:
@@ -3502,6 +3560,9 @@ class RuleEngine:
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
+        if self._fire_waiting:
+            # A fired countdown queued behind a sibling's call is about to send.
+            return STATUS_ENFORCING
         # In-flight action outranks CONDITIONAL: a pending enforce or an armed
         # verify re-read means we ALREADY decided to act (a trigger matched) and
         # are mid-cycle. The flags were evaluated at trigger time; a flag that
@@ -3936,17 +3997,18 @@ class RuleEngine:
             and self._state.suppressed_until <= dt_util.now()
         ):
             self._clear_suppression_state()
-        self._apply_idle_status()
         # Re-arm: suppression is an inactive→active transition, same as re-enabling
         # or the master switch coming back on (both sweep). Without this, a target
         # that was non-compliant when suppressed — and emits no new state event
         # while suppressed — is never re-evaluated after expiry, so the rule
         # silently stops guarding it. Mirror the guard used in set_enabled.
-        if (
+        sweep = (
             self._state.enabled
             and self._startup_complete
             and self._master_enabled_getter()
-        ):
+        )
+        self._apply_idle_status_before_sweep(sweep)
+        if sweep:
             self._sweep_targets()
 
 
