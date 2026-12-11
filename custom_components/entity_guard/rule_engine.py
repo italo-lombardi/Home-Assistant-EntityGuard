@@ -130,6 +130,9 @@ class RuleEngine:
         self._state: RuleRuntimeState = RuleRuntimeState()
         self._unsub_callbacks: list[Callable[[], None]] = []
         self._pending_enforcements: dict[str, Callable[[], None]] = {}
+        # Targets whose countdown fired and that wait on reentrance_lock behind a
+        # sibling's call: about to send, so the rule shows ENFORCING meanwhile.
+        self._fire_waiting: set[str] = set()
         self._pending_enforcement_due: dict[str, datetime] = {}
         self._pending_eval_tasks: dict[str, asyncio.Task] = {}
         # Verify-after-enforce (opt-in, state modes). Per-target one-shot verify
@@ -563,9 +566,18 @@ class RuleEngine:
         if not self._flags_match():
             return False
         return any(
-            self._trigger_decision(t, self._hass.states.get(t))[0]
-            and not (self._config.debounce_enabled and self._in_cooldown(t, now))
+            self._target_will_enforce(t, self._hass.states.get(t), now)
             for t in self._config.target_entities
+        )
+
+    def _target_will_enforce(self, target: str, current: Any, now: datetime) -> bool:
+        """Return True if an eval of target would start an enforce now.
+
+        Triggered and not held by its debounce cooldown (whose eval derives
+        COOLDOWN instead). Sweeps schedule these targets first.
+        """
+        return self._trigger_decision(target, current)[0] and not (
+            self._config.debounce_enabled and self._in_cooldown(target, now)
         )
 
     def _sweep_targets(self, trigger_context_id: str | None = None) -> None:
@@ -575,13 +587,14 @@ class RuleEngine:
         a compliant or skipped target's derive would write ARMED before the
         enforcing target's PENDING / ENFORCING exists.
         """
+        now = dt_util.now()
         decided = [
-            (t, cur, self._trigger_decision(t, cur)[0])
+            (t, cur, self._target_will_enforce(t, cur, now))
             for t in self._config.target_entities
             for cur in (self._hass.states.get(t),)
         ]
         decided.sort(key=lambda item: not item[2])
-        for target, current, _triggered in decided:
+        for target, current, _enforces in decided:
             self._schedule_eval_task(target, current, trigger_context_id)
 
     def _apply_idle_status_before_sweep(self, will_sweep: bool) -> None:
@@ -795,7 +808,7 @@ class RuleEngine:
             for target in self._config.target_entities:
                 if target == entity_id:
                     # Handled below as a target if also a target entity.
-                    will_enforce |= self._trigger_decision(target, new_state)[0]
+                    will_enforce |= self._target_will_enforce(target, new_state, now)
                     continue
                 # A missing target decides (False, None): nothing scheduled.
                 current = self._hass.states.get(target)
@@ -803,15 +816,16 @@ class RuleEngine:
                 # every sweep, same as the source / re-enable / grace-end sweeps.
                 triggered, skip = self._trigger_decision(target, current)
                 if triggered or skip is not None:
-                    sweep.append((target, current, triggered))
-                    will_enforce |= triggered
+                    enforces = self._target_will_enforce(target, current, now)
+                    sweep.append((target, current, enforces))
+                    will_enforce |= enforces
             self._repaint_before_sweep(now, will_enforce)
             # Enforcing targets first: eval tasks start eagerly in list order, and
             # a skip target's derive would write ARMED before PENDING exists.
             # ponytail: a flag that is also a target is judged after the sibling
             # tasks (sync fall-through), so a skip sibling can still flash ARMED.
             sweep.sort(key=lambda item: not item[2])
-            for target, current, _triggered in sweep:
+            for target, current, _enforces in sweep:
                 self._schedule_eval_task(target, current, trigger_context_id)
             # If entity is flag-only, stop here; if also a target, fall through.
             if entity_id not in self._config.target_entities:
@@ -1431,7 +1445,14 @@ class RuleEngine:
             if self._pending_enforcements.get(entity_id) is my_cancel:
                 self._pending_enforcements.pop(entity_id, None)
                 self._pending_enforcement_due.pop(entity_id, None)
-            await self._enforce(entity_id, trigger_context_id=trigger_context_id)
+            self._fire_waiting.add(entity_id)
+            # Paint ENFORCING now and drop this entity's past-due row from the
+            # card, even if the send waits on a sibling's call.
+            self._apply_idle_status(broadcast_on_dedupe=True)
+            try:
+                await self._enforce(entity_id, trigger_context_id=trigger_context_id)
+            finally:
+                self._fire_waiting.discard(entity_id)
 
         @callback
         def _fire_cb(now: datetime) -> None:
@@ -2161,6 +2182,8 @@ class RuleEngine:
         now = dt_util.now()
 
         async with self._state.reentrance_lock:
+            # No longer waiting: from here this call paints its own status.
+            self._fire_waiting.discard(entity_id)
             # Re-check the gates now that we hold the lock: callers checked them
             # BEFORE queueing here, and the lock can be held up to
             # ENFORCE_TIMEOUT_SECONDS by a sibling target's call, during which a
@@ -3532,6 +3555,9 @@ class RuleEngine:
             return STATUS_MASTER_DISABLED
         if not self._state.enabled:
             return STATUS_DISABLED
+        if self._fire_waiting:
+            # A fired countdown queued behind a sibling's call is about to send.
+            return STATUS_ENFORCING
         # In-flight action outranks CONDITIONAL: a pending enforce or an armed
         # verify re-read means we ALREADY decided to act (a trigger matched) and
         # are mid-cycle. The flags were evaluated at trigger time; a flag that

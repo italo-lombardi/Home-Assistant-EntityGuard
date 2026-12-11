@@ -7,6 +7,7 @@ the target eval task set PENDING right after.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from unittest.mock import MagicMock
 
@@ -489,3 +490,70 @@ async def test_delayed_enforce_keeps_sibling_countdown(hass: HomeAssistant, free
 
     assert status == STATUS_PENDING
     assert list(due) == [OTHER]
+
+
+async def test_reenable_with_cooldown_sibling_first_goes_straight_to_pending(
+    hass: HomeAssistant,
+):
+    """A drifted target held by its cooldown must not be scheduled first: its
+    eval derives COOLDOWN before the enforcing sibling's PENDING exists."""
+    engine = _engine(
+        hass,
+        _config(flags=[], target_entities=[OTHER, TARGET], debounce_enabled=True),
+    )
+    hass.states.async_set(OTHER, "on")
+    hass.states.async_set(TARGET, "on")
+    engine.set_enabled(False)
+    engine._state.cooldowns[OTHER] = dt_util.now() + timedelta(seconds=600)
+
+    status, seen = await _rearm_statuses(hass, engine, lambda: engine.set_enabled(True))
+
+    assert status == STATUS_PENDING
+    assert seen == [STATUS_PENDING] * len(seen), seen
+
+
+async def test_sibling_countdowns_firing_together_never_show_armed(
+    hass: HomeAssistant, freezer
+):
+    """Two countdowns fire in one tick; the second waits on the lock behind the
+    first's slow call. Between the two sends the rule must stay ENFORCING."""
+    release = asyncio.Event()
+
+    async def _slow_turn_off(call):
+        await release.wait()
+
+    hass.services.async_register("light", "turn_off", _slow_turn_off)
+    engine = _engine(hass, _config(flags=[], target_entities=[TARGET, OTHER]))
+    for t in (TARGET, OTHER):
+        hass.states.async_set(t, "on")
+        await engine.async_evaluate(t, hass.states.get(t))
+    seen: list[tuple[str, list[str]]] = []
+
+    @callback
+    def _capture(*_args: object) -> None:
+        seen.append((engine.current_status(), list(engine.pending_enforcement_due())))
+
+    unsub = async_dispatcher_connect(
+        hass, signal_for_rule(engine._config.unique_id), _capture
+    )
+    try:
+        freezer.tick(timedelta(seconds=121))
+        async_fire_time_changed(hass)
+        for _ in range(20):  # let both timers run up to the slow call
+            await asyncio.sleep(0)
+        mid = engine.current_status()
+        due_mid = engine.pending_enforcement_due()
+        release.set()
+        await hass.async_block_till_done()
+    finally:
+        unsub()
+        release.set()
+        await engine.async_unload()
+
+    assert mid == STATUS_ENFORCING
+    assert due_mid == {}
+    statuses = [s for s, _due in seen]
+    last_enforcing = len(statuses) - 1 - statuses[::-1].index(STATUS_ENFORCING)
+    assert STATUS_ARMED not in statuses[:last_enforcing], seen
+    assert STATUS_PENDING not in statuses, seen
+    assert statuses[-1] == STATUS_ARMED, seen
