@@ -222,7 +222,7 @@ async def test_delay_is_pinned_to_arming_direction_until_fire(hass: HomeAssistan
     (fresh effective_delay). This test locks the arm-time pin + the compliant-flip
     cancel so a refactor can't silently start re-resolving mid-countdown.
     """
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     config = _make_config(delay_on_seconds=10, delay_off_seconds=90)
     engine = _make_engine(hass, config)

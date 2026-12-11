@@ -26,7 +26,7 @@ import pytest
 from homeassistant.components.light import LIGHT_TURN_ON_SCHEMA
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     async_fire_time_changed,
     async_mock_service,
 )

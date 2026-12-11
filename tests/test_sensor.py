@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.entity_guard.const import (
     CONF_ENTRY_TYPE,
@@ -387,7 +387,7 @@ async def test_sensor_async_added_subscribes(hass: HomeAssistant):
 def test_rule_id_sensor_native_value():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import (
         CONF_ENTRY_TYPE,

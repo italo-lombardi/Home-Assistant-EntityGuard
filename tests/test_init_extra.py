@@ -113,7 +113,7 @@ async def test_update_listener_clears_migrated_issue_when_source_added(
     """Adding a source_entity to a migrated-without-source rule clears the repair
     issue raised at migration (otherwise it lingers until the rule is removed)."""
     from homeassistant.helpers import issue_registry as ir
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import (
         CONF_ENTRY_TYPE,
@@ -191,7 +191,7 @@ async def test_slider_flush_end_to_end_skips_reload_but_real_change_reloads(
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     from custom_components.entity_guard.const import CONF_DELAY_SECONDS
     from custom_components.entity_guard.number import (

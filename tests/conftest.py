@@ -2,8 +2,25 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+try:
+    import pytest_homeassistant.common  # noqa: F401
+except ModuleNotFoundError:
+    # Floor CI leg: pytest-homeassistant has no release before HA 2026.11, so
+    # that leg runs pytest-homeassistant-custom-component. Alias it so tests
+    # import from pytest_homeassistant on both legs.
+    import pytest_homeassistant_custom_component
+    import pytest_homeassistant_custom_component.common
+
+    sys.modules["pytest_homeassistant"] = pytest_homeassistant_custom_component
+    sys.modules["pytest_homeassistant.common"] = (
+        pytest_homeassistant_custom_component.common
+    )
+
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.entity_guard.const import (
     CONF_ENTRY_TYPE,

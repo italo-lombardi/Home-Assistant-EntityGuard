@@ -231,7 +231,7 @@ async def test_panic_stop_disables_all(hass: HomeAssistant):
 
 async def test_panic_stop_persists_hub_master_disabled(hass: HomeAssistant):
     """panic_stop must persist master_enabled=False to hub entry options."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import CONF_ENTRY_TYPE, ENTRY_TYPE_HUB
 
@@ -251,7 +251,7 @@ async def test_panic_stop_persists_hub_master_disabled(hass: HomeAssistant):
 async def test_panic_stop_disables_via_store_not_options(hass: HomeAssistant):
     """panic_stop disables each rule through the engine/Store (single owner),
     NOT by writing enabled=False into config-entry options."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import CONF_ENTRY_TYPE, ENTRY_TYPE_RULE
 

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.entity_guard.binary_sensor import (
     EntityGuardActiveSensor,
@@ -164,7 +164,7 @@ async def test_binary_sensor_async_added_subscribes(hass: HomeAssistant):
 def test_pending_sensor_is_on():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import EntityGuardPendingSensor
     from custom_components.entity_guard.const import (
@@ -186,7 +186,7 @@ def test_pending_sensor_is_on():
 def test_pending_sensor_is_off():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import EntityGuardPendingSensor
     from custom_components.entity_guard.const import (
@@ -208,7 +208,7 @@ def test_pending_sensor_is_off():
 def test_recently_enforced_sensor_is_on():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -233,7 +233,7 @@ def test_recently_enforced_sensor_is_on():
 def test_recently_enforced_sensor_is_off():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -258,7 +258,7 @@ def test_recently_enforced_sensor_is_off():
 def test_recently_enforced_sensor_extra_state_attributes():
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -297,7 +297,7 @@ async def test_recently_enforced_sensor_target_entity_names_with_hass(
 ):
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -343,7 +343,7 @@ async def test_recently_enforced_subscribes_to_target_entity_changes(
     from unittest.mock import MagicMock
 
     from homeassistant.helpers.entity_registry import async_get as async_get_er
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -388,7 +388,7 @@ async def test_recently_enforced_no_target_entities_no_subscription(
     """No state change subscription when target_entities is empty."""
     from unittest.mock import MagicMock
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.binary_sensor import (
         EntityGuardRecentlyEnforcedSensor,
@@ -848,7 +848,7 @@ async def test_recently_enforced_follow_pulse_end_to_end(hass: HomeAssistant):
 
     from homeassistant.helpers import entity_registry as er
     from homeassistant.util import dt as dt_util
-    from pytest_homeassistant_custom_component.common import (
+    from pytest_homeassistant.common import (
         async_fire_time_changed,
         async_mock_service,
     )
