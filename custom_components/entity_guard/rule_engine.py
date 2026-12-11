@@ -132,6 +132,11 @@ class RuleEngine:
         self._pending_enforcements: dict[str, Callable[[], None]] = {}
         # Targets whose countdown fired and that wait on reentrance_lock behind a
         # sibling's call: about to send, so the rule shows ENFORCING meanwhile.
+        # ponytail: keyed by entity, so a second _enforce of the SAME target (a
+        # verify corrective) taking the lock first clears it and the flash can
+        # return; and a suppress landing mid-wait shows ENFORCING until the
+        # gate re-check paints SUPPRESSED. Both rare and short; a per-call token
+        # would close them.
         self._fire_waiting: set[str] = set()
         self._pending_enforcement_due: dict[str, datetime] = {}
         self._pending_eval_tasks: dict[str, asyncio.Task] = {}
