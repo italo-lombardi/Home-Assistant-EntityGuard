@@ -53,10 +53,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # pytest-homeassistant (official, version == HA version).
           - name: Tests
             deps: -r requirements_test.txt
           # Declared floor (hacs.json "homeassistant"). phacc 0.13.344 pins
-          # homeassistant==2026.7.0; bump both together.
+          # homeassistant==2026.7.0; bump both together. pytest-homeassistant
+          # has no release before HA 2026.11, so this leg stays on phacc and
+          # must never co-install pytest-homeassistant (tests/conftest.py
+          # aliases the import).
           - name: Tests (HA 2026.7.0 floor)
             # Add new repo test deps here too (requirements_test.txt is not installed on this leg).
             deps: pytest-homeassistant-custom-component==0.13.344

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.entity_guard.const import DOMAIN, ENTRY_TYPE_RULE
 from custom_components.entity_guard.issue_helpers import (

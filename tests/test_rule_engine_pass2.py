@@ -161,7 +161,7 @@ def test_set_enabled_false_when_master_off_uses_master_disabled(
 
 async def test_schedule_delayed_fire_via_async_fire_time_changed(hass: HomeAssistant):
     """Use async_fire_time_changed to invoke the scheduled callback."""
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     engine = _make_engine(hass, _make_config(delay_seconds=1))
     engine._enforce = AsyncMock()
@@ -174,7 +174,7 @@ async def test_schedule_delayed_fire_via_async_fire_time_changed(hass: HomeAssis
 
 async def test_schedule_delayed_fire_no_longer_triggered(hass: HomeAssistant):
     """Entity no longer in trigger state when fire runs → skip enforce."""
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     engine = _make_engine(hass, _make_config(delay_seconds=1))
     engine._enforce = AsyncMock()
@@ -189,7 +189,7 @@ async def test_schedule_delayed_fire_no_longer_triggered(hass: HomeAssistant):
 
 async def test_schedule_delayed_fire_state_gone(hass: HomeAssistant):
     """Entity state removed before fire → skip enforce."""
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     engine = _make_engine(hass, _make_config(delay_seconds=1))
     engine._enforce = AsyncMock()
@@ -203,7 +203,7 @@ async def test_schedule_delayed_fire_state_gone(hass: HomeAssistant):
 
 async def test_schedule_delayed_fire_flags_mismatch(hass: HomeAssistant):
     """Flags mismatch when fire runs → skip enforce."""
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     flag = Flag(entity="input_boolean.x", match_state="on")
     engine = _make_engine(hass, _make_config(delay_seconds=1, flags=[flag]))

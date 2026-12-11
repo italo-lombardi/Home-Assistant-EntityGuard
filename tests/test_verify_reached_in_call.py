@@ -29,7 +29,7 @@ import pytest
 from homeassistant.core import ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.entity_guard import rule_engine
 from custom_components.entity_guard.const import (

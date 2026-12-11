@@ -638,7 +638,7 @@ async def test_color_enforcement_skips_when_kelvin_attribute_unavailable(
 
 
 async def test_delayed_color_enforcement_skips_if_light_turns_off(hass: HomeAssistant):
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     config = _make_config(
         mode=MODE_FIXED_ATTRIBUTE,
@@ -3507,7 +3507,7 @@ async def test_is_unloaded_guard_prevents_fire(hass: HomeAssistant):
     """If engine is unloaded before _fire runs, enforcement must be skipped."""
     from unittest.mock import AsyncMock
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     config = _make_config(delay_seconds=1)
     engine = _make_engine(hass, config)
@@ -3729,7 +3729,7 @@ async def test_fire_pops_pending_after_enforce_not_before(hass: HomeAssistant):
     await engine.async_evaluate("light.bedroom", st)
     assert engine._current_status == STATUS_PENDING
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
@@ -3759,7 +3759,7 @@ async def test_concurrent_cancel_during_fire_aborts_second_timer(hass: HomeAssis
 
     await engine.async_evaluate("light.bedroom", st)
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
@@ -3844,7 +3844,7 @@ async def test_engine_unloaded_even_when_platform_unload_fails(hass: HomeAssista
     returns False — prevents orphaned listeners on partial platform teardown."""
     from unittest.mock import AsyncMock, MagicMock, patch
 
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard import async_unload_entry
     from custom_components.entity_guard.const import (
@@ -4034,7 +4034,7 @@ async def test_fire_identity_check_preserves_newer_timer(hass: HomeAssistant):
 
     await engine.async_evaluate("light.bedroom", st)
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
@@ -5007,7 +5007,7 @@ def test_get_rule_entity_id_finds_and_caches_status_sensor(
     hass: HomeAssistant,
 ) -> None:
     """Registry lookup finds status sensor, caches and returns it."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import DOMAIN
 
@@ -5042,7 +5042,7 @@ def test_get_rule_entity_id_no_status_sensor_returns_none(
     hass: HomeAssistant,
 ) -> None:
     """Registry has entries but none end in _status: returns None."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.entity_guard.const import DOMAIN
 
@@ -6702,7 +6702,7 @@ async def test_recently_enforced_cancelled_rearm_and_clear(hass: HomeAssistant):
     - the real reset timer firing past RECENTLY_ENFORCED_WINDOW_SECONDS clears the
       flag and drops the unsub handle.
     """
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     engine = _make_engine(hass, _verify_config())
 
@@ -6733,7 +6733,7 @@ async def test_recently_enforced_cancelled_clear_skipped_when_unloaded(
     _clear nulls its unsub handle, then bails at `if self._is_unloaded` before
     touching the flag or dispatching — no state churn into a dead entry.
     """
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     engine = _make_engine(hass, _verify_config())
     engine._arm_recently_enforced_cancelled()

@@ -10,7 +10,7 @@ value for dynamic_attribute, so the mode check keeps the overrides dynamic_state
 
 from __future__ import annotations
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.entity_guard.const import (
     CONF_DELAY_OFF_SECONDS,
